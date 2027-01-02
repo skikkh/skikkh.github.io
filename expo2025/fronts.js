@@ -1,3 +1,6 @@
+import {saigonWalls} from './ext-h-saigon-walls.js'
+import {record,follow,sheet as inkSheet,outline} from './ext-l-ink.js'
+import {robotStands} from './ext-l-robot-stands.js'
 import {movingStreamers} from './pavilion-wind.js'
 import {coast} from './capulana.js'
 import {unitedFront,seatedQueue} from './un-counters.js'
@@ -251,10 +254,11 @@ function chile(S,block,tick){
   })
   for(let i=0;i<4;i++)metal(.429+3.2*i,5.567,.317,.084,2.19,.623,ink)
   // チリ館の壁付き表示板、隠しビスと幕板。受けの鉄骨を壁面に通す。
-  box(1.751,1.239,.123,3.224,.525,.17,0xb11739)
-  for(let u of [.193,3.311])for(let y of [1.058,1.417])S.pipe(u,y,.212,.021,.014,.021,alloy,0,half)
-  print('MAKÜN',V(.857,1.111,.212),front,1.188,.212,.005,white)
-  print('THE MANTLE OF CHILE',V(2.356,1.148,.212),front,1.46,.125,.005,white)
+  // 高さは建物の写真面の同じ板（下端1.206、上端1.756m）に合わせる。写真では「マクン 人々を包む」の表示。
+  box(1.751,1.481,.123,3.224,.56,.17,0xb11739)
+  for(let u of [.193,3.311])for(let y of [1.3,1.659])S.pipe(u,y,.212,.021,.014,.021,alloy,0,half)
+  print('MAKÜN',V(.857,1.353,.212),front,1.188,.212,.005,white)
+  print('THE MANTLE OF CHILE',V(2.356,1.39,.212),front,1.46,.125,.005,white)
   box(11.32,2.552,.257,2.466,.921,.043,0xb30f32)
   print('チリ',V(10.628,2.446,.283),front,.755,.304,.017,white)
   print('Chile',V(11.814,2.542,.283),front,.759,.259,.017,white)
@@ -350,35 +354,16 @@ function vietnam(S,block,tick){
   `))
   rect(S,21.17,4.892,1.018,2.833,3.122,band)
   box(21.17,4.892,.826,2.83,3.119,.372,ink)
-  print('VIETNAM',V(21.163,5.015,1.036),front,2.129,.328,.072,paper)
+  // 館名は「VIET NAM」と間が空く（公式168）。T と N の間を境に、左右の字を離す。
+  const name=print('VIETNAM',V(21.163,5.015,1.036),front,2.129,.328,.072,paper).geometry.attributes.position
+  for(let i=0;i<name.count;i++)name.setX(i,name.getX(i)+(name.getX(i)<-.0228?-.06:.06))
   print('ベトナム',V(21.163,4.574,1.036),front,1.296,.248,.052,paper)
-  const panels=surface(S,display+dragon+`
-    vec3 paint(){
-      vec2 p=U*vec2(1.321,1.);
-      vec3 c=mix(vec3(.036,.286,.125),vec3(.823,.746,.469),smoothstep(.163,.818,ridge(3.*p.x+2.32*p.y)));
-      c=mix(c,vec3(.937,.837,.674),step(.293,p.y)*step(abs(p.y-.636-.071*cos(7.*p.x)),.039));
-      for(int i=0;i<3;i++){
-        vec2 d=p-vec2(.193+.458*float(i),.689+.114*sin(float(i)*5.66));
-        if(length(d)<.084)c=rainbow(fract(length(d)*28.));
-      }
-      float rail=length((p-vec2(1.212,-.03))*vec2(.802,1.17));
-      if(abs(rail-.64)<.055)c=vec3(.669,.812,.711)*(.517+4.*(rail-.564));
-      c=hills(p,c);
-      return c*(.532+.175*U.y-.221*max(night,after));
-    }
-  `)
-  for(const [x,w] of [[13.717,4.139],[22.555,4.566]]){
+  // 壁画2枚。元は抽象の模様と、別の位置に立体で付いた円盤だった。168-0 の図柄を描き起こした版へ。
+  saigonWalls(light).forEach((mat,i)=>{
+    const [x,w]=[[13.717,4.139],[22.555,4.566]][i]
     box(x,1.542,.157,w,3.039,.313,0x445344)
-    rect(S,x,1.542,.316,w,3.039,panels)
-  }
-  // 金色の太陽文様の円盤
-  disk(13.022,2.201,.357,1.06,.089,1.06,brass,0,half)
-  disk(13.022,2.201,.41,.919,.019,.919,0x4d331a,0,half)
-  disk(13.022,2.201,.438,.635,.044,.635,brass,0,half)
-  for(let i=0;i<24;i++){
-    const a=i*pi/12
-    metal(13.022+.228*Math.sin(a),2.201+.228*Math.cos(a),.467,.019,.331,.019,0xedce89,0,0,-a)
-  }
+    rect(S,x,1.542,.316,w,3.039,mat)
+  })
   // Hikari-01と02。外縁には上辺で吊った赤い四角、暗い軒内に一段低い列。
   const cloth=new T.PlaneGeometry(1,1,4,3)
   const pos=cloth.attributes.position
@@ -558,6 +543,7 @@ function station(S,block){
     block(x,z,u,v,.189)
   }
   cone.add()
+  robotStands(S)
 }
 
 function parasol(S,block,x,z,r=1.329,c=0xf1e6cf){
@@ -1044,6 +1030,19 @@ function algeria(S,block){
   beam(center,5.346,2.212,1.237,[.391,.397,.418],3.918,.924,[0,-.017,-.914])
   queue(S,block,[[37.026,1.556],[39.954,1.556,2],[39.954,3.086],[37.026,3.086,2]],0x6f6760)
 }
+// 幕の右の館章と「EGYPT」。写真の版の435〜600、1090〜1180画素に当たる範囲を、10倍の座標で置く。
+function egyptMark(g,light){
+  const c=document.createElement('canvas');c.width=1650;c.height=900
+  const ctx=record(c),gold='#fbda76'
+  outline(ctx,'M135 460H290C360 455 405 425 435 395H545C480 490 410 533 320 535H135Z',gold)
+  outline(ctx,'M302 300H915L965 382H302Z',gold)
+  outline(ctx,'M512 282C575 190 670 142 780 140C890 142 965 190 1015 262C1060 330 1080 380 1130 425C1175 458 1210 462 1245 462C1320 460 1375 425 1410 382H1095C1080 360 1065 340 1052 300H1535C1525 340 1515 375 1500 405C1450 490 1350 537 1240 537C1130 535 1060 480 1010 410C975 355 955 310 920 270C885 230 840 216 775 216C710 216 650 235 605 282Z',gold)
+  ctx.fillStyle='#fbf4ee';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='400 211px Arial,sans-serif'
+  ctx.save();ctx.translate(130,770);ctx.scale(690/ctx.measureText('EGYPT').width,1);ctx.fillText('EGYPT',0,0);ctx.restore()
+  const paper=new T.Mesh(new T.PlaneGeometry(2.637,1.4388),new T.MeshBasicMaterial({visible:false}))
+  paper.position.set(32.3115,5.0712,.914);paper.name='エジプト館の館章';g.add(paper)
+  inkSheet(paper,c,light,{name:'エジプト館の館章の字'})
+}
 function egypt(S){
   bangladeshPanel(S)
   const {g,metal,print,light,beam,box}=S
@@ -1061,6 +1060,12 @@ function egypt(S){
         float fx=smoothstep(.263,.279,t.x)*(1.-smoothstep(.466,.477,t.x));
         printLayer.rgb=mix(printLayer.rgb,ink,width*fx);
       }
+      // 右の「EGYPT」の5字だけ、上下の地で塗りつなぐ。字は輪郭で上に載せる。
+      vec2 cap=smoothstep(vec2(444.5,1147.),vec2(446.5,1149.),U*3072.)*(1.-smoothstep(vec2(518.,1169.),vec2(520.,1171.),U*3072.));
+      if(cap.x*cap.y>0.){
+        vec3 over=texture2D(tex,vec2(U.x,1145./3072.)).rgb,under=texture2D(tex,vec2(U.x,1173./3072.)).rgb;
+        printLayer.rgb=mix(printLayer.rgb,mix(over,under,smoothstep(1147.,1171.,U.y*3072.)),cap.x*cap.y);
+      }
     `)
   S.attachAtlas=meshes=>{
     const tex=meshes.find(m=>m.userData.label==='3-36-0')?.material.uniforms.tex.value
@@ -1075,7 +1080,7 @@ function egypt(S){
   }
   // セネガル館。下端の折返しと両端。既存の歓迎文は国旗中央の星と時期が異なる可能性があり保持。
   const clothEnds=[12.718,16.485,20.252,24.019]
-  const clothColors=[0x298159,0xeabf33,0xb73542]
+  const clothColors=[0x298159,0xead142,0xb73542]
   for(let i=0;i<3;i++){
     const a=clothEnds[i],b=clothEnds[i+1]
     box((a+b)*.5,2.631,1.475,b-a,.014,.019,clothColors[i])
@@ -1085,13 +1090,11 @@ function egypt(S){
   // エジプト区画だけ。既存の上下枠の奥行内で印刷面の両端を背面へ折り返す。
   for(const x of [25.0015,36.7025])metal(x,5.052,.896,.014,3.111,.028,0x817264)
   const mural=new T.Mesh(geom,support)
-  mural.position.set(30.852,5.052,.91);g.add(mural)
+  mural.position.set(30.852,5.052,.91)
   const warm=incandescent(light,[.987,.905,.792],.814,1.142)
   const amber=incandescent(light,[1.,.564,.121],.996,1.18)
   for(let y of [3.464,6.642])metal(30.84,y,.931,11.736,.067,.097,0x9c8568)
-  for(const [word,y,w] of [['Legacy',5.32,1.27],['Empowering',4.885,2.251],['Future',4.521,1.182]]){
-    print(word,V((word==='Future'?29.263:28.19)+w*.5,y,.926),front,w,.292,.019,word==='Future'?amber:warm)
-  }
+  // 看板の絵と字は ext-c-egypt.js（離れた時も同じ絵を出す）。
   for(const u of [25.448,28.355,31.142,33.614,36.19])beam(u,3.712,1.685,1.26,[1.719,1.348,.894],6.027,.987,[0,.935,-.639])
   beam(30.738,5.452,2.377,9.59,[4.519,3.452,2.563],6.21,1.609,[0,0,-1])
 }
@@ -1107,7 +1110,7 @@ export function fronts(S,block,tick,flowers,orbs){
 function bangladeshPanel({g,light,metal}){
  const c=document.createElement('canvas')
  c.width=1024;c.height=512
- const ctx=c.getContext('2d')
+ const ctx=record(c)
  const text=(value,x,y,w,h,color='#182635',font='Arial')=>{
    ctx.save()
    ctx.translate(x,y)
@@ -1118,22 +1121,7 @@ function bangladeshPanel({g,light,metal}){
    ctx.fillText(value,0,0)
    ctx.restore()
  }
- ctx.fillStyle='#ebedf2';ctx.fillRect(4,4,132,496)
- ctx.fillStyle='#008cd4';ctx.beginPath();ctx.roundRect(24,37,91,44,22);ctx.fill()
- text('C 20',35,60,69,30,'#ffffff')
- ctx.save();ctx.translate(51,99);ctx.rotate(Math.PI/2)
- text('BANGLADESH',0,0,151,23)
- ctx.restore()
- Array.from('バングラデシュ').forEach((a,i)=>text(a,71,116+i*32,31,31,'#172331','"Hiragino Sans"'))
- ctx.fillStyle='#ebedf2';ctx.fillRect(148,4,870,171)
- text('EXPLORE THE',186,40,236,39)
- text("WORLD'S LONGEST UNBROKEN SEA BEACH AND",186,89,805,39)
- text("WORLD'S LARGEST MANGROVE FOREST",186,139,676,39)
- // 地名は既存の文字だけを覆う。森の右下の微細な印章と小字には触れない。
- ctx.fillStyle='#686150';ctx.fillRect(150,194,208,36)
- text("COX'S BAZAR",155,213,197,32,'#fff')
- ctx.fillStyle='#19232c';ctx.fillRect(150,242,242,42)
- text('SUNDARBANS',155,264,232,36,'#fff')
+ // C20の字は、新しい看板の絵の上に ext-l-bangla.js で置く。ここはC21だけ。
  // 隣接するC21。59で位置と二言語、58で右端の既設印刷色、正面写真で割合を確認。
  ctx.fillStyle='#b6bed0';ctx.fillRect(400,188,608,316)
  ctx.fillStyle='#dce0ea';ctx.fillRect(400,219,608,71)
@@ -1160,28 +1148,16 @@ function bangladeshPanel({g,light,metal}){
  ctx.restore()
  const tex=new T.CanvasTexture(c);tex.flipY=false;tex.anisotropy=4
  const xyz=[],uv=[],ix=[]
- function card(a,b,r,t,l,y,w,h){
-   const k=xyz.length/3
-   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-     xyz.push(8.603+3.071*(a+(r-a)*u)/430,.097+2.851*(1-(t+(b-t)*v)/400),.005)
-     uv.push((l+w*u)/1024,(y+h*(1-v))/512)
-   }
-   ix.push(k,k+1,k+2,k,k+2,k+3)
- }
- card(12,65,99,397,5,5,130,494)
- card(99,165,430,232,149,5,868,169)
- card(355,146,424,162,151,195,206,34)
- card(322,365,411,381,151,243,240,40)
  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
    xyz.push(21.13+2.92*u,.143+2.403*v,.016)
    uv.push((401+606*u)/1024,(189+314*(1-v))/512)
  }
- ix.push(16,17,18,16,18,19)
+ ix.push(0,1,2,0,2,3)
  for(const x of [21.13,24.05])metal(x,1.3445,.007,.016,2.42,.024,0x494a50)
  for(const y of [.143,2.546])metal(22.59,y,.007,2.92,.016,.024,0x47484d)
- const material=light.material(10,tex,[.954,.959,.964])
+ const material=follow(light.material(10,tex,[.954,.959,.964]),tex)
  // 入口の両側は距離があるので、見えている側だけを描く。印刷用の画像は共用。
- for(const [a,b,name] of [[0,16,'C20 海岸とマングローブの案内'],[16,20,'C21 セネガル館の案内']]){
+ for(const [a,b,name] of [[0,4,'C21 セネガル館の案内']]){
    const geom=new T.BufferGeometry()
    geom.setAttribute('position',new T.Float32BufferAttribute(xyz.slice(3*a,3*b),3))
    geom.setAttribute('uv',new T.Float32BufferAttribute(uv.slice(2*a,2*b),2))

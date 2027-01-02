@@ -1,5 +1,9 @@
 import {surveyedGrove} from './venue-branches.js'
-import {JOINTS,LINE,random,crownShape,shootField,genericJoints,ownJoints,savedJoints,standsOf,vertexShaders} from './measured-canopy.js'
+import {JOINTS,LINE,random,crownShape,genericJoints,ownJoints,savedJoints,standsOf,vertexShaders} from './measured-canopy.js'
+import {shootField,branchField} from './ext-common-s-leaf.js'
+import {formOf} from './ext-common-s-forms.js'
+import {crowd,thin} from './ext-common-s-thin.js'
+import {summerStock} from './tree-sample-summer.js'
 import {skeletons,grounds} from './measured-skeletons.js'
 import {stockLift} from './venue-stock.js'
 import {britishEdge} from './uk-garden.js'
@@ -8,6 +12,7 @@ import {avenueNonTree} from './avenue-beds.js'
 import {restroomTree} from './restroom-trees.js'
 import {pergolaTree} from './stone-pergola.js'
 import {wallTree} from './greenwall.js'
+import {southeastTree} from './ext-j-southeast.js'
 import {outerPost} from './outer-posts.js'
 import {gardenTree,gardenPaving} from './infinite.js'
 import {osakaTree} from './osaka.js'
@@ -60,7 +65,7 @@ vec3 coverage(){
    float edge=max(abs(detail.y),abs(2.*detail.x-1.));
    float taper=1.-smoothstep(.82,1.,edge);
    float small=smoothstep(12.,100.,distance(viewer,P));
-   if(a.r*taper<.35-.25*small+(.36+.31*small)*noise)discard;
+   if(a.r*taper<.40-.24*small+(.36+.31*small)*noise)discard;
    return a.gba/max(.01,a.r);
  }
  if(leaf.x>1.5&&leaf.x<2.5){
@@ -137,7 +142,7 @@ void main(){
        // 夏の広葉。樹冠の奥は青味のある緑、空へ開く面ほど黄緑。葉柄側と葉先の明度を分ける。
        float open=sat((leaf.w-.23)*1.34);
        float fresh=sat(.19*h+.61*open+.46*(warmth-.44)+.15*along);
-       base=mix(vec3(.076,.196,.097),vec3(.319,.498,.133),fresh);
+       base=mix(vec3(.096,.186,.092),vec3(.342,.478,.156),fresh);
        base*=(.63+.43*open+.12*along+.026*rib)*(.95+.67*(leaf.x-(leaf.x>3.5?4.:3.)));
      }else base*=(.859+.164*along+.066*rib)*(.08+.92*leaf.x);
      base+=vec3(.089,.097,.042)*(mid+.48*line)*(1.-smoothstep(1.3,5.,range));
@@ -146,7 +151,7 @@ void main(){
        // 枝の房にも近接時と同じ夏の緑と透過光を使う。葉柄の色を葉身と分ける。
        float exposure=sat((leaf.w+.28*(cluster.x-.5)-.23)*1.34);
        float fresh=sat(.19*h+.61*exposure+.46*(warmth-.44)+.08);
-       base=mix(vec3(.076,.196,.097),vec3(.319,.498,.133),fresh);
+       base=mix(vec3(.096,.186,.092),vec3(.342,.478,.156),fresh);
        base*=(.70+.43*exposure)*(.77+.32*cluster.x);
        if(leaf.x<1.125&&cluster.x<.13)base=vec3(.29,.235,.173);
      }else base*=.634+.625*cluster.x;
@@ -166,7 +171,7 @@ void main(){
    float side=dot(n,v)<0.?-sunlit:sunlit;
    float through=max(0.,-side);
    diffusion=.125+1.21*(.68*max(0.,side)+.32*through)+pow(back,4.)*(.26+.57*through);
-   ambient*=.78+.35*sat(leaf.w);
+   ambient*=1.24*(.78+.35*sat(leaf.w)); // 樹冠の奥にも空と地面の明るさが回る
    base+=vec3(.096,.083,.009)*through*(.35+.65*back);
    }
    float reflected=sat(dot(reflect(-v,n),sun));
@@ -175,7 +180,13 @@ void main(){
    #ifdef SPRAYS
    // 細い枝が1画素前後になる距離では樹皮を平均色と一層の濃淡に集約。
    vec3 bark=mix(vec3(.354,.294,.239),vec3(.528,.496,.448),brightness);
-   base=bark*(.738+.439*texture2D(grain,vec2(detail.x,above*.41+leaf.w)).g);
+   // 近景と同じ番号で、割れる株となめらかな株を分ける。なめらかな株は縦筋を出さず、白い斑を近景と同じ場所に置く。
+   float cleft=.10+.90*smoothstep(.60,.66,leaf.z);
+   vec2 uv=vec2(detail.x,above*.41);
+   bark=mix(mix(vec3(.392,.366,.334),vec3(.530,.504,.468),brightness),bark,cleft);
+   base=bark*(.738+.439*mix(texture2D(grain,uv*vec2(2.,3.)).r,texture2D(grain,uv+vec2(0.,leaf.w)).g,cleft));
+   float spots=texture2D(grain,uv*vec2(4.,3.1)+vec2(.61,leaf.z)).r*.62+texture2D(grain,uv*vec2(7.,5.3)+.4).g*.38;
+   base=mix(base,vec3(.585,.580,.545),(1.-cleft)*.62*smoothstep(.565,.66,spots));
    #else
    // 周方向に閉じる溝と、縦横で尺度を変えた地衣・細かな樹皮。
    vec2 uv=vec2(detail.x,above*.41);
@@ -190,10 +201,30 @@ void main(){
    float flake=smoothstep(.48,.73,grainB.g*.59+mottling.r*.41);
    vec3 bark=mix(vec3(.373,.291,.241),vec3(.551,.498,.457),brightness);
    float transverse=smoothstep(.68,.815,texture2D(grain,vec2(uv.x,uv.y*8.)+.14*grainB.r).g);
-   base=bark*(.451+.65*mottling.r+.33*grainB.b-.213*split*fine+.19*flake-.13*transverse+.206*(scars-.55));
-   base=mix(base,vec3(.576,.551,.471),.77*smoothstep(.58,.717,patches*.61+grainB.r*.17+scars*.22));
+   // 実写 866-1・2、180-2 の若い幹は、縦に割れず、なめらかな灰色に横長の皮目と白い斑が付く。株の一部だけ割れ目を残す。
+   float cleft=.10+.90*smoothstep(.60,.66,leaf.z);
+   // 皮目と白い斑: 幅1〜4cmの横長。周方向10升、縦5cmごとに位置、形、有無を変える。
+   vec2 lq=vec2(detail.x*10.,above*19.);
+   float row=floor(lq.y),lh=fract(sin(row*12.99+leaf.z*61.7)*4375.85);
+   lq.x+=lh;
+   float cellX=mod(floor(lq.x),10.),lr=fract(sin(cellX*78.23+row*37.72+leaf.z*19.1)*4375.85);
+   vec2 lf=fract(lq)-vec2(.5,.35+.3*lr);
+   float lent=smoothstep(.55,.95,lr)*(1.-smoothstep(.45,1.,length((lf+.10*(grainB.rg-.5))*vec2(1.6+3.*fract(lr*7.),2.6+4.*lh))))*(1.-smoothstep(3.,11.,range));
+   bark=mix(mix(vec3(.392,.366,.334),vec3(.530,.504,.468),brightness),bark,cleft);
+   base=bark*(.622+.36*mottling.r+.20*grainB.b-.213*split*fine*cleft+.10*flake-.10*transverse+.14*(scars-.55));
+   // 元の細かさの実写 180-2 では、斑は白く横に長い。幹を巻く淡い筋がうっすら見える。
+   base*=1.+(1.-cleft)*.20*(texture2D(grain,vec2(uv.x*2.+.3*leaf.z,uv.y*11.)).g-.5);
+   base=mix(base,vec3(.600,.595,.560),.58*lent*(1.-cleft));
+   base*=1.-.20*(1.-cleft)*smoothstep(.42,.62,texture2D(grain,uv*vec2(5.,.32)+.37*leaf.z).b);
+   // 若い幹の白い斑は2〜5cm。割れ目のある株は、これまでの大きな地衣のまま。
+   float spots=texture2D(grain,uv*vec2(4.,3.1)+vec2(.61,leaf.z)).r*.62+texture2D(grain,uv*vec2(7.,5.3)+.4).g*.38;
+   // 地衣は、丸が等間隔に並ばないよう、輪郭を崩し、付く高さと付かない高さを分ける。
+   float crust=texture2D(grain,uv*vec2(2.,1.23)+vec2(.24,leaf.w)+.19*(grainB.rg-.5)).g*.47+grainB.r*.27+scars*.26;
+   crust-=.13*smoothstep(.60,.40,texture2D(grain,uv*vec2(1.,.31)+vec2(.5,leaf.z)).r);
+   base=mix(base,vec3(.576,.551,.471),cleft*.77*smoothstep(.545,.66,crust));
+   base=mix(base,vec3(.585,.580,.545),(1.-cleft)*.62*smoothstep(.565,.66,spots));
    base=mix(base,vec3(.139,.155,.084),.45*(1.-smoothstep(.0,.53,above))*(1.-flake));
-   n=normalize(n+vec3(n.z,0.,-n.x)*(.121*sin(path)+.23*(grainB.r-.5))*fine);
+   n=normalize(n+vec3(n.z,0.,-n.x)*(.121*cleft*sin(path)+.12*(grainB.r-.5))*fine);
    if(leaf.x<-.5){
      // 沿幹方向の割れ目と根の谷の遮蔽。粒度が画素を下回る帯では平均へ戻す。
      float groove=12.*t+5.1*mottling.g+2.6*patches+sin(3.*t+above*2.7);
@@ -203,7 +234,8 @@ void main(){
    }
    #endif
    diffusion=.09+sat(dot(n,sun));
-   ambient=.64+.16*h+.19*n.y;
+   // 日なたの床からの照り返し。根拠は公式VR 306（曇り）・856・866（晴れ）・28（低い日差し）と、大阪市の2025年の空中写真。
+   ambient=(.64+.16*h+.19*n.y)*mix(1.60,1.,dusk);diffusion*=mix(.35,1.,dusk);
  }
  vec3 receiver=foliage?normalize(mix(vec3(0.,1.,0.),sunlit<0.?-n:n,.52)):n;
  #ifdef INDIVIDUAL
@@ -212,6 +244,8 @@ void main(){
  float shadow=night>.999?0.:leafLight(P,receiver);
  #endif
  vec3 skyLight=mix(vec3(.772,.906,1.046),vec3(.55,.61,.82),dusk);
+ // 昼の葉: 陰の側へ回る光だけを増やし、日なたは少し下げる。緑の鮮やかさを抑える。夕方と夜は同じ。根拠は公式VR 306（曇り）・856・866（晴れ）・28（低い日差し）と、大阪市の2025年の空中写真。
+ if(foliage){ambient*=mix(1.75,1.,dusk);diffusion*=mix(.80,1.,dusk);base*=mix(vec3(1.22,.92,1.16),vec3(1.),dusk);}
  vec3 c=base*(ambient*skyLight+key*diffusion*shadow+vec3(.082,.067,.045));
  c+=key*shadow*glint;
  if(foliage)c+=vec3(.104,.142,.038)*pow(back,4.)*(.22+.78*shadow)*sat(.23-sunlit);
@@ -238,47 +272,6 @@ void main(){
 }`
 const tau=2*Math.PI
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
-
-// 中遠景で折り畳んだ枝の房に沿って使う被覆率と葉面の傾き。
-// 写真を使わず、小枝・葉軸・先端を絞った葉身を数式から一度だけ集計する。
-function branchField(){
- const size=256,buf=new Uint8Array(size*size*4),rand=random(418)
- function paint(x,y,l,a,w,tint,twig=false){
-   const c=Math.cos(a),s=Math.sin(a),u=x+c*l,v=y+s*l
-   const x0=Math.max(0,Math.floor(Math.min(x,u)-w)),x1=Math.min(size-1,Math.ceil(Math.max(x,u)+w))
-   const y0=Math.max(0,Math.floor(Math.min(y,v)-w)),y1=Math.min(size-1,Math.ceil(Math.max(y,v)+w))
-   for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
-     const t=((i-x)*c+(j-y)*s)/l
-     if(t<0||t>1)continue
-     const across=((j-y)*c-(i-x)*s)/w
-     const half=twig?1-.69*t:Math.pow(4*t*(1-t),.79)*(1.12-.31*t)
-     if(Math.abs(across)>half)continue
-     const k=(j*size+i)*4
-     buf[k]=255
-     buf[k+1]=255*tint*(.81+.18*t)
-     buf[k+2]=128+Math.round(113*c)
-     buf[k+3]=128+Math.round(110*s)
-   }
- }
- for(let j=0;j<10;j++){
-   const y=9+j*21,x=128+7*Math.sin(j*.32)
-   const d=(j%2?1:-1)*(1.06-.063*j+.36*rand())
-   const a=Math.PI*.5+d
-   const len=64+rand()*46-2.78*j
-   paint(x,y,len,a,2.2,.33,true)
-   for(let k=0;k<10;k++){
-     const q=(k+.3)/10
-     const side=(k%2?1:-1)*(.68+rand()*.58)
-     const r=15+rand()*22
-     paint(x+Math.cos(a)*len*q,y+Math.sin(a)*len*q,r,a+side,r*(.172+rand()*.133),.27+.73*rand())
-   }
- }
- paint(128,0,232,Math.PI*.5,3.5,.29,true)
- const tex=new T.DataTexture(buf,size,size)
- tex.generateMipmaps=true;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
- tex.needsUpdate=true
- return tex
-}
 
 // 全株が一つの材質を共有する。段の違いは形状と、株ごとの20成分だけ。
 function materials(light,field,foliage,slots){
@@ -351,13 +344,18 @@ export function canopy(scene,light,park,trees,mobile){
    const form=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    let g=Math.floor(6*rand())
    if(row.hallFork||row.hallWest||row.parkFork)continue
+   if(southeastTree(x,z))continue
    if(row.hallCrown){g=row.hallCrown[0];form[19]=row.hallCrown[1]}
    if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z)&&!britishEdge(scene,x,z))data.push({x,z,g:g%3,form,stock:row.stockId,slot:-1,hidden:false})
  }
  // 幹と枝の骨格。最初の一枚から全株が自分の枝ぶりで立つ。
+ // 測っていない株の枝ぶりは、会期中に測った株から選んだ手本を使う。館の前庭で向きまで決めた株だけは元のまま。
+ const fixed=new Set(trees.filter(r=>r.hallCrown).map(r=>r[0]+','+r[1]))
+ for(const t of data)if(!fixed.has(t.x+','+t.z))t.g=10+formOf(t.x,t.z)
  // 個別に測った株と、歩いて近づいてから届く区画の分の行も最初に確保する。
  const own=standsOf(scene),total=data.length+own.rows.length+40
  const lines=Math.ceil(total/LINE),joints=new Uint16Array(4*JOINTS*LINE*lines)
+ const beside=crowd(data)
  data.forEach((t,i)=>{
    const {form}=t,own=saved.get(t.stock),at=4*JOINTS*i
    // 番号だけでなく位置も一致する株に限る。原表の更新で別の株の枝を付けない。
@@ -365,6 +363,7 @@ export function canopy(scene,light,park,trees,mobile){
    t.y=t.survey&&grounds[t.stock]!=null?grounds[t.stock]+stockLift(t.stock):form[1]
    t.h=t.survey?own.height:form[3]
    const reach=t.survey?own.write(joints,at):genericJoints(t.g,form,joints,at)
+   if(!t.survey&&!fixed.has(t.x+','+t.z)&&!summerStock(t))t.tips=thin(joints,at,t,beside(t))
    t.values=[t.x,t.y,t.z,t.h,i,-1,0,reach,0,0,0,0,0,0,0,0,form[16],form[17],0,0]
  })
  const skeleton=new T.DataTexture(joints,LINE*JOINTS,lines,T.RGBAIntegerFormat,T.UnsignedShortType)

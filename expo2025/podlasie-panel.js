@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 import {air,vert,varying} from './light.js'
 import {attachDetail} from './detail-assets.js'
 // ポーランド館の前庭。会期初週の案内の見出しだけを活字で組む。背景映像と再生周期は未収録。
@@ -5,7 +6,7 @@ import * as T from './lib/three.module.min.js'
 function front(pos,light){
  const canvas=document.createElement('canvas')
  canvas.width=768;canvas.height=400
- const g=canvas.getContext('2d')
+ const g=record(canvas)
  g.fillStyle='#000';g.fillRect(0,0,768,400);g.fillStyle='#fff'
  g.font='bold 35px Arial,sans-serif'
  g.fillText('PODLASIE REGION WEEK',82,88,440)
@@ -22,7 +23,7 @@ function front(pos,light){
  }
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.computeVertexNormals()
- const mat=light.material(10,tex,[.28,.3,.32])
+ const mat=follow(light.material(10,tex,[.28,.3,.32]),tex)
  mat.side=T.FrontSide
  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
    vec2 edge=min(U,1.-U),aa=max(.5*fwidth(U),vec2(.00001));

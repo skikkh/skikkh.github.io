@@ -1179,9 +1179,12 @@ export function nepalOuterMaskRelief(meshes,light,mobile){
     float dist=min(margin.x,margin.y);
     float aa=max(.00035,.5*max(fwidth(u),fwidth(h)));
     float mortar=1.-smoothstep(.004-aa,.004+aa,dist);
-    base=mix(base,vec3(.77,.684,.602),mix(mortar,.15,smoothstep(.005,.022,aa)));
+    // 624-1。顔の周りの煉瓦も、隣の棟と同じ赤茶、灰茶、焦げ茶が一枚ごとに混じる。
+    float lot=fract(sin(dot(floor(vec2((u-.071)/.254-.5*mod(floor(row),2.),row)),vec2(4.278,56.119)))*891.57);
+    base=mix(mix(vec3(.672,.578,.517),vec3(.628,.548,.494),smoothstep(.3,.62,lot)),vec3(.492,.42,.382),smoothstep(.79,.85,lot))*(.93+.14*fract(lot*37.7));
+    base=mix(base,vec3(.665,.60,.558),mix(mortar,.15,smoothstep(.005,.022,aa)));
     float distant=smoothstep(23.,32.,length(cameraPosition-vec3(228.979,1.02,-189.999)));
-    base=mix(base,vec3(.638,.468,.378),distant);
+    base=mix(base,vec3(.632,.55,.495),distant*smoothstep(.01,.03,aa));
     float frame=max(abs(u)-.83,max(h-1.88,.03-h));
     float win=max(abs(abs(u-.082)-1.97)-.55,abs(h-3.335)-.35);
     ao*=1.-.34*exp(-13.*max(0.,min(frame,win)));

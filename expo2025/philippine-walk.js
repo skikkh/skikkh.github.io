@@ -144,7 +144,6 @@ export function philippineWalk(scene,light,nav,batch,ring){
   const y=nav.ground(x,z)
   const matte=light.material(9,null,[1,1,1])
   const put=batch(group,matte),round=batch(group,matte,new T.CylinderGeometry(.5,.5,1,32))
-  const lit=batch(group,incandescent(light,[1,.879,.676],2.04,.9),new T.CylinderGeometry(.5,.5,1,48))
   const metal=0x303334,ink=0x242527
   const shaft=(h,r,H,k=metal)=>round(x,y+h,z,r,H,r,k)
   shaft(.018,.36,.036,0x45474a)
@@ -165,14 +164,10 @@ export function philippineWalk(scene,light,nav,batch,ring){
   box(.014,4.626,-.044,.084,.072,.507,ink)
   box(.47,4.36,0,.842,.025,.028)
   for(const u of [.226,.725])box(u,4.305,0,.027,.115,.019,0x7e8486)
-  shaft(5.931,.647,.102)
-  shaft(5.974,.58,.046,0x393c3e)
-  lit(x,y+5.856,z,.579,.049,.579,0xffffff)
-  shaft(5.828,.157,.075)
+  // 笠と光る面は四角い形で ext-common-q-disc-lamp.js が描く。
   light.rig.line([x-.161,y+5.823,z],[x+.161,y+5.823,z],[16.2,13.02,8.63],11.56,.83,.983,[0,-1,0])
   const shade=contacts(group)
   shade(x,z,.22,.22,.371,0,y+.003,.272)
-  banner(group,light,y)
-  eastLantern(group,light,nav,put,round,lit,shade)
-  put.add();round.add();lit.add();shade.add()
+  eastLantern(group,light,nav,put,round,shade)
+  put.add();round.add();shade.add()
 }

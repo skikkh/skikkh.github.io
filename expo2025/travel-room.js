@@ -1,6 +1,7 @@
 // 121、4-2前。06OC95880E 10×15cm標本、協会4月、岬町7・8月、RIETI 2026-02-26 p16〜19。
 // 6基のVRと4面LED。表示は協会会期写真の一瞬の配光だけ。映像・人物を複写しない。
 import * as T from './lib/three.module.min.js'
+import {record,within} from './ext-l-ink.js'
 const x0=102.579,z0=-250.93,c=-.987678,s=.1565
 const cache=new WeakMap()
 export function travelRoomBlocked(x,z){
@@ -14,7 +15,7 @@ export function travelRoomBlocked(x,z){
 function lettering(){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=96
- const ctx=canvas.getContext('2d')
+ const ctx=record(canvas)
  ctx.font='bold 78px sans-serif';ctx.textBaseline='middle'
  const names=['DIGITAL','TRAVEL','ZONE']
  const len=ctx.measureText(names.join('  ')).width
@@ -114,8 +115,9 @@ function build(light){
  const shell=new T.Mesh(g,mat)
  shell.name='第16便121 LED室とVR室'
  root.add(shell)
- const ink=light.material(10,lettering(),[1,1,1])
+ const words=lettering(),ink=light.material(10,words,[1,1,1])
  ink.fragmentShader=ink.fragmentShader.replace('if(any(isnan(result))','if(texture2D(tex,U).a<.45)discard;\n if(any(isnan(result))')
+ within(ink,'tex',words.image)
  const face=new T.PlaneGeometry(3.9,.348,24,1)
  const v=face.attributes.position
  for(let i=0;i<v.count;i++){

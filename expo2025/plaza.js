@@ -55,7 +55,8 @@ export function plaza(scene,light,mobile){
   geo.setAttribute('position',new T.Float32BufferAttribute(source,3))
   geo.setAttribute('params',new T.Float32BufferAttribute(params,4))
   geo.setAttribute('field',new T.Float32BufferAttribute(layout,3))
-  const uniforms={...light.uniforms,pixelHeight:wrap(850),allOn:wrap(0),mode:wrap(0),sections:wrap(null),emit:wrap(null),ledCore:wrap(null),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
+  // 噴水だけの秒。散策中の光や海、館内の時計を昼噴水の先頭に戻さない。
+  const uniforms={...light.uniforms,time:wrap(0),pixelHeight:wrap(850),allOn:wrap(0),mode:wrap(0),sections:wrap(null),emit:wrap(null),ledCore:wrap(null),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
   // 噴流は放出時刻の水圧から自由落下させ、上昇する芯と風に流れる飛沫に分ける
   const flow=`
     attribute vec3 field;

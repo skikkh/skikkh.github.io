@@ -1,5 +1,7 @@
 // P19 右棟の店。掲示と画面を一枚へまとめて描く。写真は貼らず、版面・配色・文から描き直す。
 // 文は 2025-07-25 と 07-30 の来場者写真で一字ずつ読めたものだけ。読めない札は色と形だけにして字を入れない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {leaf} from './p19-food-kit.js'
 // 1024四方に置く各図の範囲 [x,y,幅,高さ]
@@ -79,14 +81,14 @@ function flag(c){c.translate(648,220);c.fillStyle='#f5f2f0';c.fillRect(0,0,240,1
 // 列の柱に付いた札。赤い矢印の中の白い字は読めないので入れない。
 function arrow(c){c.translate(896,220);c.fillStyle='#fbf7f2';c.fillRect(0,0,120,84);shape(c,[[44,14],[78,14],[78,50],[94,50],[61,72],[28,50],[44,50]],'#d4473f')}
 // 受取台の説明紙。写真の位置と色だけを写し、読めない文は薄い帯で示す。
-function paper(c){c.translate(648,350);c.fillStyle='#f6f1ea';c.fillRect(0,0,260,170);c.fillStyle='#a56a48';c.fillRect(10,10,104,62);c.fillStyle='#8c8390';c.fillRect(10,82,104,76);const n=next(5);for(let j=0;j<40;j++){c.fillStyle=['#d8a85c','#7a3d22','#d9d2cf','#5b5a6d'][n()*4|0];c.fillRect(12+n()*94,(j%2?12:84)+n()*(j%2?52:66),6+8*n(),4+6*n())}c.fillStyle='#e6cfc6';for(let j=0;j<9;j++)c.fillRect(128,16+j*16,118-24*(j%3),5)}
+function paper(c){c.translate(648,350);c.fillStyle='#f6f1ea';c.fillRect(0,0,260,170);c.fillStyle='#a56a48';c.fillRect(10,10,104,62);c.fillStyle='#8c8390';c.fillRect(10,82,104,76);const n=next(5);for(let j=0;j<40;j++){c.fillStyle=['#d8a85c','#7a3d22','#d9d2cf','#5b5a6d'][n()*4|0];c.fillRect(12+n()*94,(j%2?12:84)+n()*(j%2?52:66),6+8*n(),4+6*n())}/* 読めない行。文字に見せかけないため描かない（未確認） */}
 function line(c){c.translate(648,528);c.fillStyle='#fff';c.fillRect(0,0,376,48);c.textAlign='center';c.textBaseline='middle';fit(c,'AIR CANADA',188,25,44,356,'#0c0a0a',600)}
 function plate(c){c.translate(896,312);c.fillStyle='#e9d6b2';c.fillRect(0,0,120,28);c.fillStyle='#d8b878';c.fillRect(28,8,64,10)}
 export const draw={menu,sign,screen,flag,arrow,dish:paper,line,plate}
 export function prints(mobile){
  if(typeof document==='undefined')return null
  const full=document.createElement('canvas');full.width=full.height=mobile?768:1024
- const c=full.getContext('2d');if(!c)return null
+ const c=pen(full.getContext('2d'),letters);if(!c)return null
  const k=full.width/1024;for(const name in draw){c.save();c.scale(k,k);c.beginPath();c.rect(...cells[name]);c.clip();draw[name](c);c.restore()}
  const t=new T.CanvasTexture(full);t.colorSpace=T.NoColorSpace;t.anisotropy=mobile?2:8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true
  return t

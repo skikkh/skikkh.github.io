@@ -2,7 +2,8 @@ import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {unpack,texture} from './data.js'
-import {goldWidth} from './ceramic.js'
+import {goldSpan,seaRiser} from './ceramic.js'
+import {finePattern} from './fine-pattern.js'
 import {batch} from './scenery.js'
 const A=-.9848864,B=-.1732015,x0=-42.77061,z0=-237.97895
 const world=(x,y,z)=>[x0+A*x+B*z,y,z0-B*x+A*z]
@@ -75,25 +76,55 @@ function partitionRail(mesh,light){
     const dst=window?glass:hull
     dst.push(id[j],id[j+1],id[j+2])
   }
-  geo.setIndex(hull)
+  // 手すりの柱と笠木は銀色の金属（来場者4人の写真）。つながった部材ごとに分け、階段の両脇に立つ2組だけを抜き出す
+  const same=new Map(),root=new Int32Array(p.count)
+  for(let j=0;j<p.count;j++){
+    const key=Math.round(p.getX(j)*200)+','+Math.round(p.getY(j)*200)+','+Math.round(p.getZ(j)*200)
+    if(!same.has(key))same.set(key,j)
+    root[j]=same.get(key)
+  }
+  const find=j=>{while(root[j]!==j)j=root[j]=root[root[j]];return j}
+  for(let j=0;j<hull.length;j+=3){const a=find(hull[j]);root[find(hull[j+1])]=a;root[find(hull[j+2])]=a}
+  const box=new Map()
+  for(const j of hull){
+    const dx=p.getX(j)-x0,dz=p.getZ(j)-z0,u=Math.abs(dx*A-dz*B),r=dx*B+dz*A,y=p.getY(j),k=find(j)
+    const q=box.get(k)
+    if(!q)box.set(k,[u,u,y,y,r,r])
+    else{q[0]=Math.min(q[0],u);q[1]=Math.max(q[1],u);q[2]=Math.min(q[2],y);q[3]=Math.max(q[3],y);q[4]=Math.min(q[4],r);q[5]=Math.max(q[5],r)}
+  }
+  const railAt=j=>{const q=box.get(find(j));return q[0]>4&&q[1]<15.2&&q[2]>.1&&q[3]<8.6&&q[4]<-3&&q[5]>49}
+  const body=[],posts=[]
+  for(let j=0;j<hull.length;j+=3)(railAt(hull[j])?posts:body).push(hull[j],hull[j+1],hull[j+2])
+  if(posts.length!==30807)console.warn('スペイン館の手すり: 分けた数',posts.length)
+  geo.setIndex(body)
+  const steel=new T.BufferGeometry()
+  steel.setAttribute('position',p)
+  steel.setIndex(posts)
+  steel.computeBoundingSphere()
+  const frame=new T.Mesh(steel,light.material(10,null,[.60,.605,.60]))
+  frame.name='外階段の銀色の手すり'
+  frame.castShadow=frame.receiveShadow=true
+  mesh.add(frame)
   const panes=new T.BufferGeometry()
   panes.setAttribute('position',p)
   panes.setIndex(glass)
   const mat=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,
     side:T.DoubleSide,transparent:true,depthWrite:false,allowOverride:false,
-    fragmentShader:varying+air+`
+    fragmentShader:varying+air+finePattern+`
     uniform float captureFloor;
+    // 柱の間は細いステンレスの菱形の金網（来場者 expo-keikei の近い写真。網の目の寸法は近似）
     void main(){
       if(P.y<captureFloor)discard;
-      vec3 n=normalize(cross(dFdx(P),dFdy(P))),v=normalize(cameraPosition-P);
-      float f=pow(1.-sat(abs(dot(v,n))),4.);
-      vec3 sky=atmosphere(reflect(-v,n));
-      vec3 tint=vec3(.376,.624,.692)*mix(.82,.173,max(night,after));
-      gl_FragColor=vec4(haze(mix(tint,sky,.23+.64*f),P),.063+.307*f);
+      vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+      vec2 t=normalize(vec2(-n.z,n.x)+vec2(1e-5));
+      vec2 q=vec2(dot(P.xz,t)/.060,P.y/.104);
+      float a=strand(q.x+q.y,.0125,strandWidth(q.x+q.y)),b=strand(q.x-q.y,.0125,strandWidth(q.x-q.y));
+      vec3 wire=vec3(.50,.51,.51)*(.62+.38*abs(dot(n,sun)))*mix(1.,.10,max(night,after));
+      gl_FragColor=vec4(haze(wire,P),1.-(1.-a)*(1.-b));
     }`})
   mat.forceSinglePass=true
   const rail=new T.Mesh(panes,mat)
-  rail.name='外階段のガラス欄干'
+  rail.name='外階段の手すりの金網'
   mesh.add(rail)
 }
 
@@ -123,16 +154,19 @@ function split(meshes){
 // 実寸の細い線が遠くでサブピクセルになるときだけ発光部の投影幅を補償。
 function lens(light){
   return new T.ShaderMaterial({
-    uniforms:light.uniforms,side:T.DoubleSide,polygonOffset:true,polygonOffsetUnits:-2,
+    uniforms:{...light.uniforms,lineRows:{value:1080}},side:T.DoubleSide,polygonOffset:true,polygonOffsetUnits:-2,
     vertexShader:vert.replace('P=world.xyz;',`
       #ifdef USE_INSTANCING
         float thickness=length(instanceMatrix[1].xyz);
         float d=length(world.xyz-cameraPosition);
         float on=max(night,smoothstep(.023,.79,after));
-        float widen=min(.112,max(0.,d*.00093-thickness));
+        float widen=min(.19,max(0.,max(d*.00093,2.5*d/(projectionMatrix[1][1]*lineRows))-thickness)); // 画面の1行より細いと点線に切れるので、1.25行の太さを保つ
         world.y+=position.y*widen*on;
       #endif
-      P=world.xyz;`).replace('void main()', 'uniform float night,after; void main()'),
+      P=world.xyz;`)
+    // 線と台座の差は約1cmしかなく、離れると奥行きの丸めで破線に見えた。画面の位置を動かさず、少し手前の奥行きにする
+    .replace('gl_Position=projectionMatrix*viewMatrix*world;','gl_Position=projectionMatrix*viewMatrix*world;gl_Position.z+=projectionMatrix[3][2]*(.02/max(gl_Position.w,.05)+.0004)-.0003;')
+    .replace('void main()', 'uniform float night,after,lineRows; void main()'),
     fragmentShader:varying+air+`
       uniform float captureFloor;
       void main(){
@@ -141,7 +175,7 @@ function lens(light){
         float facing=abs(dot(n,normalize(cameraPosition-P)));
         float on=max(night,smoothstep(.023,.79,after));
         float d=distance(P,cameraPosition);
-        vec3 cover=vec3(.5,.543,.548)*(.72+.26*facing+.24*sat(dot(n,sun)));
+        vec3 cover=mix(vec3(.5,.543,.548),vec3(.72,.60,.38),step(1.2,col.r/max(col.b,.01))*step(.5,1.-col.g/col.r))*(.72+.26*facing+.24*sat(dot(n,sun)));
         float energy=mix(1.,.72,smoothstep(28.,169.,d));
         vec3 lit=col*(.69+.31*facing)*energy;
         gl_FragColor=vec4(haze(mix(cover,lit,on),P),1.);
@@ -162,10 +196,11 @@ export async function kuroshio(scene,light,low){
   g.add(near)
   const metal=light.material(10,null,[1,1,1])
   const support=batch(g,metal),detail=batch(near,metal)
-  const emit=batch(g,lens(light))
-  const blue=new T.Color(.129,.671,1.04),amber=new T.Color(1.807,.641,.126)
+  const glowing=lens(light),emit=batch(g,glowing)
+  const blue=new T.Color(.10,.74,1.95),amber=new T.Color(2.6,.80,.12)
   const white=new T.Color(1.92,1.705,1.527)
 
+  const sandStrip=new T.Color(.895*.8,.725*.8,.425*.8)
   // 段端の溝、レンズ、白く光る区間。上段の黄は蹴上ごとに陶板の境界まで。
   const markers=[[-1.16,4.82],[.826,3.6],[-3.93,5.7],[-1.15,2.793],[.19,3.127],[-3.842,4.4],
     [-1.053,3.44],[1.669,4.76],[-2.46,2.64],[-3.34,4.26],[.341,3.931],[-1.009,2.892]]
@@ -179,12 +214,16 @@ export async function kuroshio(scene,light,low){
     detail(m,h+.0005,z-.028,l-.017,.004,.054,0xb2b9b6)
     const upper=z<26
     if(!upper&&k)continue
-    support(m,y,z+.009,l-.034,.054,.02,0x536872)
+    const [gl,gr]=goldSpan(z),sunny=gr>gl
+    // 段鼻の下の細い帯は、下の蹴込みと同じ色で少し暗いだけ（正面の写真 koneko2008 では、帯と蹴込みの明るさの比は .88）
+    const riser=seaRiser(z),strip=(p,q,k)=>{if(q-p>.02)support((p+q)/2,y,z+.009,q-p,.054,.02,k)}
+    if(sunny){strip(a+.017,gl,riser);strip(gl,gr,sandStrip);strip(gr,b-.017,riser)}else strip(a+.017,b-.017,riser)
     if(upper){
-      const r=goldWidth(z)
-      if(!k)line(a+.02,-r,y,z+.023,blue)
-      line(-r,r,y,z+.023,amber,.033)
-      if(!k)line(r,b-.02,y,z+.023,blue)
+      if(sunny){
+        if(!k)line(a+.02,gl,y,z+.023,blue)
+        line(gl,gr,y,z+.023,amber,.033)
+        if(!k)line(gr,b-.02,y,z+.023,blue)
+      }else if(!k)line(a+.02,b-.02,y,z+.023,blue)
     }else{
       const [u,d]=markers[i++],left=u-d/2,right=u+d/2
       if(z<45){
@@ -215,30 +254,39 @@ export async function kuroshio(scene,light,low){
           [0xb97b54,0xd29a6e,0xbf865f][k],Math.atan2(dx,2))
       }
     }
-    support(m,h-.044,z+.012,l-.023,.087,.025,0x183446)
+    support(m,h-.044,z+.012,l-.023,.087,.025,0x7f9ba3)
     line(a+.018,b-.018,h-.047,z+.029,blue,.035)
     support(m,y+.015,z+.012,l-.033,.028,.024,0x244150)
     for(let j=a+.07;j<b-.155;j+=1.196)detail(j,h-.044,z+.036,.014,.083,.008,0x192831)
   }
 
+  // 横板と横板の間の立ち上がり。いちばん上の段では館内の橙色が隙間から見えていた。
+  for(const [a,b,z,y] of fins)for(const [p,q,w,,h] of fins){
+    if(Math.abs(w-z-2)>.1)continue
+    const l=Math.max(a,p)+.05,r=Math.min(b,q)-.05
+    if(r-l>.3)support((l+r)*.5,(h+y)*.5,z-.30,r-l,y-h+.03,.03,0x2c5f6c)
+  }
   // 既存モデルの段上にある幅 3.04 m の腰掛け状の箱。通路側小口の足元灯。
   for(const [x,y,z] of [[-6.019,1.945,39.012],[6.559,2.245,37.012],[-10.565,2.545,35.012],
       [5.594,2.845,33.012],[-7.55,3.146,31.012],[4.608,3.445,29.012],
       [-5.515,3.746,27.011],[3.063,4.346,25.011],[-8.04,4.996,23.011],
       [-9.065,6.196,19.011],[9.093,6.796,17.011]]){
     const side=Math.sign(x)
-    detail(x-side*.007,y+.102,z-.246,.017,.103,.29,0x525c5d)
+    detail(x-side*.007,y+.102,z-.246,.017,.103,.29,0xc4cac6)
     emit(x-side*.017,y+.098,z-.246,.007,.045,.225,white)
   }
 
   // 右の開口と欄間の枠。段下の既存の斜面に載せる。
   function jamb(u,y,w,h){
     const t=Math.atan2(.52619,.8502)
-    support(9.793+Math.cos(t)*u+.017*Math.sin(t),y,18.373-Math.sin(t)*u+.017*Math.cos(t),w,h,.057,0x403735,t)
+    support(9.793+Math.cos(t)*u+.017*Math.sin(t),y,18.373-Math.sin(t)*u+.017*Math.cos(t),w,h,.057,0xb9b8b3,t)
   }
   for(const x of [.032,2.97,4.016])jamb(x,2.578,.064,5.156)
   jamb(2.024,3.476,4.048,.115)
   jamb(2.024,5.124,4.048,.064)
+  // 戸の前の濃い紺の足拭き。大きさと位置は写真から逆算した値で、誤差は約0.3m
+  {const t=Math.atan2(.52619,.8502),u=1.10,v=.85
+    support(9.793+.8502*u+.52619*v,.012,18.373-.52619*u+.8502*v,1.5,.016,.86,0x23262f,t)}
 
   // 奥の矩形の発光面を、前方の既存の梁と張り出しで隠す。見える輪郭が視点で変わる。
   const rear=new T.Mesh(new T.BoxGeometry(14.4,4.98,.146),light.material(10,null,[.073,.073,.071]))
@@ -282,7 +330,8 @@ export async function kuroshio(scene,light,low){
     }
   }
   support.add();detail.add();spot.add();emit.add()
-  beds(g,light)
+  const rowsAt=new T.Vector2()
+  g.traverse(o=>{if(o.material===glowing)o.onBeforeRender=r=>{glowing.uniforms.lineRows.value=r.getRenderTarget?.()?.height||r.getDrawingBufferSize(rowsAt).y}})
   near.visible=false
   function update(p){
     const dx=p.x-x0,dz=p.z-z0,x=dx*A-dz*B,z=dx*B+dz*A
@@ -312,44 +361,5 @@ export async function kuroshio(scene,light,low){
     }
     return h
   }
-  return {walkable,boundary,level,update,split}
-}
-
-// 西班0・3 で切文字の脚元に見える葉束。モデル内の二段の花壇の天端に合わせる。
-function beds(g,light){
-  const p=[],c=[],idx=[]
-  function fan(x,y,z,h,r,tint){
-    const count=24
-    for(let j=0;j<count;j++){
-      const a=j*2.39996+x,u=Math.sqrt((j+.5)/count),cs=Math.cos(a),sn=Math.sin(a)
-      const k=p.length/3
-      for(let l=0;l<=3;l++){
-        const t=l/3,d=r*(.135+t*t*.865)*u
-        const width=(.023+.014*u)*(1.-t*.92)
-        for(const sign of [-1,1]){
-          p.push(x+d*cs+sign*width*sn,y-.011+h*(t-.59*t*t*u*u),z+d*sn-sign*width*cs)
-          const b=(.42+.61*t)*(.84+.16*u)
-          c.push(...tint.map(v=>v*b))
-        }
-        if(l){
-          const a=k+2*l
-          idx.push(a-2,a-1,a,a,a-1,a+1)
-        }
-      }
-    }
-  }
-  const straw=[.866,.734,.486],green=[.443,.541,.314]
-  for(const x of [-15.39,-14.63,-13.83,-13.25,-12.48,-11.65,-11.25,-10.08,-9.06,-8.35,6.1,7.03,7.85,8.48,9.36,9.76,10.4,11.1,11.73,12.61]){
-    const w=Math.sin(5.6*x),s=Math.sin(7.11*x)
-    fan(x,.544,45.99+.15*s,.82+.234*w,.51+.11*s,straw)
-    fan(x+.23,.544,46.49+.135*w,.514+.16*s,.432+.09*w,green)
-    fan(x+.14,.894,44.18+.21*s,.612+.14*w,.37+.08*s,green)
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(c,3))
-  geo.setIndex(idx);geo.computeVertexNormals()
-  const foliage=new T.Mesh(geo,light.material(11,null,[1,1,1],true))
-  foliage.name='切文字前の植栽帯'
-  g.add(foliage)
+  return {walkable,boundary,level,update,split,stairs}
 }

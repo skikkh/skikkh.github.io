@@ -1,5 +1,6 @@
 // 四角の印刷面を1枚にまとめた案内図。手前の1面だけ同じ原図から再組版する。
 // UV自体を変えないので、色・照明・透過の領域や裏の図柄は遠景と同じ。
+import {inked} from './ext-l-ink.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 
@@ -32,11 +33,13 @@ export function mapDetail(art,light,paint,count,sw=2048,sh=2048){
   normal.uniforms.printBox={value:new T.Vector4(0,0,1,1)}
   detail.fragmentShader=normal.fragmentShader='uniform vec4 printBox;\n'+
     normal.fragmentShader.replaceAll('texture2D(tex,U)','texture2D(tex,(U-printBox.xy)*printBox.zw)')
+  normal.userData.wholeInk=true
   const both=[normal,detail],delta=new T.Vector3()
   let active=null
   detail.onBeforeRender=()=>{
     if(!active||tex.image)return
-    tex.image=paint(active.frame)
+    // 字は全体の面に付けた輪郭の字がそのまま見える。拡大用の絵には入れない。
+    tex.image=inked(detail,tex,()=>paint(active.frame))
     fixedPrint(tex);tex.needsUpdate=true
   }
   return eye=>{

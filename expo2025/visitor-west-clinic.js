@@ -8,6 +8,7 @@ import {rows} from './service-marks.js'
 import {strip,hours,fence,vending,vend} from './visitor-kit.js'
 import {clinicWest} from './visitor-walk.js'
 import {band,wall,size} from './visitor-west-mural.js'
+import {greyHalls} from './ext-grey-halls.js'
 export const open=[9,22]
 const {south,east,north,west,L,back,top,door,machines,posts,yard}=clinicWest
 const dark=0x3a3734,steel=0x4b4c50,trim=0x2b2a2a,frameGray=0x8b867b
@@ -15,8 +16,8 @@ function prints(b){
   const C={}
   // 灯の下の淡い光だまり。
   C.pool=b.cell(128,128,(c,w,h)=>{const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#ffffff96');g.addColorStop(.45,'#ffffff4c');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(0,0,w,h)})
-  // 塀の札。赤い菱形の下に4文字あるが、写真では読み取れないので字の位置だけを示す。
-  C.plate=b.cell(150,110,(c,w,h)=>{c.fillStyle='#e2dfd8';c.fillRect(0,0,w,h);c.fillStyle='#c22a2c';c.beginPath();c.moveTo(75,10);c.lineTo(104,38);c.lineTo(75,66);c.lineTo(46,38);c.closePath();c.fill();c.fillStyle='#f1eee8';c.fillRect(70,24,10,28);c.fillRect(61,33,28,10);for(let i=0;i<4;i++){c.fillStyle='#2a2a2c';c.fillRect(24+i*27,78,19,19);c.fillStyle='#e2dfd8';c.fillRect(28+i*27,85,11,4)}},.8)
+  // 塀の札。赤い菱形の下に4文字あるが、写真では読み取れないので描かない（未確認）。
+  C.plate=b.cell(150,110,(c,w,h)=>{c.fillStyle='#e2dfd8';c.fillRect(0,0,w,h);c.fillStyle='#c22a2c';c.beginPath();c.moveTo(75,10);c.lineTo(104,38);c.lineTo(75,66);c.lineTo(46,38);c.closePath();c.fill();c.fillStyle='#f1eee8';c.fillRect(70,24,10,28);c.fillRect(61,33,28,10);},.8)
   return C
 }
 export function westClinic(meshes,light,mobile){
@@ -31,10 +32,9 @@ export function westClinic(meshes,light,mobile){
   s.quad(P(bl,by,-rs),P(br,by,-rs),P(br,by,0),P(bl,by,0),0x1f2022);s.box(wl-.05,wr+.05,0,.07,-rs,-rs+.06,0x2f3235)
   on(.92,.4);print(b.cell(1700,203,band),[bl,br,by,bh,.012]);print(b.cell(1650,413,wall),[wl,wr,.07,by,-rs+.012],{span:[0,1,.0243,1]})
   // 屋根と、四周の上の帯。帯の下端は2.88m、壁は東西に0.4m、南北に0.75m奥まる。
-  b.aim(E);const {P:p}=b,roof=(l,r,a,d,y,hex)=>s.slab(l,r,y,a,d,hex);roof(0,L,-12.3,0,top,0x57585a)
+  b.aim(E);const {P:p}=b,roof=(l,r,a,d,y,hex)=>s.slab(l,r,y,a,d,hex);roof(0,L,-12.3,0,top,0xd9dcdd)
   s.panel(0,L,by,top+.04,.0,dark);s.quad(p(0,by,-re),p(L,by,-re),p(L,by,0),p(0,by,0),0x26262a)
-  b.aim(N);s.panel(0,12.3,by,top+.04,0,dark);s.quad(P(0,by,-rs),P(12.3,by,-rs),P(12.3,by,0),P(0,by,0),0x26262a)
-  b.aim(W);s.panel(0,L,by,top+.04,0,dark);s.quad(P(0,by,-re),P(L,by,-re),P(L,by,0),P(0,by,0),0x26262a)
+  // 北面と西面の壁と帯は ext-grey-halls.js。
   // 東面。左が広場側（南）、右が北。z=0 は帯の面、壁は -re。
   b.aim(E);const z=-re,a0=rs,a1=L-rs,[dl,dr,gl,gr]=door
   const windows=[3.0,10.45],office=[10.55,11.6],carry=[19.6,21.2]
@@ -71,8 +71,7 @@ export function westClinic(meshes,light,mobile){
   // 自動販売機2台。前面は壁から0.76m。
   const V=vending(b);for(const [i,[l,r]]of machines.at.entries())vend(b,V,l,r,z+.04,mz,i)
   // 北面と西面。写真と資料に無い細部は足さない。
-  b.aim(N);q.panel(re,12.3-re,.1,by,-rs,steel);s.box(re,12.3-re,0,.1,-rs-.05,-rs+.03,0x8c897f)
-  b.aim(W);q.panel(rs,L-rs,.1,by,-re,steel);s.box(rs,L-rs,0,.1,-re-.05,-re+.03,0x8c897f);s.box(L-1.45-6,L-1.45,2.72,2.8,-re,1.0,0x2c2c2e,{back:true})
+  greyHalls(meshes,light,null,44)
   // 角の3m先の黒い横羽根の塀（高さ1.85m）と、その向こうの白い箱。塀は入口側（南）を向く。
   b.aim(frame(...yard.place));for(const [l,r]of yard.leaves){s.box(l,l+.055,0,1.88,-.05,.03,0x17191f);s.box(r-.055,r,0,1.88,-.05,.03,0x17191f);s.box(l,r,1.8,1.88,-.045,.025,0x1a1c22);s.box(l,r,.86,.94,-.045,.02,0x1a1c22);s.box(l,r,.04,.12,-.045,.02,0x1a1c22);for(let i=0;i<20;i++){const y=.13+i*.0835;if(y>.8&&y<.94)continue;s.quad(P(l+.055,y,.012),P(r-.055,y,.012),P(r-.055,y+.076,-.03),P(l+.055,y+.076,-.03),0x272b36)}s.panel(l,r,.05,1.8,-.06,0x14161c)}
   s.box(yard.leaves[2][0]-.04,yard.leaves[2][0]+.03,1.0,1.1,.02,.06,0x8a8c8e);on(.86,.42);print(C.plate,[-2.46,-2.1,1.16,1.44,.04])

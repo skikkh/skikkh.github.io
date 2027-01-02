@@ -3,6 +3,10 @@
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {fixedPrint} from './static-memory.js'
+import {recordText} from './ext-common-l-record.js'
+import {typeface,inkGeometry,inkMaterial} from './outline-type.js'
+import outlines from './ext-l-glyphs.js'
+const glyphs=typeface(outlines)
 const TAU=2*Math.PI,{cos,sin,hypot,min,max}=Math
 
 const litVert='attribute vec4 serviceLit;varying vec4 glow;\n'+vert.replace('void main(){','void main(){glow=serviceLit*2.55;')
@@ -134,6 +138,7 @@ export function ribbed(m,pitch){
   }`)
   return m
 }
+function freeAtlas(tex){return ()=>{tex.dispose();tex.image.width=tex.image.height=1}}
 export function serviceKit(meshes,light,name,place,{venue,slot,kind=9,size=2048,mobile=false,pitch=.137}={}){
   let {O,R,F}=place
   const color=new T.Color()
@@ -282,15 +287,15 @@ export function serviceKit(meshes,light,name,place,{venue,slot,kind=9,size=2048,
     }
     const height=y+row+pad,canvas=document.createElement('canvas')
     canvas.width=side;canvas.height=Math.ceil(height/4)*4
-    const ctx=canvas.getContext('2d')
+    const ctx=canvas.getContext('2d'),type=recordText(ctx,glyphs)
     for(const c of cells){
       ctx.save();ctx.beginPath();ctx.rect(c.x,c.y,c.w,c.h);ctx.clip()
-      ctx.translate(c.x,c.y);ctx.scale(c.k,c.k);c.draw(ctx,c.W,c.H);ctx.restore()
+      ctx.translate(c.x,c.y);ctx.scale(c.k,c.k);c.draw(type.ctx,c.W,c.H);ctx.restore()
     }
     const tex=new T.CanvasTexture(canvas)
     tex.premultiplyAlpha=true;tex.anisotropy=mobile?4:8
     fixedPrint(tex)
-    return {tex,w:side,h:canvas.height}
+    return {tex,w:side,h:canvas.height,runs:type.runs}
   }
   function geometry(b,extra){
     const g=new T.BufferGeometry(),n=b.pos.length/3
@@ -316,14 +321,20 @@ export function serviceKit(meshes,light,name,place,{venue,slot,kind=9,size=2048,
     if(parts.ribs.pos.length)add(geometry(parts.ribs),ribbed(light.material(5,null,[1,1,1],true),pitch),'折板')
     if(parts.room.pos.length)add(geometry(parts.room,true),shader(roomFragment),'室内')
     if(parts.inside.pos.length||parts.outside.pos.length){
-      const {tex,w,h}=atlas(),mat=veil(shader(printFragment,{servicePrint:{value:tex}},{transparent:true,depthWrite:false,premultipliedAlpha:true}))
-      mat.addEventListener('dispose',()=>{tex.dispose();tex.image.width=tex.image.height=1})
+      const {tex,w,h,runs}=atlas(),mat=veil(shader(printFragment,{servicePrint:{value:tex}},{transparent:true,depthWrite:false,premultipliedAlpha:true}))
+      mat.addEventListener('dispose',freeAtlas(tex))
       for(const [key,order]of [['inside',-3],['outside',-1]]){
         const b=parts[key];if(!b.pos.length)continue
         const g=geometry(b,true),uv=new Float32Array(b.pos.length/3*2);let i=0
         for(const [c,q]of b.uv)for(let j=0;j<6;j+=2){uv[i++]=(c.x+c.w*q[j])/w;uv[i++]=1-(c.y+c.h*(1-q[j+1]))/h}
         g.setAttribute('uv',new T.BufferAttribute(uv,2))
         add(g,mat,key==='inside'?'室内の掲示':'掲示',order)
+        // 字は画像に入れず、輪郭から塗る。拡大しても縁がぼけない。
+        const ink=inkGeometry(g,runs,glyphs,[w,h])
+        if(ink.count){const m=veil(inkMaterial(mat,ink.texture,{sample:'texture2D(servicePrint,U)',premultiplied:true}));m.premultipliedAlpha=true;add(ink.geometry,m,key==='inside'?'室内の掲示の字':'掲示の字',order+.5)}
+        else ink.texture.dispose()
+        // 掲示の奥にある物の陰が、掲示の上へ透けて出ないように、塗り終えた面の奥行きだけを残す。
+        const back=veil(shader(printFragment.replace('ink.a<.012','ink.a<.5'),{servicePrint:{value:tex}},{transparent:true,colorWrite:false}));add(g,back,key==='inside'?'室内の掲示の奥行き':'掲示の奥行き',order+.8)
       }
     }
     if(parts.glass.pos.length)add(geometry(parts.glass,true),veil(shader(glassFragment,{},{transparent:true,depthWrite:false})),'ガラス',-2)

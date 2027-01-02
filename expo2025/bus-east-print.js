@@ -1,6 +1,6 @@
 // 大阪メトロの乗車券案内。現地の掲示は2025年7月3日と7日の2記録を照合。
 // 運行時間や乗車券を現行のサービスとして案内しない。
-import {leafletArt,footArt,trace} from './bus-east-ink.js'
+import {leafletArt,footArt} from './bus-east-ink.js'
 const ink='#1d2028',paper='#fafaf8',red='#a51e3b',blue='#215194',green='#41834a',white='#fff'
 function inkTools(c,w,h){
  c.scale(w/600,h/424)
@@ -51,7 +51,8 @@ export function notice(n){
     c.beginPath();c.moveTo(376,234);c.lineTo(483,234);c.lineTo(443,295);c.lineTo(377,295);c.stroke()
     word('IC',495,276,26,58)
     word('※PiTaPaはチャージ残高からの引き去りのみ（ポストペイ利用不可）',300,335,14,480,white)
-    trace(c,0,153,365,294,16,ink)
+    // 「電子マネー」の後ろは読めない（未確認）。
+    word('タッチ決済・QR決済・電子マネー',227,373,11.5,147)
     center('Please inform the staff for tap-to-pay, QR payment, and e-money.',391,10,483)
    }else{
     word('以下に該当される方は',211,70,34,367);word('乗車無料となります',211,111,34,367)
@@ -76,9 +77,7 @@ export function notice(n){
   }else if(n===4){
    leafletArt(c,0,0,600,424)
    rect(39,66,179,44,'#203960',6);word('e-Mover',128,89,28,165,white)
-   rect(38,47,167,15,'#9c323c')
    word('EXPO2025 会場内・外周バス',122,56,11,154,white)
-   rect(256,76,260,23,'#e7ecf1')
    word('1回利用  400 円    1日乗り放題  1,000 円',386,89,16,258)
    word('400 JPY',339,109,10,52);word('1,000 JPY',478,109,10,60)
    // 6地点の番号は北が上の配置図と異なる。7月7日の原稿の順に重ねる。
@@ -91,8 +90,8 @@ export function notice(n){
     word(j,x,y-4,8,37);word(e,x,y+3,5.5,34)
    }
    c.save();c.translate(276,368);c.rotate(-.291)
-   rect(-78,-14,156,28,'#a33941');word('ひろーい万博、',0,0,22,151,white);c.restore()
-   rect(309,370,218,42,'#135384');word('ラクラク移動！',418,391,30,211,white)
+   word('ひろーい万博、',0,0,22,151,white);c.restore()
+   word('ラクラク移動！',418,391,30,211,white)
   }else if(n===5){
    rect(10,55,580,132,green);rect(10,296,580,92,green)
    center('西ゲート行きバスルート',94,39,492,white);rect(65,115,470,1.8,white)
@@ -113,7 +112,6 @@ export function notice(n){
    center('Only those who have the reservation of West Gate can',333,15,514,white)
    center('available',348,14,121,white)
    center('【東ゲートから西ゲートへの一方通行です】',369,22,546,white)
-   trace(c,1,32,384,536,18,white)
   }else if(n===8){
    c.scale(1,424/804)
    center('お求めの券種により列が分かれます',46,37,574)
@@ -130,18 +128,16 @@ export function notice(n){
    }
    word('（会場内・外周バス）',227,293,8,81)
    rect(76,269,146,1.9,ink)
-   trace(c,2,189,336,76,31,'#9a294b')
   }else if(n===9){
    rect(4,4,592,416,'#fbf6ec')
-   // 紙の外の金網を除外し、反射で薄くなった行を3段階の濃度で戻す。
+   // 反射で本文が読めない1枚。文面と図は未確認なので、紙と黄色い帯だけにする。
    rect(143,293,411,43,'#edd358')
-   for(const [i,k] of [[3,'#b6aca1'],[7,'#716b65'],[8,ink],[4,'#ac3841']])trace(c,i,0,0,600,424,k)
   }else if(n===10){
-   center('西ゲート行',116,42,374);trace(c,6,225,153,150,22,ink)
+   center('西ゲート行',116,42,374)
    arrow(35,202,254,1,green);arrow(565,202,254,-1,red)
    rect(280,205,40,176,'#444750')
    rect(71,239,159,33,green);word('BUS',151,258,24,125,ink)
-   rect(372,239,160,33,red);trace(c,5,377,241,150,28,'#792032')
+   rect(372,239,160,33,red)
    rect(99,311,112,52,ink,8)
    for(let j=0;j<5;j++)rect(108+j*20,318,14,15,white,1)
    for(const x of [120,189])rect(x-9,353,18,22,ink,9)

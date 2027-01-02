@@ -1,10 +1,10 @@
 // 店内の文字と柄。文字は会期の写真で読めた語だけを描く。来場者の書き込みと値札は、個人の字を写さず
 // 色の短い線と薄い帯の濃淡に留める。写真は貼らない。
-import {fill,words,shape,dot,curve,jp} from './convenience-kit.js?v=171a'
+import {fill,words,shape,dot,curve,jp} from './convenience-kit.js?v=0dacb4685f'
 const mincho='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',thin='"Avenir Next","Hiragino Sans","Noto Sans JP",sans-serif'
 const ink='#c0192c'
 const dice=n=>{let s=n;return ()=>{s=s*16807%2147483647;return s/2147483647}}
-const bars=(c,x,y,w,n,gap,tone,h=gap*.42,r)=>{for(let i=0;i<n;i++)fill(c,x,y+i*gap,w*(r?.72+.28*r():i===n-1?.6:1),h,tone)}
+const bars=(c,x,y,w,n,gap,tone,h=gap*.42,r)=>{if(r)for(let i=0;i<n;i++)r()/* 読めない行。文字に見せかけないため描かない（未確認） */}
 // 寄せ書きの壁。D 8.0〜16.2、y .3〜2.5 を描く。文字の位置は来場映像の約9〜12秒から解いた。
 export const messageSize=[8.2,2.2]
 function message(c,w,h){
@@ -44,7 +44,7 @@ function title(c,w,h){
  for(const q of text){
   if(q===' '){x+=.3*size*k;continue}
   const [a,...lines]=strokes[q]
-  for(const l of lines)curve(c,l.map(p=>p.map((v,i)=>i%2?top+size*(.045+.91*v):x+v*size*k)),ink,size*.098)
+  c.inkShapes=1;for(const l of lines)curve(c,l.map(p=>p.map((v,i)=>i%2?top+size*(.045+.91*v):x+v*size*k)),ink,size*.098);c.inkShapes=0
   x+=(a+gap)*size*k
  }
 }

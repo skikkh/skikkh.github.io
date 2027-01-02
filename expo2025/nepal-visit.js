@@ -207,13 +207,14 @@ export function nepalVisit(meshes,light,mobile,ring){
   vec2 v=min(fract(q),1.-fract(q))*size;
   float h=min(v.x,v.y),w=min(.04,max(.0007,fwidth(h))),line=smoothstep(.0046-w,.0046+w,h);
   float n=fract(sin(dot(floor(q),vec2(4.278,56.119)))*891.57),m=fract(n*37.7),f=noiseN(floor(uv*vec2(240.,520.)));
-  vec3 k=mix(vec3(.594,.443,.386),vec3(.514,.424,.383),smoothstep(.3,.62,n));
+  // 624-1、622-0。離れると淡い茶色の面に細い暗い筋が見え、目地は煉瓦より目立たない。
+  vec3 k=mix(vec3(.672,.578,.517),vec3(.628,.548,.494),smoothstep(.3,.62,n));
   k=mix(k,vec3(.396,.329,.305),smoothstep(.79,.85,n));
   k*=.93+.14*m;
   float near=1.-smoothstep(.0015,.006,fwidth(uv.x)+fwidth(uv.y)),far=smoothstep(.03,.09,fwidth(uv.y));
   k*=1.+near*(.1*f-.06-.13*smoothstep(.56,.9,noiseN(floor(uv*vec2(61.,150.))))*step(.4,m));
-  k=mix(k,vec3(.535,.418,.371),far);
-  return mix(mix(vec3(.733,.704,.676)*(.96+.06*f*near),k,line),vec3(.565,.462,.42),far);
+  k=mix(k,vec3(.632,.55,.495),far);
+  return mix(mix(vec3(.69,.625,.58)*(.96+.06*f*near),k,line),vec3(.64,.56,.506),far);
  }
  void main(){
   if(P.y<captureFloor)discard;
@@ -221,7 +222,8 @@ export function nepalVisit(meshes,light,mobile,ring){
   vec2 q=P.xz-vec2(215.077057,-161.896149);
   q=mat2(.5411655,.84091611,-.84091611,.5411655)*q;
   vec2 ctr=q-vec2(16.215,6.72);
-  float s=surface.x,u=surface.y,d=max(after,night),sunlit=max(0.,dot(n,sun));
+  // 補間した番号は端数が出る。丸めないと、煉瓦と金の面に下地の白が点々と混じる。
+  float s=floor(surface.x+.5),u=floor(surface.y+.5),d=max(after,night),sunlit=max(0.,dot(n,sun));
   vec3 base=col;
   if(s==12.)base=mix(base,texture2D(nepalSkin,U).rgb,.55);
   if(s==13.){
@@ -1268,7 +1270,7 @@ export function nepalVisit(meshes,light,mobile,ring){
   if(z)chain([l,z],[r,z]);else chain([l,.49],[l,3.85])
  }
  // 前庭から組積の舗装に変わる範囲。外の通路へなだらかに接ぐ。
- flat(-12.31,11.76,0,4.4,.036,0xbb846d,4)
+ flat(-12.31,11.76,0,4.4,.036,0xc2a39b,4)
  face([-12.31,.036,4.4],[11.76,.036,4.4],[11.76,.005,4.91],[-12.31,.005,4.91],0xbb846d,4)
  face([-.82,.177,.16],[.82,.177,.16],[.82,.036,.93],[-.82,.036,.93],0xbb8a78,4)
  emit('正面・金門・案内所')
@@ -1406,7 +1408,7 @@ export function nepalVisit(meshes,light,mobile,ring){
   text(k,x,y-23,7,'#9e2a22',59)
   text(['¥1,600','¥1,500','¥2,000'][i],x,y+23,7,'#9e2a22')
  }
- for(let j=0;j<15;j++)line([[80,104+3*j],[119-6*(j%3),104+3*j]],'#62534b',.7)
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  food(32,181,21,3);food(95,181,21,0)
  ctx.restore()
  // 赤はしずく、青と黄は放射花。幅一巡ごとに黒縁と点の帯。
@@ -2857,10 +2859,10 @@ export function nepalVisit(meshes,light,mobile,ring){
   for(const [i,[a,b,c]]of roofs.entries()){
    const j=spans[i]*3
    roofIndex[j+1]=roofIndex[j+2]=roofIndex[j]
-   face(a,b,c,null,0x814f55,10)
+   face(a,b,c,null,0x775a5b,10)
   }
   base.geometry.index.needsUpdate=true
-  const ridge=(a,b,w=.093)=>rod(a,b,w,0x934856)
+  const ridge=(a,b,w=.093)=>rod(a,b,w,0x5e4344)
   for(const [basis,l,r,near,far,h,m,n,y]of [
    [west,-.83,17.723,.33,-5.433,6.547,2.13,14.77,8.733],
    [gate,1.208,9.855,.415,-4.293,6.14,3.55,7.51,7.96],

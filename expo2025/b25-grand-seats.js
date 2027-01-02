@@ -3,11 +3,14 @@ import {F,tables,table,chairs,chair,windowTable,windowChairs,posts,mat,easel,con
 const {PI,cos,sin,hypot}=Math
 const TOP=0x74401f,BLACK=0x1d1f22,STEEL=0x8d9498,FRAME=0xc9c5ba
 function deskSet(q,p){
- const {K,mobile}=q,{w,d,h}=table,x=w/2,z=d/2,y=F+h
+ const {K}=q,{w,d,h}=table,x=w/2,z=d/2,y=F+h
  q.at(p[0],p[1],p[2]||0,()=>{
   q.box(-x,x,y-.032,y,-z,z,TOP,K.wood)
-  for(const a of [-x+.05,x-.05])for(const b of [-z+.05,z-.05])q.box(a-.025,a+.025,F,y-.032,b-.025,b+.025,BLACK,K.metal,'tb')
-  if(!mobile){for(const b of [-z+.05,z-.05])q.box(-x+.07,x-.07,y-.075,y-.034,b-.015,b+.015,BLACK,K.metal,'ew');for(const a of [-x+.05,x-.05])q.box(a-.015,a+.015,y-.075,y-.034,-z+.07,z-.07,BLACK,K.metal,'ns')}
+  // 短辺ごとに前後の脚を床際でつなぐ。接合部の内面は描かない。
+  for(const a of [-x+.05,x-.05]){
+   for(const b of [-z+.05,z-.05])q.box(a-.025,a+.025,F,y-.032,b-.025,b+.025,BLACK,K.metal,'tb')
+   q.box(a-.025,a+.025,F,F+.05,-z+.075,z-.075,BLACK,K.metal,'nsb')
+  }
  })
 }
 // 一体成形の椅子。背は角の丸い広い板、脚は外へ少し開く。b の負が卓、正が背。
@@ -15,13 +18,34 @@ function seat(q,s,z,angle,k){
  const {K,mobile}=q,r=chair.w/2,y=F+chair.seat
  q.at(s,z,angle,()=>{
   q.box(-.205,.205,y-.032,y,-.20,.19,k,K.plastic)
-  // 背板。下から .52〜.80、少し後ろへ倒す。
-  const n=mobile?4:8,rim=[]
-  for(let i=0;i<=n;i++){const u=i/n,a=-r+.015+(2*r-.03)*u,e=Math.abs(2*u-1),t=F+chair.h-.13*Math.pow(e,5),b=.185-.035*e*e;rim.push([a,t,b])}
-  for(let i=0;i<n;i++){const [a,t,b]=rim[i],[c,v,d]=rim[i+1];q.face([a,F+.535,b],[c,F+.535,d],[c,v,d+.045],[a,t,b+.045],k,K.plastic);if(!mobile)q.face([c,F+.535,d+.018],[a,F+.535,b+.018],[a,t,b+.063],[c,v,d+.063],k,K.plastic),q.face([a,t,b+.045],[c,v,d+.045],[c,v,d+.063],[a,t,b+.063],k,K.plastic)}
+  // 背板の両端に分割を寄せ、上隅と下縁の丸みを出す。
+  const cuts=mobile?[-1,-.82,0,.82,1]:[-1,-.92,-.72,0,.72,.92,1]
+  const panel=(...points)=>q.face(...points,k,K.plastic)
+  let prev
+  for(const u of cuts){
+   const x=(r-.015)*u,b=.185-.015*u*u
+   const edge=1-Math.sqrt(1-u*u)
+   const low=F+.535+.035*edge,high=F+chair.h-.045*edge
+   const a=[x,low,b],c=[x,high,b+.045]
+   const d=[x,low,b+.018],e=[x,high,b+.063]
+   if(prev){
+    const [A,C,D,E]=prev
+    panel(A,C,c,a) // 卓側
+    panel(D,d,e,E) // 通路側
+    if(!mobile){panel(C,E,e,c);panel(A,a,d,D)}
+   }
+   if(!mobile&&u===-1)panel(a,d,e,c)
+   if(!mobile&&u===1)panel(a,c,e,d)
+   prev=[a,c,d,e]
+  }
   for(const e of [-1,1]){
-   if(mobile){q.box(e*.195-.014,e*.195+.014,F,F+.70,.17,.198,k,K.plastic,'tb');q.box(e*.195-.014,e*.195+.014,F,y-.03,-.19,-.162,k,K.plastic,'tb')}
-   else{q.limb([e*.215,F,.225],[e*.200,F+.44,.180],.013,.017,k,K.plastic,5);q.limb([e*.200,F+.44,.180],[e*.200,F+.68,.205],.017,.014,k,K.plastic,5);q.limb([e*.210,F,-.205],[e*.185,y-.02,-.175],.013,.017,k,K.plastic,5)}
+   // 携帯では後脚と背の支柱を一本にし、断面を3分割に抑える。
+   if(mobile)q.limb([e*.205,F,.195],[e*.195,F+.68,.185],.013,.015,k,K.plastic,3)
+   else{
+    q.limb([e*.215,F,.225],[e*.200,F+.44,.180],.013,.017,k,K.plastic,5)
+    q.limb([e*.200,F+.44,.180],[e*.200,F+.68,.205],.017,.014,k,K.plastic,5)
+   }
+   q.limb([e*(mobile?.195:.210),F,mobile?-.176:-.205],[e*.185,y-.02,-.175],.013,.017,k,K.plastic,mobile?3:5)
   }
  })
 }

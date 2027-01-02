@@ -328,11 +328,11 @@ function batch(parent,light,name,print){
        // 磨いた金属の縦の返りと、下の卵形ほど強い芝の映り込み。
        float brushed=1.09+.13*cos(94.667*U.x+U.y*3.067-.767+eye.x*3.)+.07*cos(176.*U.x+eye.z*5.);
        c*=mix(mix(vec3(.93,1.,.73),vec3(1.),smoothstep(.1,1.35,P.y)),vec3(1.),max(substrate,ink));
-       vec3 panel=mix(c*brushed,vec3(.718,.694,.647),substrate);
+       vec3 panel=mix(c*brushed,vec3(.90,.905,.925),substrate); // 139-2・3 の標は敷石よりはっきり明るい白。
        c=mix(panel,vec3(.098,.112,.158)*substrate+c*(.024+1.87*ink),max(after,night));
        ${name==='前庭と芝生'?`// 標は屋外の板。リングや銀膜の影に入ると空の光だけになる。
        vec3 board=n*sign(dot(n,eye));
-       lightDir=mix(mix(.6,.97,lightAt(P,board)),.9,max(after,night));`:'lightDir=.9;'}
+       lightDir=mix(mix(.74,.97,lightAt(P,board)),.9,max(after,night));`:'lightDir=.9;'}
      }else if(U.x< -5.5){
        // 浅い箱の内側だけがタマゴの光を反射する。
        vec2 uv=vec2(fract(U.x)-.5,U.y-.5);
@@ -686,8 +686,7 @@ function artwork(){
   a.fillStyle='#dfe4e6';for(const [x,y] of [[24,14],[128,8],[176,150],[60,160]]){a.beginPath();a.arc(x,y,22,0,2*pi);a.fill()}
   a.fillStyle='#eef1f1';a.fillRect(70,46,108,52)
   text('ミドリムシ',86,70,15,'#2f3337',600);text('Euglena',110,81,7,'#2f3337')
-  a.fillStyle='#8b9094';a.fillRect(84,87,80,2.4)
-  a.fillStyle='#c5cacc';a.fillRect(46,118,114,3.2);a.fillRect(46,127,96,2)
+  /* 読めない行。描かない（未確認） */
  })
  // 波の絵の壁は図柄を写さず、離れて見た地の黄土と藍の量だけを置く。
  tile('波',1736,1364,312,92,'#e9dfc0',(text,w,h)=>{
@@ -759,7 +758,7 @@ function artwork(){
   a.fillStyle='#e0c93a';a.beginPath();a.ellipse(50,88,28,6,0,0,2*pi);a.fill()
   a.fillStyle=g;a.beginPath();a.ellipse(50,60,22,28,0,0,2*pi);a.fill()
   text('可能性',108,52,18,'#55595c',500)
-  a.fillStyle='#a5a9ab';for(const [x,y,w] of [[100,26,66],[104,64,58],[96,76,78],[100,84,70]])a.fillRect(x,y,w,3)
+  /* 読めない行。描かない（未確認） */
  })
  plate('館灯',128,1180,350,348,'#010102',['#c3c8c0','#7f857e','#5e645d','#7f857e','#c3c8c0'],'#f0f3ec','#f4f7f0')
  // 1階の解説壁。会期の写真で読めた題と見出しだけを文字にし、説明文は行の濃さで置く。図は形を単純にした。

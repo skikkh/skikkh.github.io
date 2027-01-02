@@ -4,6 +4,7 @@ import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {texture,releaseTexture} from './data.js'
+import {luxShades} from './ext-lux-shades.js'
 const world=(u,y,d)=>[192.891+.86015*u-.51004*d,y,-201.804+.51004*u+.86015*d]
 const along=(x,z)=>.86015*(x-192.891)+.51004*(z+201.804)
 const depth=(x,z)=>-.51004*(x-192.891)+.86015*(z+201.804)
@@ -23,7 +24,8 @@ const frontBeds=[[8.05,9.32,-12.56,-11.58],[6.49,11.08,-14.92,-13.91],[8.11,14.5
  [6.45,14.54,-21.48,-19.63],[19.15,24.44,-9.23,-7.91],[16.6,20.45,-.88,1.25],[22.47,23.77,-6.5,4.91],[14.87,18.04,13.15,14.47],
  [10.27,14.54,-12.56,-11.58],[11.89,14.54,-14.92,-13.91],[8.33,14.64,-9.69,-9.14],[21.8,24.96,-16.13,-14.12],[20.93,23.86,-11.5,-9.92],[19.15,23.82,-7.23,-6.76]]
 const lamps=[[14.2,16.91],[14.19,14.37],[6.72,14.37],[8.4,16.94],[14.2,12.05],[19.7,8.5]]
-const shades=[[18.75,-8.23],[18.75,-11.52]]
+// 前庭の日傘の足元。形は ext-lux-shades.js で描く。
+const shades=luxShades.map(([x,z])=>[along(x,z),depth(x,z)])
 const seats=[[9.79,12.05],[11.425,14.39]]
 const cx=1.25,cz=26.91,level=.135
 // 奥壁の地図の国形。協会全周153秒を壁の正面へ戻した図の座標。印字と浮き彫りで共用する。
@@ -542,11 +544,8 @@ void main(){
   float t=p.x+p.y;
   float mural=exp(-.87*abs(y-2.37));
   float stripe=pow(max(0.,cos(3.48*t+R.x*6.3)),6.)*mural;
-  c=vec3(.306,.314,.337)*grain*light*(1.-.26*joint)*(.7+.3*smoothstep(.021,.592,y));
-  c+=vec3(.129,.141,.157)*smoothstep(-.73,.192,R.y)*(.89+.36*f);
-  c+=vec3(.163,.146,.136)*stripe*(.76+.51*sin(11.28*y+.05*sin(16.*t)));
-  c+=vec3(.034,.032,.029)*sin(14.*t+R.x*6.)*mural;
-  c+=vec3(.013,.011,.009)*sin(198.*t+.37*y)*(1.-smoothstep(.006,.035,fwidth(t)));
+  c=vec3(.232,.234,.248)*grain*light*(1.-.45*joint);
+  c+=vec3(.030,.033,.037)*smoothstep(-.73,.192,R.y)*(.89+.36*f);
   c=mix(c,c*vec3(.244,.293,.474)+vec3(.022,.026,.045)+vec3(.141,.085,.031)*exp(-4.1*y),on);
   if(p.y>25.5&&p.x>9.14&&p.x<10.95){
    c+=vec3(.326,.244,.12)*exp(-.67*abs(y-1.47));
@@ -1258,23 +1257,12 @@ function build(light,mobile,trees,roof){
    Q([ax,.88,az],[x,.88,z],[x,.93,z],[ax,.93,az],black,2)
   }
  }
- // 会期映像192・206・236・242秒。待機列を区切る帯、通路の脇の可動式の日傘。
+ // 会期映像192・206・236・242秒。待機列を区切る帯。
  for(const z of [-9.23,-11.34,-13.45]){
   post(16.99,.029,z,.063,.169,black,2,12,.083)
   post(16.99,.091,z,.814,.028,black,2)
   post(16.99,.888,z,.093,.048,black,2)
   B(16.99,.91,z+1.055,.012,.051,2.11,black,2)
- }
- for(const [x,z] of shades){
-  post(x,.029,z,.103,.321,frame,2,16,.288)
-  post(x,.132,z,2.467,.022,0x7a7970,2)
-  post(x,2.598,z,.091,.049,0xc7c6bc,2,8,.005)
-  const edge=(i,r,y)=>[x+r*cos(tau*i/8),y,z+r*sin(tau*i/8)]
-  for(let i=0;i<8;i++){
-   Q(edge(i,.039,2.604),edge(i,1.36,2.235),edge(i+1,1.36,2.235),edge(i+1,.039,2.604),0xe7e6df,2)
-   pipe([x,2.572,z],edge(i,1.36,2.22),.011,frame,2,4)
-   pipe([x,2.208,z],edge(i,.624,2.412),.012,metal,2,4)
-  }
  }
  function siding(l,r,d,h,lo=.075){
   const n=Math.round((h-lo)/.895)

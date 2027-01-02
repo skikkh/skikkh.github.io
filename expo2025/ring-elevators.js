@@ -1,10 +1,14 @@
+import {landingRails,onFloor} from './ext-r-landing-rails.js'
 import {guideBase,guideRib,guideMaterial} from './roof-guide.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
-import {eastBank} from './ring-east.js'
+import {eastBank,eastSill,landingDeck} from './ring-east.js'
+import {record,restart,screenInk} from './ext-l-ink.js'
 import {sites,elevatorTrip,level} from './elevator-ride.js'
 
-const iron=0x333638,black=0x171c20,silver=0xbcbdbb,metal=0x959897,white=0xe2e1da
+const iron=0x706a66,black=0x171c20,silver=0xbcbdbb,metal=0x959897,white=0xe2e1da
+// 扉と枠のステンレス。601、621、575、543、660 では、空の映る面より暗く、わずかに暖かい灰色。
+const stainless=0xa09586,backing=0x636160
 const pane=0xb2d0d4,screen=0x151927,ivory=0xfffcf1
 const half=.55,doorH=2.10,carW=1.083,front=-.66,back=-2.70
 const V=(...a)=>new T.Vector3(...a)
@@ -115,7 +119,8 @@ function material(light,glass,signals){
           vec2 uv=vec2(here.z,here.x-.032*here.z);
           float grain=dot(texture2D(wood,uv*vec2(.195,.485)).rgb,vec3(.32,.51,.17));
           float seam=abs(fract(uv.y*6.3+.5)-.5);
-          result=col*(.69+.45*grain)*(.84+.16*smoothstep(0.,.05+fwidth(uv.y)*4.,seam));
+          // 738-4・745-4・757-3。板は灰色で、継ぎ目は近くで見える細い線。
+          result=col*(.69+.45*grain)*(.93+.07*smoothstep(0.,.05+fwidth(uv.y)*4.,seam));
           result*=mix(.76,.21,dark)+sunlit*.39;
         }else{
           result=col*(abs((k-5.)-signals.z)<.2?1.55:.53);
@@ -131,14 +136,15 @@ function group(parent,name){
   const g=new T.Group();g.name=name;parent.add(g);return g
 }
 // 乗場戸とかご戸は別のレールを走る。戸先を原点として左右別々に窓と縁を組む。
-function leaf(parent,mat,glass,side,z,inside,half=.55){
-  const g=group(parent,inside?'かご戸':'乗場戸'),s=batch(),p=batch()
-  const tone=inside?white:silver,k=inside?0:1,x=side*half*.5
+function leaf(parent,mat,glass,side,z,inside,type='B'){
+  const g=group(parent,inside?'かご戸':'乗場戸'),s=batch(),p=batch(),short=type==='A'
+  const tone=inside?white:stainless,k=inside?0:1
   g.position.z=z
-  const edge=.108,low=half<.5?.31:.21,high=half<.5?1.81:1.90,mid=(low+high)/2
-  for(const sign of [-1,1])s.box(x+sign*(half-edge)/2,doorH/2,0,edge,doorH,.036,tone,k)
-  for(const [y,h] of [[low/2,low],[(doorH+high)/2,doorH-high]])s.box(x,y,0,half-2*edge,h,.036,tone,k)
-  const w=half-2*edge,h=high-low
+  const near=.11,w=.29,low=short?.62:.33,high=short?1.86:1.93,mid=(low+high)/2
+  const x=side*(near+w/2)
+  for(const [a,b] of [[0,near],[near+w,half]])s.box(side*(a+b)/2,doorH/2,0,b-a,doorH,.036,tone,k)
+  for(const [y,h] of [[low/2,low],[(doorH+high)/2,doorH-high]])s.box(x,y,0,w,h,.036,tone,k)
+  const h=high-low
   for(const sign of [-1,1]){
     s.box(x+sign*(w-.009)/2,mid,0,.009,h,.038,metal,1)
     s.box(x,mid+sign*(h-.009)/2,0,w-.018,.009,.038,metal,1)
@@ -148,27 +154,8 @@ function leaf(parent,mat,glass,side,z,inside,half=.55){
   s.add(g,mat,'扉の枠');p.add(g,glass,'縦窓')
   return g
 }
-function landing(root,b,y,mat,glass,s){
-  const g=group(root,y>1?'2階乗場':'1階乗場')
-  g.position.y=y
-  const doors=[]
-  for(const side of [-1,1]){
-    doors.push(leaf(g,mat,glass,side,-.39,false))
-    s.box(side*.768,y+1.10,-.14,.43,2.20,.28,silver,1)
-    s.box(side*.553,y+1.05,-.315,.042,2.10,.07,metal,1)
-    s.box(side*.989,y+1.1,-.145,.012,2.20,.29,iron)
-  }
-  s.box(0,y+2.15,-.175,1.106,.10,.35,metal,1)
-  s.box(0,y+2.36,-.22,1.99,.32,.40,silver,1)
-  s.box(.703,y+1.17,.005,.142,.91,.009,silver,1)
-  for(const h of [.91,1.31]){
-    s.bar(V(.703,y+h,.009),V(.703,y+h,.016),.032,iron)
-    s.bar(V(.703,y+h,.016),V(.703,y+h,.02),.028,ivory,5)
-    for(const side of [-1,1]){
-      const t=y>1?-1:1
-      s.bar(V(.703,y+h+.006*t,.021),V(.703+side*.013,y+h-.006*t,.021),.0025,black,0)
-    }
-  }
+// 西・北西・南東の敷居と返し。場所ごとの面に沿う。
+function westSill(s,b,y,inner){
   const lip=y>1?0:.05
   if(y>1&&b.id!==6){
     // 4・5号機のデッキ側の短い返し。既存の長い柵は残す。
@@ -178,7 +165,6 @@ function landing(root,b,y,mat,glass,s){
     }
   }
   // かごの床端まで敷居を延ばす。4・5号機は r5020 の467〜468、83〜85面に沿う。
-  const inner=front+.068
   s.box(0,y-.028,(lip+inner)/2,1.58,.056,lip-inner,silver,1)
   if(y>1&&b.id===6){
     // roof-links の木床端は扉に対して僅かに傾く。
@@ -190,6 +176,63 @@ function landing(root,b,y,mat,glass,s){
     s.top([V(left,y,lip),V(left,h,d),V(right,h,d),V(right,y,lip)],silver,1,normal)
     for(const x of [left,right])s.top([V(x,y,lip),V(x,h,d),V(x,h,lip)],metal,1,V(Math.sign(x),0,0))
   }
+}
+const sillOf=b=>b.id<=3?(s,y,F,upper)=>eastSill(s,b,y,F,upper,V):(s,y,F)=>westSill(s,b,y,F)
+// 1階から上までの正面と側面。方立は A が左だけ扉に近い（575・542・659）、B は左右同じ（601・621）。
+function front1(s,p,b,H,open){
+  const W=b.width*.5,D=b.depth,A=b.type==='A',G=-.07,L=A?-.625:-.785,R=.775,lo=2.17
+  const beams=b.id<=3?[.095,2.85,5.85,8.85]:[.11,3,6,9]
+  for(const side of [-1,1]){
+    s.box(side*(W-.045),H/2,G,.09,H,.10,iron,0)
+    s.box(side*(W-.11),H/2,-.30,.12,H,.17,iron,0)
+    s.box(side*(W-.11),H/2,-D+.12,.15,H,.17,iron,0)
+    // 側面の中央の太い柱。
+    s.box(side*(W-.10),H/2,-D/2,.15,H,.28,iron,0)
+    p.box(side*(W-.01),H/2,-D/2,.012,H,D-.02,pane)
+    s.box(side*.68,H/2,-D+.03,.05,H,.055,iron,0)
+    s.box(side*1.36,H/2,-1.69,.082,H,.12,iron,0)
+  }
+  for(const x of [L,R])s.box(x,H/2,G-.005,.075,H,.07,iron,0)
+  p.box((L-W)/2,H/2,G,W+L-.05,H,.012,pane);p.box((R+W)/2,H/2,G,W-R-.05,H,.012,pane)
+  for(const y of [...beams,b.h-.16,b.h+2.50,H-.1]){
+    for(const side of [-1,1])s.box(side*(W-.11),y,-D/2,.14,.144,D-.3,iron,0)
+    s.box(0,y,-D+.095,b.width-.18,.144,.143,iron,0)
+    if(y>.2)s.box(0,y,G-.005,b.width-.10,.07,.075,iron,0)
+    else for(const [a,c] of [[-W+.05,L],[R,W-.05]])s.box((a+c)/2,.05,G-.005,c-a,.10,.075,iron,0)
+  }
+  // 扉の上の横木と、その上のガラス。
+  s.box((L+R)/2,lo+.045,G-.005,R-L,.075,.075,iron,0)
+  p.box(0,H/2,-D,b.width,H,.018,pane)
+  for(const [a,c] of [[lo+.08,b.h],[b.h+b.sill+2.30,H]])p.box((L+R)/2,(a+c)/2,G,R-L,c-a,.012,pane)
+  // 案内板の後ろの黒い板。
+  s.box(L-.27,1.19,-.20,.46,2.34,.012,backing,0);s.box(R+.24,1.12,-.20,.40,2.20,.012,backing,0)
+  if(open)s.box(0,(b.h+2.95)/2,-.56,1.28,b.h-2.95,.023,iron,3)
+}
+function landing(root,b,y,mat,glass,s){
+  const g=group(root,y>1?'2階乗場':'1階乗場')
+  g.position.y=y
+  const doors=[]
+  for(const side of [-1,1]){
+    doors.push(leaf(g,mat,glass,side,-.39,false))
+    // 1階は枠が方立まで（601・621）。
+    if(y>1)s.box(side*.768,y+1.10,-.14,.43,2.20,.28,stainless,1)
+    else s.box(side*.652,y+1.075,-.14,.196,2.15,.28,stainless,1)
+    s.box(side*.553,y+1.05,-.315,.042,2.10,.07,metal,1)
+    if(y>1)s.box(side*.989,y+1.1,-.145,.012,2.20,.29,iron)
+  }
+  s.box(0,y+(y>1?2.15:2.125),-.175,y>1?1.106:1.50,y>1?.10:.05,.35,metal,1)
+  if(y>1)s.box(0,y+2.36,-.22,1.99,.32,.40,stainless,1)
+  const px=y>1?.703:.655
+  s.box(px,y+1.17,.005,y>1?.142:.13,.91,.009,stainless,1)
+  for(const h of [.91,1.31]){
+    s.bar(V(px,y+h,.009),V(px,y+h,.016),.032,iron)
+    s.bar(V(px,y+h,.016),V(px,y+h,.02),.028,ivory,5)
+    for(const side of [-1,1]){
+      const t=y>1?-1:1
+      s.bar(V(px,y+h+.006*t,.021),V(px+side*.013,y+h-.006*t,.021),.0025,black,0)
+    }
+  }
+  sillOf(b)(s,y,front+.068,y>1)
   for(const z of [-.425,-.36,-.3])s.box(0,y+.0015,z,1.11,.001,.01,iron)
   return doors
 }
@@ -203,42 +246,30 @@ function deck(s,b,steps,tileBatch){
     return V(z*b.c-x*b.s,d<4.2&&Math.abs(y-b.h)<.00025?b.h:y,d)
   }
   let area=0
+  const plan=[]
   for(let j=3*first;j<3*(first+530);j+=3){
     const p=[local(j),local(j+1),local(j+2)]
     if(p.some(a=>a.y<b.h-.087||a.y>b.h+.002))continue
     const n=p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0]))
     if(Math.abs(n.y)<.99*n.length()||n.lengthSq()<1e-10)continue
     area+=Math.abs(n.y)*.5
-    s.top(p,0xd8cfc1,8)
+    s.top(p,0xd8cfc1,8);plan.push(p)
   }
   if(Math.abs(area-107.04)>.5)throw Error('西側の乗場形状を再照合してください')
   const at=(x,z,h=0)=>V(x,b.h+h-.0805*Math.min(1,Math.max(0,(z-4.06)/14.58)),z)
   // r2000 の金網を残し、支柱・笠木と中段の手すりを別材で立てる。
-  const posts=new Set()
-  const fence=(a,l,n)=>{
-    const A=at(...a),B=at(...l)
-    for(let j=0;j<=n;j++){
-      const p=A.clone().lerp(B,j/n)
-      const atPost=p.x.toFixed(3)+'/'+p.z.toFixed(3)
-      if(posts.has(atPost))continue
-      posts.add(atPost)
-      s.box(p.x,p.y+.575,p.z,.052,1.15,.047,metal,1)
-      s.box(p.x,p.y+.008,p.z,.115,.016,.095,silver,1)
-    }
-    for(const [h,r] of [[.68,.014],[.84,.019],[1.15,.016]]){
-      s.bar(at(...a,h),at(...l,h),r,silver)
-    }
-  }
+  const run=landingRails((p,c,n)=>s.top(p,c,0,n),at,onFloor(plan)),fence=(a,l)=>run([a,l])
   const front=b.id===4?.765:.735
   fence([-.78,front],[-3.82,front],3)
   fence([1.22,front],[3.11,front],2)
   fence([3.11,front],[3.035,3.494],3)
   fence([3.035,3.494],[-3.86,3.494],6)
-  fence([-3.86,3.494],[-3.366,18.95],13)
-  fence([-6.50,3.59],[-6.005,19.03],13)
+  // 内周側の端は半径318.35m。入口までの2.4mは ext-r-passages.js が低い手すりで描く。
+  fence([-3.86,3.494],[-3.483,15.296],10)
+  fence([-6.50,3.59],[-6.123,15.335],10)
   fence([-6.615,.04],[-6.50,3.59],3)
   fence([-6.615,.04],[-7.22,.06],1)
-  fence([-7.22,.06],[-7.315,-2.91],3)
+  // [-7.22,.06]〜[-7.315,-2.91] は階段の出口。柵を立てない（758-3）。
   fence([-7.315,-2.91],[-3.945,-3.02],3)
   fence([-3.945,-3.02],[-3.82,front],3)
   // 黄色い点群の帯と実写に対応する区間。既設の内周路に達する手前まで。
@@ -295,36 +326,13 @@ function deck(s,b,steps,tileBatch){
     for(const k of [-.108,-.036,.036,.108])s.box(center+k,b.h+.0085,d,.018,.005,step-.02,guideRib)
   }
 }
-function shaft(parent,b,mat,glass,steps,light){
-  const g=group(parent,'昇降路'),s=batch(),p=batch(),W=b.width*.5,D=b.depth,H=b.top-.15
-  if(b.id!==6){
-    const tiles=batch()
-    deck(s,b,steps,tiles)
-    tiles.add(g,guideMaterial(light),b.id+'号機の誘導面')
-  }
+function shaft(parent,b,mat,glass,floor){
+  const g=group(parent,'昇降路'),s=batch(),p=batch(),D=b.depth,H=b.top-.15
+  floor(g,s)
   const lower=landing(g,b,.008,mat,glass,s),upper=landing(g,b,b.h+b.sill,mat,glass,s)
-  const rail=H/2
-  for(const side of [-1,1]){
-    for(const z of [-.22,-D+.14])s.box(side*(W-.16),rail,z,.18,H,.19,iron,1)
-    s.box(side*(W-.04),rail,-D/2,.065,H,.082,iron,1)
-    p.box(side*(W-.01),rail,-D/2,.013,H,D-.02,pane)
-    p.box(side*(W+1)/2,rail,-.20,W-1,H,.014,pane)
-    for(const z of [-D+.012,-.20])s.box(side*.996,rail,z,.05,H,.04,iron,1)
-    for(const x of [1.21,1.275,1.34])s.bar(V(side*x,0,-2.04),V(side*x,H,-2.04),.012,iron,1)
-    s.box(side*1.37,rail,-1.62,.105,H,.111,metal,1)
-    s.box(side*.69,rail,-D+.028,.05,H,.055,iron,1)
-  }
-  // 背面の横材は点群の地上から約3、6、9 mの密な帯に合わせる。
-  for(const y of [.11,3,6,9,b.h-.16,b.h+2.51,H-.12]){
-    for(const side of [-1,1])s.box(side*(W-.12),y,-D/2,.14,.15,D-.18,iron,1)
-    s.box(0,y,-D+.13,b.width-.20,.15,.16,iron,1)
-    if(y>.11)s.box(0,y,-.23,b.width-.2,.14,.12,iron,1)
-  }
-  p.box(0,rail,-D,b.width,H,.018,pane)
-  p.box(0,(b.h+2.52)/2,-.20,1.95,b.h-2.52,.014,pane)
-  p.box(0,(b.h+2.52+H)/2,-.20,1.95,H-b.h-2.52,.014,pane)
-  s.box(0,(b.h+2.52)/2,-.56,1.28,b.h-2.52,.023,iron,3)
-  s.box(0,H+.075,-D/2,b.id===6?5.26:b.width,.15,b.id===6?4.84:D,iron,1)
+  front1(s,p,b,H,true)
+  for(const side of [-1,1])for(const x of [1.21,1.275,1.34])s.bar(V(side*x,0,-2.04),V(side*x,H,-2.04),.012,iron,0)
+  s.box(0,H+.075,-D/2,b.id===6?5.26:b.width,.15,b.id===6?4.84:D,iron,0)
   s.add(g,mat,'鉄骨・乗場・有孔板');p.add(g,glass,'外周ガラス')
   return {lower,upper}
 }
@@ -339,7 +347,7 @@ function label(parent,x,y,z,w,h,angle,W,H){
   m.name='表示面'
   m.position.set(x,y,z);m.rotation.y=angle
   parent.add(m)
-  const c=canvas.getContext('2d')
+  const c=record(canvas)
   c.textAlign='center';c.textBaseline='middle'
   return {c,map,mesh:m}
 }
@@ -348,7 +356,7 @@ function label(parent,x,y,z,w,h,angle,W,H){
 function ringLandingPrint(){
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=1024
-  const c=canvas.getContext('2d'),base='#302b2c',paper='#f6f4ed',ink='#262324'
+  const c=record(canvas),base='#302b2c',paper='#f6f4ed',ink='#262324'
   c.textAlign='center';c.textBaseline='middle'
   c.lineCap='round';c.lineJoin='round'
   function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
@@ -428,14 +436,12 @@ function ringLandingPrint(){
   const tint=c.createRadialGradient(65,718,5,65,718,32)
   tint.addColorStop(0,'#e5ada9');tint.addColorStop(1,'#f0dfd6')
   dot(76,731,37,paper);dot(76,731,32,tint)
-  // 地上の暗い短冊。V659・542・575・515の明部の並び。未読の本文は描かない。
-  const bands=['#c4bdaf','#a6a19b','#a39f99','#999493','#97918d','#b9b3ac','#aaa59e','#95908d','#a59f97','#a19b94']
-  for(let j=0;j<bands.length;j++){
+  // 地上の暗い短冊10枚（V659・542・575・515）。本文は最大の細かさでも読めないので、字の代わりの線も置かず地だけにする（未確認）。
+  for(let j=0;j<10;j++){
     const y=449+50*j
     // EV2 127.71、128.65、128.97秒。ガラスがのぞく丸端を地上の印刷部分だけで抜く。
     c.clearRect(264,y-23,240,46)
     c.fillStyle='#292627';c.beginPath();c.roundRect(272,y-16,224,32,16);c.fill()
-    rect(288,y-3,192,6,bands[j])
   }
   // EV5・6の屋上。呼びボタンの間の白抜き図記号。
   rect(8,824,64,64,'#21212a');c.save();c.translate(40,856);wheel(paper);c.restore()
@@ -445,7 +451,7 @@ function ringLandingPrint(){
 }
 function ringLandingSigns(root,b,print){
   // 局所 +Z が乗場向き。東側3基と西側等3基で違うガラスの前面から4mm。
-  const east=b.id<=3,d=east?-.060:-.189
+  const A=b.type==='A',d=-.060
   for(const upper of [false,true]){
     const pos=[],uv=[],index=[],h=upper?b.h:0
     function face(x,y,z,w,height,s,t,sw,sh){
@@ -456,15 +462,15 @@ function ringLandingSigns(root,b,print){
       index.push(i,i+1,i+2,i,i+2,i+3)
     }
     // EV1 67.16秒・EV3 177.22秒。1〜3号機の屋上は左の細い戸枠に寄せる。
-    const left=upper&&east?-1.12:-1.29
+    const left=upper?(A?-1.12:-1.29):A?-.94:-1.05,w=upper?.44:.38
     // 印刷のない2か所はガラスを残す。中心高は既設と同じ。
-    face(left,1.895,d,.44,.410,8,8,240,224)
-    face(left,1.610,d,.44,.100,264,8+68*(b.id-1),240,54)
-    face(left,1.003,d,.44,1.006,8,248,240,548)
+    face(left,upper?1.895:1.965,d,w,upper?.410:.39,8,8,240,224)
+    face(left,upper?1.610:1.695,d,w,upper?.100:.105,264,8+68*(b.no-1),240,54)
+    face(left,upper?1.003:1.150,d,w,upper?1.006:.92,8,248,240,548)
     if(!upper){
       // 地上のみ。EV2 128.34秒と公式360°の扉右。閉鎖ベルトの札は含めない。
-      for(let j=0;j<10;j++)face(east?1.08:1.26,1.586-.084*j,d,.40,.064,272,433+50*j,224,32)
-    }else if(b.id===5||b.id===6){
+      for(let j=0;j<10;j++)face(1.02,1.586-.084*j,d,.32,.062,272,433+50*j,224,32)
+    }else if(b.no===5||b.no===6){
       face(.703,b.sill+1.04,.012,.05,.05,8,824,64,64)
     }
     const g=new T.BufferGeometry()
@@ -473,30 +479,30 @@ function ringLandingSigns(root,b,print){
     g.setIndex(index);g.computeVertexNormals()
     const m=new T.Mesh(g,print)
     m.name=upper?'屋上乗場の案内':'地上乗場の案内'
-    root.add(m)
+    root.add(m);screenInk(m)
   }
 }
 function displays(g){
   const {c,map,mesh}=label(g,.66,1.797,-.718,.158,.34,Math.PI,112,240)
-  const other=mesh.clone();other.position.x=-.66;g.add(other)
+  const other=mesh.clone(),all=[mesh,other];other.position.x=-.66;g.add(other)
   for(const sign of [-1,1]){
     const replica=mesh.clone()
     replica.position.set(sign*(carW-.03),1.052,-1.65-sign*.24)
     replica.scale.set(.53,.56,1)
     replica.rotation.y=-sign*Math.PI/2
-    g.add(replica)
+    g.add(replica);all.push(replica)
   }
   let last
   return (floor,dir)=>{
     const state=floor*10+dir
     if(state===last)return
-    last=state
+    last=state;restart(map.image)
     c.fillStyle='#10121b';c.fillRect(0,0,112,240)
     c.fillStyle='#f2f4ff';c.font='70px sans-serif';c.fillText(String(floor),56,86)
     if(dir)for(let j=-3;j<=3;j++){
       c.beginPath();c.arc(56+7*j,139+dir*(-12+Math.abs(j)*7),3.7,0,Math.PI*2);c.fill()
     }
-    map.needsUpdate=true
+    map.needsUpdate=true;all.forEach(screenInk)
   }
 }
 // かご内から扉を見たときの左右2枚の操作盤と、側壁の副操作盤。
@@ -534,7 +540,7 @@ function controls(s){
 function cabin(parent,mat,glass){
   const g=group(parent,'かご'),s=batch(),p=batch(),W=carW,D=front-back,M=(back+front)/2
   s.box(0,-.068,M+.034,2*W,.136,D+.068,0xd5d6d3,4)
-  s.box(0,2.302,M,2*W,.07,D,iron,1)
+  s.box(0,2.302,M,2*W,.07,D,iron,0)
   s.box(0,2.258,M,2*W-.065,.02,D-.045,ivory,2)
   s.box(0,2.174,front-.025,2*W,.148,.053,silver,1)
   // かご戸を手前の枠にのみ重ね、移動する戸先と段差を分ける。
@@ -574,11 +580,17 @@ function cabin(parent,mat,glass){
   return {g,doors,display:displays(g)}
 }
 function bank(scene,light,b,steps,landingPrint){
-  const root=group(scene,'大屋根リング EV'+b.id)
+  const root=group(scene,'大屋根リング EV'+b.no)
   root.position.set(b.x,0,b.z);root.rotation.y=-b.a-Math.PI/2
   const signals={value:V(0,1,0)},mat=material(light,false,signals),glass=material(light,true,signals)
-  const east=b.id<=3?eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V},light):null
-  const {lower,upper}=east??shaft(root,b,mat,glass,steps,light)
+  const floor=(g,s)=>{
+    if(b.id===6)return
+    const tiles=batch()
+    if(b.id<=3)landingDeck(b,steps,s,V,tiles);else deck(s,b,steps,tiles)
+    tiles.add(g,guideMaterial(light),b.no+'号機の誘導面')
+  }
+  const east=b.type==='A'?eastBank(root,b,mat,glass,{batch,group,label,leaf,V,floor,sill:sillOf(b),front:front1}):null
+  const {lower,upper}=east??shaft(root,b,mat,glass,floor)
   ringLandingSigns(root,b,landingPrint)
   const car=east?.car??cabin(root,mat,glass)
   let ride,parked,offset=0

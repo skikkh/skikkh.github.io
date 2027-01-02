@@ -6,6 +6,8 @@ import {windBlocked} from './wind-court.js'
 import {serviceFronts} from './gate-rear.js'
 import {eastShelterBlocked} from './east-shelter.js'
 import {earthBlocked} from './earth-service.js'
+import {koreaYardBlocked} from './ext-d-korea-yard.js'
+import {thaiTerraceBlocked} from './ext-d-thai-terrace.js'
 import {italyLeftBlocked} from './italy-foyer.js'
 import {cabinetBackBlocked} from './cabinet-back.js'
 import {luxAnnexBlocked} from './lux-annex.js'
@@ -24,6 +26,12 @@ import {screenYardBlocked} from './screen-yard.js'
 import {panelSeamBlocked} from './panel-seam.js'
 import {dialogueEntryBlocked} from './dialogue-entry.js'
 import {dhowBasinBlocked} from './dhow-basin.js'
+import {qatarWaterBlocked} from './ext-h-qatar-water.js'
+import {flagPolesBlocked} from './ext-h-flags.js'
+import {angolaPoles} from './ext-f-angola.js'
+import {ringNetBlocked} from './ext-h-ring-south.js'
+import {yardFenceBlocked} from './ext-h-back-yards.js'
+import {rayLaneBlocked} from './ext-h-ray-lane.js'
 import {kuraBlocked} from './kura-front.js'
 import {arenaBackBlocked} from './arena-back-plan.js'
 import {maltaBlocked} from './malta-basin.js'
@@ -41,6 +49,7 @@ import {feast,feastGround} from './feast.js'
 import {theatre,stageGround,stageBlocked} from './theatre.js'
 import {waraii,laughterGround} from './waraii.js'
 import {conch,conchGround} from './conch.js'
+import {farTwin} from './ext-b-far.js'
 import {messe,messeGround} from './messe.js'
 import {orbital} from './orbital.js'
 import {ocean,bridgeLevel} from './ocean.js'
@@ -50,6 +59,7 @@ import {flame,flameGround} from './flame.js'
 import {studio} from './studio.js'
 import {mountain,mountainGround} from './mountain.js'
 import {fronts} from './fronts.js'
+import {farFront} from './ext-l-far-fronts.js'
 import {commonsFront} from './commons-front.js'
 import {attachDetail} from './detail-assets.js'
 import {travelRoomBlocked} from './travel-room.js'
@@ -401,38 +411,15 @@ function awning(S){
   }
 }
 // 門の枠と絵扉は常駐する。館内の転送中は閉じた状態で見せる。
-// 区画41の遠景はよしもとと共用。入口の幅6.40m・高さ5.38mに一致する2面だけ退ける。
-function conchDoorway(S,low){
-  const mesh=low.find(m=>m.userData.group===+S.group&&m.userData.label==='2-1-0')
-  const g=mesh?.geometry,ix=g?.index,p=g?.attributes.position
-  if(!p||!ix)return
-  const {x,z,n}=S
-  let corner=0
-  function at(j){
-    const dx=p.getX(j)-x,dz=p.getZ(j)-z
-    if(Math.abs(dx*n[0]+dz*n[1])>.012)return false
-    const u=dx*n[1]-dz*n[0],y=p.getY(j)
-    if(Math.abs(Math.abs(u)-3.2)>.012||Math.min(Math.abs(y+.026),Math.abs(y-5.357))>.012)return false
-    corner|=1<<((u>0?1:0)+(y>2?2:0))
-    return true
-  }
-  const face=[]
-  for(let j=0;j<ix.count;j+=3){
-    corner=0
-    if(at(ix.getX(j))&&at(ix.getX(j+1))&&at(ix.getX(j+2)))
-      face.push([j,ix.getX(j),ix.getX(j+1),ix.getX(j+2),corner])
-  }
-  if(face.length!==2||(face[0][4]|face[1][4])!==15||face[0][4]===face[1][4])return
+// 入口のそばでは、離れて見る形の貝殻を隠して近くで見る形へ替える。
+function conchDoorway(S){
+  const {x,z}=S
   let opened=false
   S.commonsNear=pos=>{
     const dx=pos.x-x,dz=pos.z-z
     const near=pos.y<11&&dx*dx+dz*dz<(opened?22*22:18*18)
     if(opened!==near){
-      for(const [i,a,b,c] of face){
-        ix.setX(i+1,near?a:b)
-        ix.setX(i+2,near?a:c)
-      }
-      ix.needsUpdate=true
+      farTwin(41,near)
       opened=near
     }
     return near
@@ -739,7 +726,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     else if(s.key==='W10')waraii(s,block,low)
     else if(s.key==='W09'){
       conch(s,block)
-      conchDoorway(s,low)
+      conchDoorway(s)
     }
     else if(s.key==='W11')messe(s,block)
     else if(s.key==='W07')orbital(s,block)
@@ -751,6 +738,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(s.key==='W05')landingFront(s,low,30,1968,1723,[2135,2136,2137,2136,2138,2137],-193.5635,2.142,-285.3268)
     if(s.key==='S02')landingFront(s,low,38,70,66,[98,99,100,98,100,101],-172.9416,1.67,-94.2191)
     s.add()
+    farFront(s)
   }
   function split(k,meshes){
     for(const s of store.get(k)||[]){
@@ -773,7 +761,10 @@ export async function sills(scene,light,letters,ring,low,mobile){
     lobby?.(pos)
     for(const {key,hi} of groups){
       const list=store.get(key)
-      if(list)for(const part of list)part.g.visible=part.commonsNear?.(pos)||!!hi
+      if(list)for(const part of list){
+        part.g.visible=part.commonsNear?.(pos)||!!hi&&!(hi.exteriorOnly&&part.releaseCloth)
+        part.farWords?.(part.g.visible,pos)
+      }
     }
     for(const fn of tick)fn(t)
   }
@@ -785,7 +776,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(northBlocked(x,z))return true
     if(windBlocked(x,z))return true
     if(eastShelterBlocked(x,z))return true
-    if(earthBlocked(x,z))return true
+    if(earthBlocked(x,z)||koreaYardBlocked(x,z)||thaiTerraceBlocked(x,z))return true
     if(italyLeftBlocked(x,z))return true
     if(cabinetBackBlocked(x,z))return true
     if(luxAnnexBlocked(x,z))return true
@@ -802,7 +793,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(screenYardBlocked(x,z))return true
     if(panelSeamBlocked(x,z))return true
     if(dialogueEntryBlocked(x,z))return true
-    if(dhowBasinBlocked(x,z))return true
+    if(dhowBasinBlocked(x,z)||qatarWaterBlocked(x,z)||flagPolesBlocked(x,z)||ringNetBlocked(x,z)||yardFenceBlocked(x,z)||angolaPoles(x,z)||rayLaneBlocked(x,z))return true
     if(kuraBlocked(x,z))return true
     if(arenaBackBlocked(x,z))return true
     if(maltaBlocked(x,z))return true

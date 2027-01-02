@@ -1,3 +1,4 @@
+import {record,follow,within} from './ext-l-ink.js'
 import {waCaps} from './wa-caps.js'
 // 1-0 ドイツ館の案内所。中央の窓・赤黄の柱・腰板・円屋根は実測モデルを残す。
 import * as T from './lib/three.module.min.js'
@@ -45,24 +46,10 @@ function counter(light){
  }
  box.add().name='第16便108 案内所の軒先と横桟'
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=86
- const ctx=canvas.getContext('2d')
+ const ctx=record(canvas)
  ctx.font='bold 78px sans-serif';ctx.fillStyle='#fff'
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Information',256,45,504)
  return {group,label:new T.CanvasTexture(canvas)}
-}
-// 案内欄ごとの文字と細い印の濃淡。用紙・外枠・色帯と分けて描く。
-function wayStrokes(c,x,y,w,h,n,m,source,col,opacity){
- const code='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
- c.fillStyle=col
- for(let j=0;j<m;j++)for(let i=0;i<n;i++){
-  const k=i+n*j
-  const a=code.indexOf(source[Math.floor(k/3)])>>(4-2*(k%3))&3
-  if(a){
-   c.globalAlpha=a*opacity/3
-   c.fillRect(x+i*w/n,y+j*h/m,w/n+.08,h/m+.06)
-  }
- }
- c.globalAlpha=1
 }
 
 // RL-in19。入口脇の7本。添字は既存の timber の順。色面は正面・側面とも柱ごとの幅に合わせる。
@@ -105,14 +92,8 @@ function wayArtwork(c){
   }
   c.restore()
  }
- // 黄の優先入場レーンの下。印刷の濃淡だけ読める掲示。
+ // 黄の優先入場レーンの下の紙。文は読めないので地だけ（未確認）。
  c.fillStyle='#eee8e3';c.fillRect(758,8,162,228)
- wayStrokes(c,770,22,137,25,23,4,'05lllk001k5ll0002XRrXKu06CqLBFA','#312727',.81)
- wayStrokes(c,768,57,89,28,15,5,'001ll001ll001ll005L.005_K','#312727',.81)
- wayStrokes(c,861,56,45,32,8,5,'g00005k1FUJlmM','#312727',.81)
- wayStrokes(c,770,110,138,16,23,4,'Rp1ll503BA5llk0emglllg0.Fllllg0','#312727',.81)
- wayStrokes(c,770,130,135,16,22,4,'_A5lpl0fA0lmlg1k1lllg005mGGGlg','#312727',.81)
- wayStrokes(c,765,177,142,29,24,5,'001H_Bg0001GKFg0001G.Fg0001H.Zg2001H_.mb','#312727',.81)
 }
 function waySigns(parent,light){
  const xyz=[],uv=[],ix=[]
@@ -137,13 +118,13 @@ function waySigns(parent,light){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere()
- const tex=new T.Texture(),mat=light.material(11,tex,[1.09,1.06,1.02])
+ const tex=new T.Texture(),mat=follow(light.material(11,tex,[1.09,1.06,1.02]),tex)
  const mesh=new T.Mesh(g,mat)
  mesh.name='ドイツ館の案内所前・七本の案内と貼紙'
  mesh.onBeforeRender=(_r,_s,_c,_g,m)=>{
   if(m!==mat||tex.image)return
   const page=document.createElement('canvas');page.width=928;page.height=1896
-  wayArtwork(page.getContext('2d'))
+  wayArtwork(record(page))
   tex.image=page;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true
  }
  g.addEventListener('dispose',()=>tex.dispose())
@@ -188,5 +169,6 @@ export function waInfo(meshes,light){
    }
   }
   `+check)
+ within(mat,'waLetters',label.image)
  mat.needsUpdate=true
 }

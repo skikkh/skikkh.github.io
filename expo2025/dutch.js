@@ -147,9 +147,16 @@ void main(){
      float paving=step(.83,abs(n.y))*step(y,.12);
      float rear=1.-smoothstep(-8.56,-6.,z);
      float panel=edge(fract(u/1.616+.5)-.5,.0028)+edge(y-4.242,.007);
+     // 東の外壁は横張りの板（地点856の高精細実写。割り付けは約43cm、縦の継ぎ目は見えない）。壁から1cm以上出た扉や蓋には引かない。
+     if(x>19.48&&abs(n.x)>.7)panel=x>19.603?0.:.55*edge(fract((y-2.79)/.4345+.5)-.5,.009)*(1.-step(8.43,y));
+     // 北の外壁も同じ板。縦の継ぎ目は3.23mごと（来場者の写真、2025-10-05 08:18、くもり）。
+     if(z<-8.5&&abs(n.z)>.7)panel=z<-8.603?0.:.55*(edge(fract((y-2.79)/.4345+.5)-.5,.009)+edge(fract(x/3.232+.5)-.5,.0012))*(1.-step(8.43,y));
      vec3 base=mix(vec3(.761,.729,.672),vec3(.932,.912,.902),inside);
      base=mix(base,vec3(.617,.588,.541),paving);
      vec3 day=base*daylight*(.782+.207*min(1.,skin))*(.95+.093*grit.r);
+     // 波の板の奥の正面の壁。日なたの白い板から返る光で、昼は明るい灰色に見える（来場者の写真4枚、2025年4〜9月）。
+     float behind=step(6.27,z)*step(.7,n.z)*(1.-inside)*(1.-paving);
+     day+=behind*base*direct*.95*sat(dot(vec3(.07594,0.,.997112),sun));
      day+=paving*inside*vec3(.182,.143,.101)*(.616+.827*grit.g);
      day+=vec3(.131,.14,.215)*inside;
      vec3 lit=tint*(.685+.362*inside+.291*shop)*base;
@@ -194,24 +201,33 @@ void main(){
      bool roof=y>9.30&&n.y>.91;
      bool lip=n.y<-.76;
      float seam=edge(fract((u+.001)/1.616+.5)-.5,.0028);
-     vec3 reflected=metalEnv(normalize(ray+(grit.rgb-.524)*.039),power);
+     // 屋上の1.6m角の鏡板は、1枚ずつ傾きとふくらみが違い、映りが板ごとに途切れる（写真館HETGALLERYのオランダ館の屋上の写真と、2025-10-06の歩行動画）。
+     vec3 bent=ray;
+     if(roof){
+       vec2 q=vec2((u+.001)/1.616+.5,z/1.6+.5),f=fract(q)-.5;
+       float a=fract(sin(dot(floor(q),vec2(12.99,78.23)))*4375.5),b=fract(a*91.7);
+       float close=1.-smoothstep(.12,.5,max(fwidth(q.x),fwidth(q.y)));
+       bent=normalize(ray+vec3((a-.5)*.03+.07*f.x,0.,(b-.5)*.03+.07*f.y)*close);
+     }
+     vec3 reflected=metalEnv(normalize(bent+(grit.rgb-.524)*.039),power);
      float strip=pow(1.-sat(nv),3.);
      value=reflected*(.692+.253*strip)+silver*mix(.172,.063,power);
      value+=vec3(1.,.671,.325)*exp(-sq(ray.y*8.))*(.061+.128*power);
      bool soffit=lip&&abs(y-7.58)<.008&&abs(x)<6.18;
      if(roof||soffit){
        vec3 delta=P-vec3(-275.33687,8.27499,33.21515);
-       float along=-dot(ray,delta);
+       float along=-dot(bent,delta);
        float m2=dot(delta,delta)-along*along;
        float hit=step(0.,along)*(1.-smoothstep(27.25,28.93,m2));
        hit*=step(0.,roof?ray.y:-ray.y);
        vec3 shell=mix(vec3(.908,.916,.924),vec3(.529,.481,.843),power);
        float spread=.58+.24*smoothstep(.1,.59,abs(ray.y))+.19*grit.g;
+       // 屋上は空と球を映す鏡面。2025-10-06午前の歩行動画（745〜790秒）で、青空と雲と球がはっきり映る。
        if(roof)value=mix(value,silver*(.939+.077*grit.g),.367*(1.-power));
        if(soffit)value=mix(value,tint*(.48+.29*max(.0,-ray.y)),.62);
        value=mix(value,shell*.77,hit*spread);
        value*=.898+.21*grit.g;
-       seam=max(seam,edge(fract(z/1.6+.5)-.5,.0026));
+       seam=max(edge(fract((u+.001)/1.616+.5)-.5,.006),edge(fract(z/1.6+.5)-.5,.006))*1.7;
      }else{
        value*=.87+.21*grit.g;
        // 屋根端部の幅広い梨地の映り。正面では空色を薄く残す。
@@ -588,6 +604,58 @@ function rooms(solid,glass){
 }
 
 // 入口脇の割石と株。位置の帯と高さの分布は点群、石一つずつの形は近似。
+// 東の外壁の扉、点検口、管、箱。位置は地点856の高精細実写を、扉と軒の既知の寸法で正面へ直して読んだ（誤差約10cm）。
+// 色は外壁と同じ塗り（番号1）。黒い札と壁の前の植木鉢は、色の2つ目の資料が無いため置いていない。
+function eastWall(solid){
+ const X=19.59
+ const plate=(a,b,lo,hi,out,k,from=-.02)=>solid.box(X+(out+from)/2,(lo+hi)/2,(a+b)/2,out-from,hi-lo,Math.abs(b-a),k)
+ function leaf(a,b,lo,hi){plate(a-.012,b+.012,lo,hi+.012,.004,8);plate(a+.006,b-.006,lo+.012,hi-.003,.020,1)}
+ // 両開き戸。枠、2枚の戸、蝶番、取っ手。
+ const frame=(a,b,lo,hi)=>{plate(a-.06,a-.012,lo,hi+.06,.032,1);plate(b+.012,b+.06,lo,hi+.06,.032,1);plate(a-.06,b+.06,hi+.012,hi+.06,.036,1)}
+ frame(-6.71,-4.47,.09,2.61)
+ leaf(-6.71,-5.593,.09,2.61);leaf(-5.587,-4.47,.09,2.61)
+ for(const y of [.42,1.36,2.38])for(const z of [-6.722,-4.458])plate(z-.018,z+.018,y-.07,y+.07,.050,1)
+ plate(-5.70,-5.66,1.00,1.20,.030,1);plate(-5.69,-5.67,1.02,1.05,.072,1);plate(-5.69,-5.56,1.02,1.045,.078,1,.060)
+ // 片開き戸と、その上の四角い板。
+ frame(-2.41,-1.42,.09,2.62)
+ leaf(-2.41,-1.42,.09,2.225);leaf(-2.41,-1.42,2.245,2.62)
+ plate(-1.60,-1.56,1.00,1.20,.030,1);plate(-1.59,-1.57,1.02,1.05,.072,1);plate(-1.70,-1.57,1.02,1.045,.078,1,.060)
+ for(const y of [.42,1.18,1.95])plate(-2.440,-2.404,y-.07,y+.07,.050,1)
+ // 軒の下の点検口2つ。
+ leaf(-1.54,-.63,7.55,8.04);leaf(-2.78,-1.63,7.55,8.04)
+ // 細い縦の管2本と、壁ぎわの白い箱（奥行きは推定）。
+ for(const z of [.12,-.10]){solid.box(X+.05,1.25,z,.034,2.26,.034,1);plate(z-.05,z+.05,2.36,2.39,.075,1);for(const y of [.6,1.5])plate(z-.035,z+.035,y,y+.025,.07,1)}
+ plate(-8.50,-7.18,.12,1.33,.50,1);plate(-8.53,-7.15,1.33,1.355,.53,1);plate(-8.42,-7.26,0,.12,.44,8)
+ plate(-7.843,-7.837,.14,1.32,.503,8,.49)
+}
+// 北の外壁の、軒下の通気の羽板、2階の高さの片開き戸、折れて進む配管、室外機。
+// 位置は来場者の写真（Wikimedia Commons「EXPO2025 Republic of Bulgaria…」、Barsaka2、2025-10-05 08:18、くもり）を、板の割り付けと軒の高さから解いて読んだ。誤差は横約30cm、高さ約10cm。
+// 羽板の西の端は写真の外なので、柱割りの1区画分だけ延ばした。
+function northWall(solid){
+ const Z=-8.59
+ const plate=(a,b,lo,hi,out,k,from=-.02)=>solid.box((a+b)/2,(lo+hi)/2,Z-(out+from)/2,Math.abs(b-a),hi-lo,out-from,k)
+ const m=1.616,ends=[-19.39,...[-11,-10,-9,-8,-7,-6].map(k=>k*m),-8.93]
+ for(let i=1;i<ends.length;i++){
+  const a=ends[i-1],b=ends[i]
+  plate(a+.03,b-.03,7.57,8.20,.004,8)
+  for(let k=0;k<14;k++)plate(a+.03,b-.03,7.585+k*.045,7.603+k*.045,.018,1,.006)
+ }
+ for(const x of ends)plate(x-.03,x+.03,7.55,8.22,.026,1)
+ plate(ends[0]-.03,ends.at(-1)+.03,7.545,7.57,.03,1);plate(ends[0]-.03,ends.at(-1)+.03,8.20,8.22,.03,1)
+ // 地面から約4.5mの高さにある戸。
+ {const a=-15.45,b=-14.42,lo=4.53,hi=6.95
+  plate(a-.05,a-.012,lo,hi+.05,.032,1);plate(b+.012,b+.05,lo,hi+.05,.032,1);plate(a-.05,b+.05,hi+.012,hi+.05,.036,1)
+  plate(a-.012,b+.012,lo,hi+.012,.004,8);plate(a+.006,b-.006,lo+.012,hi-.003,.020,1);plate(a-.05,b+.05,lo-.035,lo,.07,8)
+  for(const y of[4.78,5.45,6.12,6.76])plate(a-.03,a+.004,y-.07,y+.07,.050,8)
+  plate(b-.12,b-.08,5.45,5.62,.030,1);plate(b-.24,b-.09,5.52,5.545,.078,1,.055);plate(b-.11,b-.09,5.52,5.545,.072,1)}
+ // 配管。2本の立ち上がりが、3.9mの高さで東へ折れる。
+ const run=(x,top,y)=>{plate(x-.05,x+.05,y-.05,top,.13,1,.03);plate(x-.065,x+.065,top,top+.07,.15,1,.01);plate(x-.05,19.4,y-.05,y+.05,.13,1,.03)
+  for(let h=y+.7;h<top-.2;h+=.9)plate(x-.075,x+.075,h,h+.03,.135,1,0);for(let u=x+1;u<19.2;u+=1.616)plate(u-.015,u+.015,y-.075,y+.075,.135,1,0)}
+ run(-6.99,6.60,3.92);run(1.40,6.05,3.78)
+ // 壁の受け金物に載る室外機
+ plate(-6.45,-5.62,2.05,2.72,.42,1,.10);plate(-6.33,-5.90,2.12,2.66,.424,8,.41);for(let k=0;k<9;k++)plate(-6.33,-5.90,2.14+k*.06,2.155+k*.06,.432,1,.42)
+ for(const x of[-6.35,-5.72])plate(x-.02,x+.02,2.0,2.05,.44,1,0)
+}
 function planting(solid){
  let seed=861
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
@@ -705,7 +773,8 @@ function split(source,group,light){
    // 990bと来場記の真下から見た継ぎ目。暗い線を弱め、発光の濃淡を球面に沿わせる。
    float mottled=texture2D(grain,shellN.xz*1.91+shellN.y*.38).r;
    float fine=texture2D(grain,shellN.zy*4.26+shellN.x*.37).g;
-   float blush=clamp(1.75*dusk*(1.-night),0.,1.);
+   // 832-1・2の昼の球は白い。桃色の灯りは、日が傾いてから入れる（15時は白、16時ごろから）。
+   float blush=smoothstep(.72,.97,dusk)*(1.-night);
    result+=pearlReturn*lower*(.75+.25*edgeLight);
    vec3 lamp=mix(vec3(.714,.646,1.06),vec3(.408,.314,1.18),shellOn);
    result=mix(result,lamp*(.61+.53*mottled+.25*fine),lower*.72);
@@ -740,6 +809,7 @@ export async function dutch(scene,light,low,ring){
  const hideOld=letters(ring,solid)
  const distant=rooms(solid,glass)
  planting(solid)
+ eastWall(solid);northWall(solid)
  const stop=[solid.ids.length,glass.ids.length]
  distant()
  const fixed=draw(front,'サッシ・文字・石・植栽',solid.finish(),material(light,'solid'))
@@ -778,7 +848,7 @@ export async function dutch(scene,light,low,ring){
      attempted=true
      // 版指定.mjs の単一ファイル化でも近景の本体を遅延読込にする。
      const url=new URL('./netherlands-visit.js',import.meta.url)
-     url.search='?v=1631e95766'
+     url.search='?v=c0161ac2f8'
      // 失敗したモジュールのURLを避け、成功後の再入場では同じURLを使う。
      if(retry)url.searchParams.set('retry',retry)
      pending=import(url.href).then(m=>{

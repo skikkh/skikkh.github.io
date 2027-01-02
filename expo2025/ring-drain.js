@@ -2,6 +2,7 @@
 // 会期の RL-in06、RL-in09、RL-out13、利用者写真、06OC95991Cと06OC95993Bを参照。
 import * as T from './lib/three.module.min.js'
 import {runs,sumps} from './ring-drain-points.js'
+import {underRoof} from './ext-common-q-ground-lid.js'
 
 const half=.0475,pitch=.1
 const dark=[.604,.706,.865],metal=[.992,1.065,1.191],edge=[.738,.875,1.006]
@@ -16,10 +17,14 @@ export function ringDrains(scene,light){
     if(!cells.has(key))cells.set(key,[])
     cells.get(key).push(row)
   }
+  // 描かれる床は測量の面で、0mより最大で約14mm高い。溝が床に埋もれない高さを、3Dの画面で上げ比べて決めた。
+  // 北側だけを上げていた間は、方位311〜314度でも埋もれていたので、一周同じ高さにする。
+  const base=()=>.0205
   function floor(x,z,tx,tz,nx,nz,l,w,c,type){
+    const y=base(x,z)
     const i=xyz.length/3
     for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-      xyz.push(x+tx*l*u*.5+nx*w*v*.5,.00065,z+tz*l*u*.5+nz*w*v*.5)
+      xyz.push(x+tx*l*u*.5+nx*w*v*.5,y,z+tz*l*u*.5+nz*w*v*.5)
       uv.push(type,(v+1)*.5)
       rgb.push(...c)
     }
@@ -37,11 +42,11 @@ export function ringDrains(scene,light){
       at+=l
     }
   }
-  for(const [X,Z,theta,L,W,outer] of sumps){
+  for(const [X,Z,theta,L,W,outer,count] of sumps){
     const x=X*.001,z=Z*.001,tx=-Math.sin(theta),tz=Math.cos(theta)
     const l=L*.001,w=W*.001
     floor(x,z,tx,tz,tz,-tx,l,w,[.567,.672,.817],1)
-    insert({x,z,tx,tz,l,w,bars:outer?5:8})
+    insert({x,z,tx,tz,l,w,bars:count||(outer?5:8)})
   }
   const landscape=new T.BufferGeometry()
   landscape.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
@@ -57,17 +62,23 @@ export function ringDrains(scene,light){
     base=mix(base,fill,smoothstep(3.2,5.3,dist));`)
   finish.polygonOffset=true
   finish.polygonOffsetUnits=-1
+  // 床と一緒の平らな面として扱う。奥行きを書くと、接地の影（post.js）が縁の段差を拾い、離れた溝が暗い線になる。床の後に描く。
+  finish.depthWrite=false
   const strip=new T.Mesh(landscape,finish)
   strip.name='排水帯の底面'
+  strip.renderOrder=1
   group.add(strip)
 
   // 視線の近くにだけ縦桟、横桟、外枠の立体を加える。歩行用地形を変更しない。
   const detail=light.material(5,null,[1,1,1])
   // 露出した金属の反射は直射下と柱の陰で異なる。会期の路面との明度比を参照。
   for(const m of [finish,detail]){
+    underRoof(m)
     m.fragmentShader=m.fragmentShader.replace('float direct=vis*',`
       float sunlit=smoothstep(.13,.77,vis*lambert);
       float sheen=texture2D(grain,P.xz*4.7).r;
+      // 亜鉛めっきの青みは、広い溝蓋（light.js の marketWidth）で協会の実写と来場者の写真の両方から決めた比にそろえる。明るさは元のまま。
+      base=dot(base,vec3(.2126,.7152,.0722))*vec3(.956,1.009,1.042);
       base*=mix(mix(vec3(.91,.837,.815),vec3(1.069,1.088,1.161),sunlit),vec3(1.),after);
       base*=.920+.155*sheen;
       float direct=vis*`)
@@ -83,9 +94,10 @@ export function ringDrains(scene,light){
   const matrix=new T.Matrix4(),iron=ink(metal),rim=ink(edge),shade=ink([.372,.416,.492])
   let n=0,lastX=Infinity,lastZ=Infinity
   function bars({x,z,tx,tz,l,w,at,bars}){
+    const y=base(x,z)
     function put(u,v,a,b,h,c){
       // 箱の長辺は接線方向、中心の下面は底面と接する。
-      matrix.set(tx*a,0,-tz*b,x+tx*u+tz*v, 0,h,0,.00065+h*.5,
+      matrix.set(tx*a,0,-tz*b,x+tx*u+tz*v, 0,h,0,y+h*.5,
         tz*a,0,tx*b,z+tz*u-tx*v, 0,0,0,1)
       rails.setMatrixAt(n,matrix)
       rails.setColorAt(n++,c)

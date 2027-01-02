@@ -2,6 +2,7 @@
 // 前室の幅と引込みを会期中の点群・現行の外壁に合わせる。
 import {roomTool} from './bathhouse-kit.js'
 import {plan} from './gate-room-kit.js'
+import {marketEntry} from './ext-w-market-entry.js'
 const area=plan(-282.94,93.19,-22)
 const border=x=>2.593-.1173*(x-12.129)
 const k=.02222
@@ -58,7 +59,8 @@ function build(scene,light,ground){
   sinks([517,101],[302,127],5)
   sinks([55,688],[55,772],2)
   sinks([107,775],[318,775],5)
-  const result=kit.end()
+  const entry=marketEntry(scene,light,kit,ground,{pos:area.pos,border})
+  const result=kit.end();entry(result)
   result.passage=(x,z)=>{
     if(x< -285||x> -254||z<84||z>115)return false
     const [a,b]=area.uv(x,z)

@@ -3,8 +3,12 @@
 import {womenRooms,lightDoors,approach} from './forest-wall.js'
 import {pilotisShell,pilotisFinish,structure,paint,route,lightFrame} from './forest-pilotis.js'
 import {roomTool} from './bathhouse-kit.js'
+import {underBrow,mensShell,sharedWall,entrances,careDoors} from './ext-w-rest3.js'
+import {hangForestMap} from './ext-w-rest3-map.js'
+import {surfaces} from './ext-w-metal.js'
 const matrix=[45.7380494,-84.4090333,.0834163903,-.000470781]
 function replaces(x,y,z){
+ if(underBrow(x,y,z))return true
  if(x<47||x>70||z< -70||z> -54)return false
  const [X,Z,a,b]=matrix,d=a*a+b*b,u=((x-X)*a+(z-Z)*b)/d,v=((z-Z)*a-(x-X)*b)/d
  return u>168&&u<284&&v>175&&v<257||u>25&&u<184&&v>282&&v<357
@@ -109,33 +113,25 @@ function build(scene,light,ground){
  for(let i=1;i<arc.length;i++){
    const p=arc[i-1],q=arc[i]
    const a=upper(p),b=upper(q)
-   face(p,q,2.34,2.34,a,b,0xbfc5ca,'採光面')
+   face(p,q,2.34,2.34,a,b,0xa3aab0,'鋼板')
    pipe(pt(p,a),pt(q,b),.047,pale)
    if(i%4===1)pipe(pt(p,2.33),pt(p,a),.04,pale)
  }
  // 現地断面。高い黒の端面から半透明の斜面が手前に下がる。
- const rib=(i)=>loc(-2.49+i*.637,1.17+(i*.095))
  for(let i=0;i<8;i++){
    const a=arc[i*4],L=mix(A,B,i/8),R=mix(A,B,(i+1)/8)
-   const r=rib(i),s=rib(i+1)
-   const y=p=>upper(p)-.61
-   face(L,R,upper(L),upper(R),y(L),y(R),0xe2dddd,'採光面')
-   surface([pt(L,upper(L)),pt(R,upper(R)),pt(s,y(R)),pt(r,y(L))],[0,1,2,0,2,3],0xbec5c7,'採光面')
-   pipe(pt(r,y(L)),pt(s,y(R)),.034,pale)
-   pipe(pt(L,upper(L)),pt(r,y(L)),.04,pale)
    if(i>0)pipe(pt(a,upper(a)-.07),pt(L,upper(L)-.07),.046,pale)
  }
- face(A,rib(0),2.2,2.2,upper(A),upper(A)-.61,black)
- face(A,F,.019,.019,upper(A),upper(F),0xc7b14b)
  face(B,C,2.339,2.339,upper(B),2.71,0xbcc8ce)
+ mensShell(kit,loc)
+ sharedWall(kit,loc)
  pipe(pt(A,upper(A)),pt(B,upper(B)),.061,pale)
  pipe(pt(B,upper(B)),pt(C,2.71),.043,pale)
  for(let i=0;i<8;i++)urinals(arc[4*i],arc[4*i+4],1,.031)
  urinals(D,E,2,.078)
  deck([...arc,C,D,E,F],0,.022,0xdfdcda)
  // 共用個室5室。屋外洗面と二つの入口わきの仕切り。
- const line=blend(loc(.654,3.03),loc(4.85,3.03),5)
- wall(outline([[.654,4.62],[.654,3.03]]),black,2.68,.132,null,true)
+ const line=blend(loc(.0,3.15),loc(4.85,3.15),5)
  wall(outline([[4.9,1.98],[2.68,1.98]]),black,2.68,.131,null,true)
  wall([D,xy([430,112]),xy([406,136])],yellow,2.48,.131,null,true)
  wall(outline([[-.14,2.01],[1.68,2.01]]),green,2.68,.12,null,true)
@@ -144,26 +140,25 @@ function build(scene,light,ground){
  deck(outline([[-.13,2.01],[4.9,2.01],[4.9,4.62],[-.13,4.62]]),.011,.028,0xd4cbbe)
  deck(outline([[-.13,2.01],[4.9,2.01],[4.9,4.62],[-.13,4.62]]),2.68,2.729,0xcdcfce)
  // 地表の緑・黒の境界と高さ1.2mの反射から得た外壁・通路。
- const faceA=outline([[-.14,4.62],[1.96,4.62]])
  const faceB=outline([[1.96,4.62],[4.9,4.62],[4.9,1.98]])
- wall(faceA,green,2.77,.103,null,true)
+ wall(outline([[-.14,4.62],[1.96,4.62]]),green,2.77,.103,null,true)
  wall(faceB,black,2.77,.103,null,true)
- wall(outline([[-.14,3.96],[-.14,4.62]]),green,2.77,.11,null,true)
- wall(outline([[-.14,2.99],[-.14,1.34],[-1.27,1.34],[-1.27,3.27]]),green,2.77,.102,null,true)
- plank(loc(-.14,3),loc(-.14,3.96),green,.11,2.77,2.11)
+ // 戸口は壁の左寄り。TOTO 2590の平面図では、右に長さ1.5mの壁が残り、そこに二人の印が付く。
+ wall(outline([[-.14,3.17],[-.14,4.62]]),green,2.77,.11,null,true)
+ wall(outline([[-.14,2.15],[-.14,1.34],[-1.27,1.34],[-1.27,3.42]]),green,2.77,.102,null,true)
+ plank(loc(-.14,2.15),loc(-.14,3.17),green,.11,2.77,2.11)
  deck(outline([[-.14,1.93],[4.9,1.93],[4.9,4.62],[-.14,4.62]]),2.735,2.796,0xa8aaaa)
- figures(faceA,.06,0xe8eae7,'all')
 
  basins(pts([[439,179],[428,168],[417,157]]))
- wall(outline([[-2.49,1.17],[-2.49,2.08],[-1.27,2.08],[-1.27,1.17],[-2.49,1.17]]),yellow,2.48,.131,null,true)
- const passage=outline([[-2.49,2.08],[-1.27,2.08]])
- figures(passage,.084,0xf1eddb,'men')
- const yellowLine=0xebc578,ink=0xb4624b
+ wall(outline([[-1.27,2.08],[-1.27,1.17],[-2.49,1.17]]),yellow,2.77,.131,null,true)
+ wall(outline([[-2.49,1.17],[-2.49,2.08],[-1.27,2.08]]),0xb4b8bb,2.77,.131,null,true)
+ entrances(kit,loc)
+ const ink=0xb4624b
  // 色と折れ点は森地表・森女地表の抽出結果から。
  deck(outline([[-5,-1.18],[-2.4,-1.18],[-2.4,.03],[4.96,.03],[4.96,4.7],[10,4.7],[10,6.62],[4.2,6.62],[.2,7.69],[-2.94,6.69],[-6.45,6.89],[-7.12,4.34],[-6.2,1.52],[-4.8,1.42]]),0,.013,0x38363c,'舗装')
- approach(kit,front,to(loc(-3.94,2.75)),route)
- const guide=(p)=>wall(p,yellowLine,.023,.274,.015,false)
- guide(outline([[-3.94,2.75],[-2.57,2.75],[-2.57,5.22],[-.59,5.22],[-.59,3.7],[.04,3.7]]))
+ const blocks=approach(kit,front,to(loc(-3.94,2.75)),route),leg=(p,q,stop=false)=>blocks([to(loc(...p)),to(loc(...q))],stop)
+ // 角ごとに分けて、写真と平面図のとおり直角に折る。端は戸口の右の壁の前のT字。
+ leg([-3.94,2.75],[-2.57,2.75]);leg([-2.57,2.75],[-2.57,5.22]);leg([-2.57,5.22],[-.71,5.22]);leg([-.71,3.72],[-.71,5.22],true)
  const strokes={A:[[[0,1],[.5,0],[1,1]],[[.2,.65],[.8,.65]]],L:[[[0,0],[0,1],[1,1]]],M:[[[0,1],[0,0],[.5,.65],[1,0],[1,1]]],E:[[[1,1],[0,1],[0,0],[1,0]],[[0,.5],[.91,.5]]],N:[[[0,1],[0,0],[1,1],[1,0]]],W:[[[0,0],[.26,1],[.5,.41],[.74,1],[1,0]]],O:[[[.24,0],[.76,0],[1,.19],[1,.81],[.76,1],[.24,1],[0,.81],[0,.19],[.24,0]]],R:[[[0,1],[0,0],[.73,0],[1,.16],[1,.4],[.73,.53],[0,.53]],[[.57,.53],[1,1]]],S:[[[1,.14],[.76,0],[.23,0],[0,.18],[0,.37],[1,.64],[1,.82],[.79,1],[.21,1],[0,.9]]],T:[[[0,0],[1,0]],[[.5,0],[.5,1]]]}
  const text=(title,o,t,scale)=>{
    for(let i=0;i<title.length;i++)for(const seg of strokes[title[i]]||[]){
@@ -172,23 +167,13 @@ function build(scene,light,ground){
    }
  }
  text('REST ROOMS',loc(2.51,5),loc(7,5),.904)
- text('ALL',loc(-2.12,4.39),loc(0,4.39),.612)
+ text('ALL',loc(-2.38,4.39),loc(0,4.39),.612)
  deck(outline([[.86,5.4],[1.7,4.88],[1.7,5.2],[2.23,5.2],[2.23,5.62],[1.7,5.62],[1.7,5.94]]),.016,.023,ink)
 
  // 救護所棟の南西角。黒い正面二枚を既存の壁面より外側に出す。
  const a=[372.1,360.5],b=[356.2,403.4]
- wall([a,b],black,2.473,.104,null,true)
- const access=blend(a,b,2)
- for(let j=1;j<access.length;j++){
-   const p=access[j-1],q=access[j],x=shift(mix(p,q,.21),q,.066),z=shift(mix(p,q,.79),q,.066)
-   plank(x,z,0x51484c,.036,2.175,.045)
-   const m=mix(x,z,.5),g=(t,h)=>pt(shift(m,z,.025,t),h)
-   const loop=Array.from({length:19},(_,j)=>g(.176*Math.cos(j*Math.PI/9),1.14+.176*Math.sin(j*Math.PI/9)))
-   for(let i=1;i<loop.length;i++)pipe(loop[i-1],loop[i],.014,pale,'普通',5)
-   const P=[[-.076,1.478],[-.042,1.213],[.151,1.213],[.237,1.062],[.292,1.088]]
-   for(let i=1;i<P.length;i++)pipe(g(...P[i-1]),g(...P[i]),.024,pale,'普通',6)
-   pipe(g(-.08,1.53),g(-.08,1.543),.047,pale,'普通',12)
- }
+ careDoors(kit,a,b)
+ const board=hangForestMap(kit,light,[59.36,-68.97],[.53,-.85])
  // 19-2。TOTO 2590の男性入口、屋外手洗い、身繕いの鏡上。
  // 台座は壁側へ少し入れる。発光面の外へは出さない。
  const lip=(a,b,h,w,kind='鏡上灯')=>plank(loc(...a),loc(...b),0xfff6e5,w,h+.018,h-.018,false,kind)
@@ -202,13 +187,15 @@ function build(scene,light,ground){
  // 鏡上灯の直下。壁に接する円盤。鋼板の既存の反射を共有。
  const mirror=(a,b,h,r)=>pipe(pt(loc(...a),h),pt(loc(...b),h),r,0x929898,'鋼板',r>.22?24:16)
  mirror([-.045,.603],[-.104,.602],1.49,.286)
- for(const v of [2.39,3.014])mirror([-1.31,v],[-1.354,v],1.486,.149)
+ for(const v of [2.39,3.014])mirror([-1.31,v],[-1.36,v],1.65,.23)
  for(const u of [-.962,-.444])mirror([u,1.375],[u,1.42],1.565,.142)
  structure(kit)
  paint(kit)
  underDeck(kit)
  const o=kit.end()
+ board(o.group)
  lightDoors(o.group)
+ surfaces(o.group,['波板'])
  lightFrame(scene,o.group)
  const beams=o.group.children.find(m=>m.name==='上屋の梁')
  beamSet.set(scene,beams)

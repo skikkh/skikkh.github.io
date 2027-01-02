@@ -4,6 +4,7 @@
 import * as T from './lib/three.module.min.js'
 import {serviceKit,frame} from './service-kit.js'
 import {roofs,hedge,figure} from './west-rest-plan.js'
+import {seaHedge} from './ext-sea-hedge.js'
 const {sin,cos,PI,atan2,floor}=Math
 const random=seed=>()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
 const leafy=[0x46692b,0x557a30,0x385626,0x648637,0x6f8c3a],autumn=[0x87883a,0x8c7a3a]
@@ -29,7 +30,7 @@ export function westRestShore(name){
   return (meshes,light,mobile)=>{
     const {at}=roofs[name],title='団体休憩所 西'+name+' 海側'
     if(meshes.some(m=>m.name.startsWith(title)))return
-    const {from,to,near,far,fence,top}=hedge
+    const {to,near,far,fence,top}=hedge,from=name==='A'?-56.5:hedge.from
     const b=serviceKit(meshes,light,title,frame(...at),{kind:9,mobile}),s=b.skin
     // 網の柵。2.05mごとの柱、上下の胴縁、細い縦線。
     const n=Math.round((to-from)/2.04),step=(to-from)/n
@@ -59,7 +60,7 @@ export function westRestShore(name){
       kinds[k].push([u,v,r()*6.28,.82+r()*.5,Math.max(.55,Math.min(1.3,high)),.78+r()*.3])
     }
     for(let u=from+.1;u<to;u+=.3+r()*.12)if(clear(u,near))grass.push([u,near+.08+r()*.12,r()*.8-.4,.9+r()*.5,.8+r()*.7,.82+r()*.3])
-    kinds.forEach((list,i)=>place(title+' 低木'+i,list,k=>shrub(k,[97,1409,5779][i],mobile?95:210)))
+    seaHedge(meshes,light,title,at,kinds.flat(),mobile)
     place(title+' 草',grass,k=>tuft(k,331))
   }
 }

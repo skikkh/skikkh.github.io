@@ -23,7 +23,7 @@ export function shows(world,nav,player,ui){
   function populate(){
     if(listed===act)return
     listed=act
-    $('#actIcon').replaceChildren(icon(({day:'fountain',night:'rainbow',fire:'fire',drone:'drone'})[active]))
+    $('#actIcon').replaceChildren(icon(({blue:'blue',day:'fountain',night:'rainbow',fire:'fire',drone:'drone'})[active]))
     $('#actName').textContent=act.label
     $('#sceneKicker').textContent=act.label
     $('#sceneTitle').textContent=act.title
@@ -31,11 +31,12 @@ export function shows(world,nav,player,ui){
     act.cues.forEach(([time,name],index)=>{
       const b=document.createElement('button'),art=new Image(),n=document.createElement('small'),label=document.createElement('strong'),start=document.createElement('time')
       art.alt='';art.loading='lazy';art.width=112;art.height=63
-      art.src=asset('views/'+active+'-'+time+'.webp')
+      if(active!=='blue')art.src=asset('views/'+active+'-'+time+'.webp')
       art.addEventListener('error',()=>{art.hidden=true;if(art.isConnected)listed=null})
       n.textContent=pad(index+1)
       label.textContent=name;start.textContent=clock(time)
-      b.append(n,art,label,start,icon('play'))
+      if(active==='blue')b.append(n,label,start,icon('play'))
+      else b.append(n,art,label,start,icon('play'))
       b.onclick=()=>{seek(time);sheet.close()}
       rows.append(b)
     })
@@ -116,7 +117,7 @@ export function shows(world,nav,player,ui){
   }
   function placed(){
     if(!active||selecting)return
-    camera(-1)
+    camera(-1,active!=='blue')
     if(nav.spot.mode==='camera')ui.message('定点カメラの向きは固定です。')
   }
   async function start(id,initialTime,initialView){
@@ -131,6 +132,7 @@ export function shows(world,nav,player,ui){
       if(!await world.shows.play(id,initialTime??0)||token!==requested)return
     }catch{
       if(token!==requested)return
+      if(!data.video){ui.message('展示飛行を開始できませんでした。');return}
       ui.message('3Dデータを開けなかったため、記録映像を表示します。')
       player.open(data.video,data.by)
       return
@@ -139,9 +141,10 @@ export function shows(world,nav,player,ui){
     active=id;act=data;chapterIndex=-1;sec=-1;stamp=0;holdUntil=0
     // 共有リンクで指定された視点は初回の公演にだけ適用。散策中の次の公演は現在地を保つ。
     const requestedView=['front','oblique','above'].indexOf(initialView)
-    const here=requestedView<0&&(initialView==='here'||nav.spot.index!==0||nav.moved)
-    camera(here?-1:Math.max(0,requestedView))
-    pos=({drone:0,day:1.8,night:46,fire:0})[id]
+    const defaultRoof=id==='blue'&&nav.spot.index===2&&!nav.moved
+    const here=requestedView<0&&(initialView==='here'||nav.spot.index!==0&&!defaultRoof||nav.moved)
+    camera(here?-1:Math.max(0,requestedView),id!=='blue'||!here)
+    pos=({blue:9,drone:0,day:1.8,night:46,fire:0})[id]
     if(Number.isFinite(initialTime))pos=Math.min(act.duration-.1,Math.max(0,initialTime))
     $('#eventTitle').textContent=act.title
     $('#length').textContent=clock(act.duration)
@@ -149,6 +152,10 @@ export function shows(world,nav,player,ui){
     bar.max=act.duration
     populate()
     rate(1);run(true);progress()
+    if(id==='blue'){
+      ui.message(here?'南の空から飛来します。見えないときは「正面」へ。':'南の空から飛来します。ドラッグで見回せます。',4200)
+      return
+    }
     ui.message(here?nav.spot.mode==='camera'?'カメラの向きは固定です。見えないときは「正面」へ。':'現在地から見ています。建物に隠れるときは「正面」へ。':'「現在地」やマップから好きな場所で観覧できます。',3100)
   }
   function exit(){
@@ -236,7 +243,7 @@ export function shows(world,nav,player,ui){
     check()
   }
   function sync(){
-    if(!active)return
+    if(!active||!act.video)return
     if(player.visible){player.close();endSync();return}
     if(unwatch)stopWatching()
     if(pos>=act.duration-.01)seek(0)

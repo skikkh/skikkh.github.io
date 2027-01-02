@@ -13,7 +13,7 @@ import {openShell,canes,stanchions,railings,rooftopWorks} from './hall-p02-shell
 const place=new T.Matrix4().set(COS,0,-SIN,OX,0,1,0,0,SIN,0,COS,OZ,0,0,0,1)
 // 屋外の楕円舞台と、外階段の下の擦り付け。会場の共通材質と日影を使う。
 function outdoors(light){
- const P=[],N=[],C=[],I=[],deck=[.52,.39,.27],edge=[.36,.26,.18],stone=[.62,.6,.57],n=64
+ const P=[],N=[],C=[],I=[],deck=[.385,.345,.315],edge=[.30,.25,.215],stone=[.33,.322,.334],n=64
  const put=(u,y,v,m,c)=>{P.push(OX+u*COS-v*SIN,y,OZ+u*SIN+v*COS);N.push(m[0]*COS-m[2]*SIN,m[1],m[0]*SIN+m[2]*COS);C.push(...c);return P.length/3-1}
  const cu=23.35,cv=28.86,a=4.52,b=3.04,h=.17
  // 長手に並ぶ床板。板ごとに少し色を変え、縁は楕円で切る。

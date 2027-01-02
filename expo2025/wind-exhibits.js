@@ -1,6 +1,7 @@
 // 風の広場の屋外展示。表面の小さい反射や位置の外れた点は重心に使わない。
 // 259-1、260-1、261-1、262-2・3。水平と高さは wind-forms と同じ基準。
 import * as T from './lib/three.module.min.js'
+import {record,within as inkWithin} from './ext-l-ink.js'
 import {at,buildPart,inside,length,mix,rad,side,site,within} from './wind-forms.js'
 import {surfaces,foot,pile} from './wind-survey.js'
 
@@ -98,7 +99,7 @@ function rockBed(part){
 function details(){
  const page=document.createElement('canvas')
  page.width=page.height=512
- const p=page.getContext('2d')
+ const p=record(page)
  p.fillStyle='#dddde6'
  p.fillRect(0,0,224,512)
  function shape(path,col,width=0){
@@ -121,7 +122,6 @@ function details(){
  shape('M54 215H101V239H84V279H152V302H52V257H84M102 252H166V292M79 283V302M113 281V302M135 286V302','#eef0ec',5)
  shape('M166 229H204V379H165Z','#c4cbd9')
  shape('M169 294V365H201M132 421H203','#a3bfd6',11)
- shape('M51 404H203M51 412H203M51 424H203','#afb6c5',1.5)
  p.fillStyle='#afd39a';p.beginPath();p.ellipse(91,351,39,46,0,0,Math.PI*2);p.fill()
  p.strokeStyle='#dce9c9';p.lineWidth=4;p.stroke()
  shape('M62 343H119V365H62ZM53 354H130M94 310V321M94 382V400','#c9dfad',3)
@@ -157,29 +157,7 @@ function fixture(part){
  bar(p(-.611,0),p(.611,0),3.234,3.263,.491,body)
  for(const i of [-1,1])for(const j of [-1,1])pole(p(i*.594,j*.231),.341,3.243,.027,body)
  polygon([[...p(-.582,.237),.349],[...p(.582,.237),.349],[...p(.582,.237),3.234],[...p(-.582,.237),3.234]],white,20,1)
- // 円盤頭の柱。旗は測定時のふくらみと両端のずれを保持。
- const C=poleAt
- round(C,-.017,.154,.138,.134,body,16)
- round(C,.135,4.661,.112,.102,body,16)
- round(C,4.653,5.794,.084,.077,body,16)
- round(C,5.76,5.836,.081,.269,0x151b20,24)
- round(C,5.831,5.937,.279,.282,body,24)
- round(C,5.936,5.969,.282,.136,0x31323a,24)
- for(let i=0;i<24;i++){
-  const a=Math.PI*i/12,b=Math.PI*(i+1)/12
-  polygon([[...at(C,.131,a),5.775],[...at(C,.252,a),5.817],[...at(C,.252,b),5.817],[...at(C,.131,b),5.775]],0xc5c6c5,22)
- }
- bar([-10.514,91.094],[-10.295,91.094],1.263,1.858,.255,body)
- const P=(s,y)=>[C[0]+.092+(.747-.078*(1-y))*s,C[1]-.081*(1-y)-.305*s*(1-y)-.049*Math.sin(s*4.+1.31)*(1-y),2.672+y*1.649]
- for(let i=0;i<7;i++)for(let j=0;j<7;j++){
-  const a=i/7,b=(i+1)/7,c=j/7,d=(j+1)/7
-  polygon([P(a,c),P(b,c),P(b,d),P(a,d)],white,21)
- }
- for(const h of [2.667,4.337]){
-  const A=P(0,h<3?0:1),B=P(1,h<3?0:1)
-  bar(A.slice(0,2),B.slice(0,2),h-.012,h+.012,.025,0x474c53)
-  round(C,h-.037,h+.032,.117,.117,0x212530,14)
- }
+ // 街灯と旗は ext-common-q-disc-lamp.js で描く。通れない範囲は下の poleAt のまま。
  // 器具の向きと寸法は高さ別の断面と、261-1の側面を使用。
  const base=[-13.552,90.313]
  pole(spotAt,-.006,.798,.169,body,.094)
@@ -340,6 +318,7 @@ function outerSeats({bar,wall}){
 export function exhibits(mat,light){
  const atlas=details()
  mat.uniforms.tex.value=atlas
+ inkWithin(mat,'tex',atlas.image)
  mat.addEventListener('dispose',()=>atlas.dispose())
  const part=buildPart()
  rockBed(part)

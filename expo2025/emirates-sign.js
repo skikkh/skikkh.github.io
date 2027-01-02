@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // UAE館前の館名板。文字は会期夜景と館公式資料、位置は近傍点群と写真2枚。
 // 長さ4.9m・高さ約2.05mと格子の割りは夜景の首4から読み、協会VR RL-in05（高さ2.11m）で確かめた。
 // 点群の板は長さ4.5mで海側の端が欠ける。東側の端を合わせ、写真2枚で読んだ両端の平均（誤差は約0.3m）に中心を置く。
@@ -37,7 +38,7 @@ export function emiratesSign(root,light){
  const lattice=timber.add();lattice.name='P18 館名板の格子';timber.close()
  if(typeof document==='undefined')return
  const cv=document.createElement('canvas');cv.width=1536;cv.height=660
- const c=cv.getContext('2d');c.scale(.75,.75);c.fillStyle='#eeeae1';c.fillRect(0,0,2048,880)
+ const c=record(cv);c.scale(.75,.75);c.fillStyle='#eeeae1';c.fillRect(0,0,2048,880)
  c.fillStyle='#26231f'
  // 公式Image Kitの輪郭をベクターとして描く。実写の貼り付けではない。
  c.save();c.translate(460,440);c.scale(2.48,2.48);c.translate(-257.9,-206.95)
@@ -51,7 +52,7 @@ export function emiratesSign(root,light){
  c.font='600 57px Arial,sans-serif';c.fillText('UNITED ARAB EMIRATES PAVILION',806,583,1070)
  const tex=new T.CanvasTexture(cv)
  tex.anisotropy=2
- const art=light.material(0,tex,[1,1,1])
+ const art=follow(light.material(0,tex,[1,1,1]),tex)
  art.side=T.FrontSide
  // 光るサインは汚れの模様を足さず、夜は撮影で見える暖色の光を受ける。
  art.fragmentShader=art.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','')

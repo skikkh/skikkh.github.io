@@ -43,11 +43,8 @@ export function paw(c,w,h){
   c.beginPath();c.ellipse(w*.5,h*.66,w*.3,h*.24,0,0,TAU);c.fill()
   for(const [a,b]of [[.16,.42],[.38,.2],[.62,.2],[.84,.42]]){c.beginPath();c.ellipse(w*a,h*b,w*.115,h*.15,0,0,TAU);c.fill()}
 }
-// 判読できない小さな文は、行の位置と長さだけを示す（文面は作らない）。
-export function rows(c,x,y,w,n,step,{color='#77787a',t=3,ragged=[1,.94,.98,.72]}={}){
-  c.fillStyle=color
-  for(let i=0;i<n;i++)for(let k=0,m=Math.floor(w*ragged[i%ragged.length]/(t*3.1));k<m;k++)c.fillRect(x+k*t*3.1,y+i*step,t*(1.5+(k*7+i*3)%4*.32),t)
-}
+// 読めない文の場所の控え。線や点で文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。
+export function rows(){}
 export function arrow(c,x,y,w,h,left){
   const s=left?-1:1,m=x+w/2
   c.beginPath();c.moveTo(m-s*w/2,y-h*.2);c.lineTo(m+s*w*.2,y-h*.2);c.lineTo(m+s*w*.2,y-h/2);c.lineTo(m+s*w/2,y);c.lineTo(m+s*w*.2,y+h/2);c.lineTo(m+s*w*.2,y+h*.2);c.lineTo(m-s*w/2,y+h*.2);c.closePath();c.fill()

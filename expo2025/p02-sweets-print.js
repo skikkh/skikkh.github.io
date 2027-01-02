@@ -10,7 +10,8 @@ function glow(c,x,y,a,b,colors,ox=-.25,oy=-.3){
 }
 const down=(c,x,y,h,colors)=>{const g=c.createLinearGradient(x,y,x,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
 // 読めない説明文
-function lines(c,x,y,w,n,step,color='rgba(60,52,48,.42)',h=1.6){for(let i=0;i<n;i++)fill(c,x,y+i*step,w*(i===n-1?.55:.86+.14*rnd()),h,color)}
+// 読めない文の場所の控え。線や点で文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。
+function lines(){}
 function code(c,x,y,s){again(77);fill(c,x,y,s,s,'#fff');const n=13,q=s/(n+2);for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(rnd()<.48)fill(c,x+q*(i+1),y+q*(j+1),q,q,'#33302f')}
 // 焼き菓子。bite は左上をかじった姿
 function bun(c,x,y,r,bite=false){
@@ -156,7 +157,7 @@ export const PRINTS=[
   fill(c,0,0,w,h,'#151313');c.save();c.beginPath();c.rect(8,6,w-16,182);c.clip();wood(c,w,188);again(12);for(let i=0;i<120;i++){const a=rnd()*tau;curve(c,[[96+18*Math.cos(a),28+16*Math.sin(a)],[96+44*Math.cos(a),28+36*Math.sin(a)]],rnd()<.5?'#6d4b2c':'#97713f',1.3)}
   donut(c,206,80,48);donut(c,144,122,41,true);[[36,68],[44,96],[66,112],[58,142]].forEach(([x,y],i)=>nut(c,x,y,23,i*.8));fill(c,0,150,w,40,down(c,0,150,38,['rgba(21,19,19,0)','#151313']));c.restore()
   const left={align:'left'},price=(t,y)=>words(c,t,252,y,17,'#e8e4dd',{align:'right',face:mincho,weight:500}),bronze='rgba(169,132,87,.75)'
-  words(c,'Malasada with',30,184,15,'#a98457',{align:'left',face:mincho});words(c,'Japanese chestnuts from Noto',30,203,15,'#a98457',{align:'left',face:mincho,max:222});words(c,'WAGURI能登 マラサダ',30,220,9,'#e8e4dd',left)
+  words(c,'Malasada with',30,184,15,'#a98457',{align:'left',face:mincho});words(c,'Japanese chestnuts from Noto',30,203,15,'#a98457',{align:'left',face:mincho,max:222});words(c,'WAGURI能登 マラサダまろーん',30,220,9,'#e8e4dd',{align:'left',max:118})
   for(let i=0;i<4;i++)chip(c,158+14*i,222,5.4);price('¥600',236);price('¥700',298);price('¥800',356);price('¥20',386)
   fill(c,12,246,136,122,'#35393a');cup(c,112,292,24);cup(c,74,332,29);shape(c,[[36,250],[60,250],[55,276],[41,276]],'#a2814c')
   lines(c,162,254,86,1,6,bronze,3);words(c,'茶霞',162,272,10,'#e8e4dd',left);lines(c,162,311,86,1,6,bronze,3);words(c,'茶霞ラテ',162,329,10,'#e8e4dd',left);chip(c,204,349,6)
@@ -164,9 +165,9 @@ export const PRINTS=[
  }],
  ['gelato',280,400,(c,w,h)=>{
   fill(c,0,0,w,h,down(c,0,0,h,['#d9bfae','#e8d7cc','#f4efeb','#f7f5f2']));again(40);for(let i=0;i<60;i++){const a=rnd()*tau;curve(c,[[252+16*Math.cos(a),92+16*Math.sin(a)],[252+38*Math.cos(a),92+36*Math.sin(a)]],'#5f4336',1.4)}nut(c,248,104,28,.5,1);nut(c,238,196,27,2,1);nut(c,18,216,25,1.1,1)
-  gelato(c,142,146,130);dot(c,58,54,44,44,'#fdfcfa');pill(c,38,20,40,11,4,'#d8362b');words(c,'うなぎパイ',58,55,15,ink,{weight:800});words(c,'ジェラート',58,73,15,ink,{weight:800})
+  gelato(c,142,146,130);dot(c,58,54,44,44,'#fdfcfa');pill(c,38,20,40,11,4,'#d8362b');words(c,'うなぎパイ',58,55,15,ink,{weight:800});words(c,'ジェラート',58,73,15,ink,{weight:800});words(c,'〜空かける虹色スイーツ〜',58,86,5,ink,{max:54})
   ;['約','40','日'].forEach((t,i)=>words(c,t,76,146+15*i,12,ink));words(c,'熟',58,158,12,ink);words(c,'成',58,172,12,ink)
-  words(c,'WAGURI',w/2,250,20,'#7d6a5e',{face:latin,weight:500,gap:2});words(c,'能登熟成焼き栗',w/2,270,16,'#4b3b33',{weight:600,gap:2});lines(c,52,282,176,3,7);words(c,'WAGURI GELATO',w/2,318,11,'#4b3b33',{face:latin,gap:1});lines(c,34,328,212,5,6);words(c,'¥900',w/2-4,384,24,'#2b2320',{face:latin,weight:500});for(let i=0;i<3;i++)dot(c,206+18*i,376,7,7,'#d7b765')
+  words(c,'WAGURI',w/2,250,20,'#7d6a5e',{face:latin,weight:500,gap:2});words(c,'能登熟成焼き栗',w/2,270,16,'#4b3b33',{weight:600,gap:2});lines(c,52,282,176,3,7);words(c,'WAGURI GELATO',w/2,318,11,'#4b3b33',{face:latin,gap:1});lines(c,34,328,212,5,6);words(c,'¥900',w/2-4,384,24,'#2b2320',{face:latin,weight:500});for(let i=0;i<3;i++){dot(c,206+18*i,376,7,7,'#d7b765');words(c,['小麦','乳','大豆'][i],206+18*i,390,5,'#4b3b33')}
  }],
  ['council',280,400,(c,w,h)=>{
   fill(c,0,0,w,h,'#f5f5f3');fill(c,94,8,178,118,down(c,0,8,118,['#5f7a4c','#35502d','#7b8a63']));again(8);for(let i=0;i<60;i++)dot(c,98+170*rnd(),30+50*rnd(),4,7,['#26362a','#8fa471','#d7d8cf','#46543f'][i%4]);fill(c,8,72,84,54,down(c,0,72,54,['#c5a688','#8d5a40','#4c332a']))
@@ -174,9 +175,9 @@ export const PRINTS=[
   lines(c,14,142,116,30,6.4);lines(c,148,142,116,30,6.4);dot(c,152,344,5,7,'#3a312e');lines(c,14,352,250,6,6)
  }],
  ['noto',280,400,(c,w,h)=>{
-  fill(c,0,0,w,h,'#131110');dot(c,38,32,16,14,'#9a9691');words(c,'WAGURI能登 熟成焼き栗',58,37,15,'#d9d5ce',{align:'left',max:190});lines(c,76,47,130,1,5,'rgba(190,150,100,.5)')
+  fill(c,0,0,w,h,'#131110');dot(c,38,32,16,14,'#9a9691');words(c,'WAGURI能登 熟成焼き栗',58,37,15,'#d9d5ce',{align:'left',max:190});lines(c,76,47,130,1,5,'rgba(190,150,100,.5)');words(c,'Aged roasted chestnuts from Noto',141,51,9,'#be9664',{face:mincho,max:150})
   c.save();c.beginPath();c.rect(10,60,w-20,194);c.clip();c.translate(0,60);wood(c,w,240);[[92,38],[150,30],[204,50],[70,92],[128,72],[182,96],[222,116],[92,134],[144,124],[178,152],[118,166]].forEach(([x,y],i)=>nut(c,x,y,37,i*1.3,i%4===0));c.restore()
-  lines(c,46,266,188,3,9,'rgba(226,220,210,.6)');lines(c,46,296,188,5,8,'rgba(176,138,92,.45)');words(c,'170g',122,364,10,'#cfcac2',{face:latin});words(c,'¥1,200',180,366,24,'#e6e1d8',{face:mincho,weight:500})
+  lines(c,46,266,188,3,9,'rgba(226,220,210,.6)');lines(c,46,296,188,5,8,'rgba(176,138,92,.45)');words(c,'Approx.',122,353,8,'#cfcac2',{face:latin});words(c,'170g',122,364,10,'#cfcac2',{face:latin});words(c,'¥1,200',180,366,24,'#e6e1d8',{face:mincho,weight:500})
  }],
  ['menu',230,345,(c,w,h)=>{
   fill(c,0,0,w,h,'#fdfcf8');fill(c,8,8,w-16,24,'#f8edc4');words(c,'TSUKI GESHO',w/2,26,16,'#7a5b32',{face:latin,weight:700,gap:2});fill(c,14,46,92,66,'#a8713a');for(let i=0;i<12;i++)bun(c,26+22*(i%4),58+20*Math.floor(i/4),10);lines(c,116,52,96,6,10)
@@ -200,7 +201,7 @@ export const PRINTS=[
  ['gachaLogo',210,440,(c,w,h)=>{fill(c,0,0,w,h,'#fbfaf4');again(23);for(let i=0;i<8;i++){const x=20+170*rnd(),y=30+180*rnd();blossom(c,x,y,13,'#f0c23c')}logoDown(c,w/2,78,46);dot(c,w*.62,h+10,140,150,gold,0,'#33231a',4);moon(c,w*.62,h-88,16,'#fff1b0')}],
  ['globe',150,190,(c,w)=>logoDown(c,w/2-10,14,40)],
  ['gachaBoard',240,350,(c,w,h)=>{fill(c,0,0,w,h,'#f7e879');words(c,'オリジナルグッズ・商品が当たる',w/2,26,12,'#d3352c',{max:w-40});words(c,'巨大ガチャ',w/2,66,36,'#4a2c18',{weight:900,face:round,gap:2});words(c,'1回',72,98,18,'#d3352c',{weight:800});words(c,'1,500円',146,100,24,'#d3352c',{weight:900});moonHead(c,26,82,15);cow(c,218,84,13);pill(c,14,110,w-28,228,5,'#fdfcf4')
-  for(let k=0;k<9;k++){const x=52+68*(k%3),y=146+76*Math.floor(k/3);if(k===0||k===8){moonHead(c,x,y-7,17);suit(c,x,y+15,15)}else if(k===7){fill(c,x-22,y-20,26,38,'#f4d95a');curve(c,[[x+8,y+18],[x+22,y-16]],'#2a2a33',4)}else{fill(c,x-24,y-20,22,36,['','#33407e','#e9c531','#f0d565','#2c7446','#cfe0a8','#f0d79a'][k]);for(let q=0;q<3;q++)fill(c,x+1,y-18+12*q,22,10,k===4?'#3d8b57':'#f0cf57')}lines(c,x-24,y+30,48,2,6)}}],
+  for(let k=0;k<9;k++){const x=52+68*(k%3),y=146+76*Math.floor(k/3);if(k===0||k===8){moonHead(c,x,y-7,17);suit(c,x,y+15,15)}else if(k===7){fill(c,x-22,y-20,26,38,'#f4d95a');curve(c,[[x+8,y+18],[x+22,y-16]],'#2a2a33',4)}else{fill(c,x-24,y-20,22,36,['','#33407e','#e9c531','#f0d565','#2c7446','#cfe0a8','#f0d79a'][k]);for(let q=0;q<3;q++)fill(c,x+1,y-18+12*q,22,10,k===4?'#3d8b57':'#f0cf57')}lines(c,x-24,y+30,48,2,6);[['つきろーくん','ぬいぐるみ'],['金の月化粧','10個入'],['ワンピース月化粧','トートバッグ付き'],['月化粧6個入','＋ゆらゆらマスコット'],['伊右衛門月化粧6個入','＋ゆらゆらマスコット'],['つきろーくん巾着','＋万博店限定 冷感タオル'],['月化粧生サブレ','＋つきろーくんミニタオル'],['月化粧4個入','＆月化粧ボールペン'],['つきろーくん','キーホルダー']][k].forEach((s,i)=>words(c,s,x,y+34+8*i,i&&k>2&&k<8?5.6:7,'#3a2a20',{weight:700,max:63}))}}],
  ['door',230,500,(c,w,h)=>{const ground='#ecd019';fill(c,0,0,w,h,ground);bitten(c,w*.5,84,46,ground);words(c,'TSUKIGESHO',w/2,206,27,brown,{face:latin,weight:800,max:w-40});for(let j=0;j<5;j++)for(let i=0;i<4;i++)(i+j*3)%5===2?bitten(c,40+50*i,258+50*j,18,ground):bun(c,40+50*i,258+50*j,18)}],
  ['hang',170,180,(c,w,h)=>{fill(c,0,0,w,h,'#f0cf2b');dot(c,w/2,124,72,42,'#a89c88');dot(c,w/2,120,64,34,'#c5baa6');logo(c,w/2,40,32,ink,false);fill(c,56,62,60,56,'#f3e3ac');blossom(c,70,78,9,'#d08c34');bun(c,58,126,24);bun(c,112,128,24);glow(c,86,140,25,13,['#fbe5b4','#e0a04e','#b36a2a'])}],
  ['packTsuki',96,72,(c,w,h)=>pack(c,w,h,['#fbf3cd','#f1dd92','#f7ebba'],'#e2b23a',ink,41)],

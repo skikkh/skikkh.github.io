@@ -1,11 +1,11 @@
 import * as T from './lib/three.module.min.js'
 import {look} from './chuo-build.js'
 import {ribbon} from './chuo-parts.js'
-import {banks,posts,stairs} from './chuo-trip.js'
+import {banks,posts,stairs,yumeWells} from './chuo-trip.js'
 
 const half=Math.PI/2,ink=0x15171a,alu=0xb9bdc0
 // 階段とエスカレーターの開口。天井も照明もここで切れる。
-const wells=id=>[stairs[id][id?0:1],...banks[id]]
+const wells=id=>id?[stairs[1][0],...banks[1]]:yumeWells
 export const free=(id,x,pad=0)=>wells(id).every(r=>x+pad<=r.b+1e-6||x-pad>=r.a-1e-6)
 export function runs(a,b,holes){
  const out=[]

@@ -24,7 +24,13 @@ function shell(b,g){
   })
   b.poly(outer,8.05,black,K.black)
   // 天井の下弦材と配管
-  for(let i=-5;i<6;i++)b.rod([i*4.6-3,7.9,-13],[i*4.6+3,7.9,13],.075,0x1d1e22,K.black,0,6)
+  // 棒は館の外周の内側で止める。外へ延ばすと外皮を突き抜ける。
+  for(let i=-5;i<6;i++){
+    const p=[i*4.6-3,-13],q=[i*4.6+3,13],hit=[]
+    outer.forEach((s,j)=>{const e=outer[(j+1)%outer.length],u=q[0]-p[0],v=q[1]-p[1],x=e[0]-s[0],y=e[1]-s[1],d=u*y-v*x,t=((s[0]-p[0])*y-(s[1]-p[1])*x)/d,k=((s[0]-p[0])*v-(s[1]-p[1])*u)/d;if(k>=0&&k<=1)hit.push(t)})
+    const l=Math.max(0,Math.min(...hit)+.012),r=Math.min(1,Math.max(...hit)-.012),a=lerp(p,q,l),c=lerp(p,q,r)
+    if(r>l)b.rod([a[0],7.9,a[1]],[c[0],7.9,c[1]],.075,0x1d1e22,K.black,0,6)
+  }
   // 風除けの赤い前室。天井は低い布張り。文様は写しきれないため無地に留める。
   b.poly(porch,3.0,red,K.cloth)
   inner1.forEach((s,i)=>{

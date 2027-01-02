@@ -1,8 +1,8 @@
 // ローソン 大阪・関西万博店（東ゲート側A棟）。公式VR East-063、2025年の店頭・店内写真、開店資料を照合。
 // 原点は連続サッシの左端。方立・扉・庇・換気口・目地は公式VR East-063の逆算（残差0.3度）、
 // 売場の什器の並びは乃村工藝社の施工写真と店内写真から求めた推定（前後±1〜2m）。カフェは convenience-cafe.js。
-import {cafe,cafePrint} from './convenience-cafe.js?v=171a'
-import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,umbrellas,basketStack} from './convenience-kit.js?v=171a'
+import {cafe,cafePrint} from './convenience-cafe.js?v=8be742016a'
+import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,umbrellas,basketStack} from './convenience-kit.js?v=0dacb4685f'
 const sky='#1f86d6',ink='#22262c',PI=Math.PI
 export const lamp=()=>[1.03,.93,.76]
 function badge(c,w,h){

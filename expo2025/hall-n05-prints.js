@@ -18,7 +18,7 @@ const J={
   館:[890,930,315,335,[[936,932,905,992],[928,956,1044,964,1026,1000],[968,1000,968,1024],[920,1026,1000,1026,994,1140,920,1140],[930,1083,992,1083],[920,1026,912,1240,922,1252,990,1254,993,1206],[1131,942,1131,972],[1070,1008,1072,972,1190,976,1190,1012],[1086,1040,1152,1040,1150,1110,1086,1110],[1086,1036,1070,1250,1156,1254,1150,1156,1086,1152]]],
   '？':[1272,928,122,315,[[1286,976,1288,936,1382,940,1375,1040,1326,1046,1318,1132],[1290,1165,1331,1166,1325,1229,1285,1227,1290,1165]]]
 }
-const stroke=(g,lines,at,w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='miter';g.miterLimit=3;g.lineCap='butt';for(const l of lines){g.beginPath();for(let i=0;i<l.length;i+=2){const [x,y]=at(l[i],l[i+1]);i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}}
+const stroke=(g,lines,at,w,c)=>{g.inkShapes=1;g.strokeStyle=c;g.lineWidth=w;g.lineJoin='miter';g.miterLimit=3;g.lineCap='butt';for(const l of lines){g.beginPath();for(let i=0;i<l.length;i+=2){const [x,y]=at(l[i],l[i+1]);i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}g.inkShapes=0}
 // 欧文。h は字の高さ。戻り値は右端。
 export function latin(g,s,x,y,h,{w=h*.135,c=INK,gap=1.55,wide=.66}={}){
   for(const q of s){if(q===' '){x+=h*.42;continue}const k=h/6,j=q==='I'?.3:wide;stroke(g,S[q]??[],(a,b)=>[x+(q==='I'?(a-1.6)*k:a*k*j*1.0),y+b*k],w,c);x+=q==='I'?k*gap*1.0:4*k*j+k*gap}
@@ -30,7 +30,7 @@ export function logo(g,s,x,y,h,{step=1.12,c=INK}={}){
 }
 // 図記号。茸形の雲、茶わん形、家形。写真の札に添えられた小さな線画。
 const cloud=(g,x,y,k,c=INK)=>{g.strokeStyle=c;g.lineWidth=k*.11;g.lineJoin='round';g.beginPath();g.moveTo(x-k*.55,y+k*.1);g.bezierCurveTo(x-k*.8,y-k*.3,x-k*.35,y-k*.55,x-k*.2,y-k*.42);g.bezierCurveTo(x,y-k*.75,x+k*.45,y-k*.6,x+k*.4,y-k*.35);g.bezierCurveTo(x+k*.8,y-k*.3,x+k*.7,y+k*.15,x+k*.5,y+k*.12);g.lineTo(x+k*.28,y+k*.12);g.lineTo(x+k*.22,y+k*.5);g.moveTo(x-k*.55,y+k*.1);g.lineTo(x-k*.2,y+k*.12);g.lineTo(x-k*.24,y+k*.42);g.moveTo(x,y+k*.12);g.lineTo(x,y+k*.62);g.stroke()}
-const faint=(g,x,y,w,n,step,c='#b9b8b3',h=2.2)=>{for(let i=0;i<n;i++)box(g,x,y+i*step,w*(.62+.38*Math.abs(Math.sin(i*2.3+x))),h,c)}
+const faint=(g,x,y,w,n,step,c='#b9b8b3',h=2.2)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
 export function prints(p){
   const A={}
   // 段違いの二枚の白い札。上段と下段の文字の左端がずれる。

@@ -53,40 +53,11 @@ function select(index,p){
 }
 const slats=facade('3-59-0',create,select)
 
-// 元の文字の正面だけを別材に分ける。新しい文字やロゴ画像は使わない。
-import {incandescent} from './fixtures.js'
-const signs=new WeakMap()
+// 元の粗い文字は ext-l-nordic.js の輪郭の字に替える。
+import {nordicWords} from './ext-l-nordic.js'
 export function install(meshes,light){
   slats(meshes,light)
   const m=meshes.find(o=>o.userData.label==='3-59-0')
-  if(!m?.getObjectByName('外装077')||Array.isArray(m.material)||m.geometry.groups.length)return
-  const g=m.geometry,p=g.attributes.position.array,ix=g.index.array
-  const front=[]
-  const [x,z,nx,nz]=pose
-  for(let i=0;i<ix.length;i+=3){
-    if(ix[i]===ix[i+1])continue
-    let ok=true
-    for(let j=i;j<i+3;j++){
-      const k=ix[j]*3,a=p[k]-x,b=p[k+2]-z,u=a*nz-b*nx,v=a*nx+b*nz
-      if(u< -6.58||u>-.27||v<.174||v>.2||p[k+1]<2.87||p[k+1]>4.16){ok=false;break}
-    }
-    if(ok)front.push(i)
-  }
-  if(front.length!==496)return
-  const letters=new ix.constructor(front.length*3)
-  let last=0,out=0
-  for(let i=0;i<front.length;i++){
-    const idx=front[i]
-    letters.set(ix.subarray(idx,idx+3),i*3)
-    ix.copyWithin(out,last,idx)
-    out+=idx-last;last=idx+3
-  }
-  ix.copyWithin(out,last)
-  const split=ix.length-letters.length
-  ix.set(letters,split)
-  g.index.needsUpdate=true
-  if(!signs.has(light))signs.set(light,incandescent(light,[.93,1,1],1.62,.73))
-  m.material=[m.material,signs.get(light)]
-  g.addGroup(0,split,0)
-  g.addGroup(split,letters.length,1)
+  if(!m?.getObjectByName('外装077'))return
+  nordicWords(m,light)
 }

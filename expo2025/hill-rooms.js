@@ -1,24 +1,27 @@
 // F42 休憩所4。鉄筋屋根の端に並ぶトイレ、祈祷室と授乳室の外側。
 import {roomTool} from './bathhouse-kit.js'
 import {bars} from './hill-vault.js'
+import {LEVEL} from './ext-d-hill-level.js'
 const matrix=[71.2760415,-112.202827,.00451563765,-.0505671531]
 function expose(pos){
  let k=0
  const [X,Z,a,b]=matrix,d=a*a+b*b
  for(let i=0;i<pos.count;i++){
    const x=pos.getX(i)-X,z=pos.getZ(i)-Z,y=pos.getY(i)
-   if(x<9||x>26||z< -27||z>2||y>2.594)continue
+   if(x<9||x>26||z< -27||z>2)continue
    const u=(x*a+z*b)/d,v=(z*a-x*b)/d
-   if(u>20&&u<499&&v>205&&v<430){pos.setY(i,2.6);k++}
+   // 実物は壁の上端がそのまま屋根（410-1、411-3）。
+   // 元の形は壁から張り出した板だけなので、丸ごと地下へ下げ、屋根は壁の外形どおりに作り直す。
+   if(u>8&&u<512&&v>195&&v<470&&(y>2.594||u>20&&u<499&&v>205&&v<430)){pos.setY(i,-3);k++}
  }
  if(k)pos.needsUpdate=true
  return k
 }
 export const hillRooms={groups:[19],expose,build}
 function build(scene,light,ground){
- const kit=roomTool(scene,light,ground,'休憩所4・鉄筋の丘のトイレ',[254,298],32,matrix)
+ const kit=roomTool(scene,light,(x,z)=>ground(x,z)-LEVEL,'休憩所4・鉄筋の丘のトイレ',[254,298],32,matrix)
  const {wall,plank,doors,deck,urinals,mix,from,pipe,pt,shift}=kit
- const earth=0xd1b499,dark=0x342927,inside=0x38312e,lime=0xcfc2b6
+ const earth=0xa89e96,navy=0x263143,dark=0x342927,inside=0x38312e,lime=0xcfc2b6
  const slab=(P,c=earth)=>wall(P,c,2.6,.146,0,true,c===earth?'土壁':'室内')
  const lit=(a,b,n)=>{
    for(let i=0;i<n;i++){
@@ -95,9 +98,13 @@ function build(scene,light,ground){
  slab([[251,387],[281,387],[281,381]])
  slab([[281,354],[281,341],[352,341]])
  doors([[281,354],[281,381]],earth,earth,2.6,'土壁',.885)
- // 祈祷・授乳とおむつ替えスペースの外形。入口奥の内装は未確定。
- slab([[163,302],[191,302],[225,302],[225,341],[145,341]])
- slab([[225,302],[225,257],[189,257],[189,212],[490,212],[490,377],[406,377],[406,373]])
+ // 祈祷・授乳とおむつ替えスペースの外形。入口2つの前室は、紺の壁とコンクリートの床（410番、来場者の写真）。その奥は未確認。
+ opening([189,224.17],[189,245.83]);opening([163,302],[183.5,302])
+ slab([[190.5,223],[215,223],[215,248],[190.5,248]],navy);floor([[190,223],[215,223],[215,248],[190,248]])
+ slab([[164,303.5],[164,330],[184,330],[184,303.5]],navy);floor([[164,303],[164,330],[184,330],[184,303]])
+ slab([[183.5,302],[191,302],[225,302],[225,341],[145,341]])
+ slab([[225,302],[225,257],[189,257],[189,245.83]])
+ slab([[189,224.17],[189,212],[490,212],[490,377],[406,377],[406,373]])
  slab([[352,341],[364,341],[364,305],[406,305],[406,352]])
  opening([406,352],[406,373])
  // 女性側。左奥の一室は図に矩形と円の記号。便器は残り4室と右列9室。
@@ -107,19 +114,19 @@ function build(scene,light,ground){
  inner([456,214],[456,373],9)
  counter([413,307],[413,344])
  lit([439,217],[439,369],6)
- const o=kit.end()
+ const o=kit.end();o.group.position.y=LEVEL;o.group.updateMatrixWorld(true)
  for(const m of o.group.children){
    const mat=m.material
    if(m.name==='土壁')mat.fragmentShader=mat.fragmentShader.replace('base*=.89+tile*.237;',`
      vec2 facing=vec2(dot(P.xz,vec2(n.z,-n.x)),P.y);
      float spot=texture2D(grain,facing*.327).b;
      float dustWall=texture2D(grain,facing*3.11).r;
-     base*=.61+.426*dustWall+.259*spot;
+     base*=.70+.39*dustWall+.09*spot;
      gloss=.047;
      // 西室の壁灯が並ぶ内側だけ暗色。西側の外壁や鉄筋屋根には掛けない。
      vec2 tileOff=P.xz-vec2(71.2760415,-112.202827);
      vec2 westSide=vec2(dot(tileOff,vec2(.088946,-.996036)),dot(tileOff,vec2(.996036,.088946)));
-     if(P.y<2.46 && westSide.x>1.282 && westSide.x<7.299 && westSide.y>13.566 && westSide.y<15.333){
+     if(P.y<2.91 && westSide.x>1.282 && westSide.x<7.299 && westSide.y>13.566 && westSide.y<15.333){
        base=vec3(.192,.158,.146)*(.874+.22*dustWall);
        gloss=.143;
      }`).replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
@@ -127,7 +134,7 @@ function build(scene,light,ground){
        vec2 westLight=vec2(dot(innerDelta,vec2(.088946,-.996036)),dot(innerDelta,vec2(.996036,.088946)));
        if(westLight.x>1.282 && westLight.x<7.299 && abs(westLight.y-13.577)<.012 && dist<20.){
          float along=westLight.x-2.0561;
-         vec2 lightEdge=vec2(along-clamp(floor(along/.76153+.5),0.,6.)*.76153,(P.y-1.727)*1.35);
+         vec2 lightEdge=vec2(along-clamp(floor(along/.76153+.5),0.,6.)*.76153,(P.y-2.177)*1.35);
          result+=vec3(.31,.19,.10)*exp(-31.*dot(lightEdge,lightEdge))*(1.-smoothstep(11.,20.,dist));
        }
        gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);`)
@@ -146,7 +153,7 @@ function build(scene,light,ground){
    if(x<81||x>96||z< -139||z> -108)return false
    const [u,v]=from(x,z)
    return u>2&&u<144&&v>266&&v<341||u>383&&u<491&&v>212&&v<378&&
-    (u>406||v<305||v>347)||u>58&&u<281&&v>387&&v<421||u>281&&u<407&&v>344&&v<405
+    (u>406||v<305||v>347)||u>58&&u<281&&v>387&&v<421||u>281&&u<407&&v>344&&v<405||u>186&&u<214&&v>224&&v<246||u>165&&u<183&&v>299&&v<329
  }
  return o
 }

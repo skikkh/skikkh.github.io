@@ -20,7 +20,7 @@ export function kit(g){
     s.forEach((q,i)=>{const w=a+(i-(n-1)/2)*step*(inside?-1:1);txt(q,x+Math.cos(w)*r,y+Math.sin(w)*r,size,{c,bold,font,a:w+(inside?-Math.PI/2:Math.PI/2)})})
   }
   // 判読できない本文。行の位置だけ。
-  function rows(x,y,w,n,gap,c='#0005',t=2,seed=1){const r=rng(seed);for(let i=0;i<n;i++)box(c,x,y+i*gap,w*(.62+.38*r()),t)}
+  function rows(x,y,w,n,gap,c='#0005',t=2,seed=1){/* 読めない行。文字に見せかけないため描かない（未確認） */}
   // 楕円の中を小さな粒で埋める。料理の質感。
   function fleck(x,y,w,h,cols,n,s,seed=3){const r=rng(seed);for(let i=0;i<n;i++){const a=r()*TAU,d=Math.sqrt(r());oval(cols[Math.floor(r()*cols.length)],x+Math.cos(a)*w*d,y+Math.sin(a)*h*d,s*(.6+r()*.8),s*(.3+r()*.5),r()*3)}}
   const dishes={

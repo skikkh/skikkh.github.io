@@ -2,6 +2,7 @@
 import * as T from './lib/three.module.min.js'
 import {arenaOpening,arenaStage} from './arena-stage.js'
 import {arenaWings,arenaFaces,arenaBody} from './arena-wings.js'
+import {stageBoard,stageScreen} from './ext-arena-stage.js'
 import {windYard} from './wind-court.js'
 import {marketNorth} from './market-north.js'
 import {marketHoods} from './market-vents.js'
@@ -656,8 +657,9 @@ function openRun(r){
    // 加工済みの外装を新しい近景に付けると入口の判定を通れず、再訪時に全展示が消える。
    if(r.id!=='008')cache.set(light,state)
   }
-  if(state.rest&&r.id!=='225')state.rest.material=m.material
-  if(state.inset)state.inset.material=m.material
+  // 舞台は、にじんだ写真でなく黒い板と点いた大画面にする。
+  if(state.rest&&r.id!=='225')state.rest.material=r.id==='051'?stageBoard(light):m.material
+  if(state.inset)state.inset.material=r.id==='051'?stageScreen(light):m.material
   if(screens){
    for(const i of panels)index[i+1]=index[i+2]=index[i]
    g.index.needsUpdate=true

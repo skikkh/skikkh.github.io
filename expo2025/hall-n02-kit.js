@@ -1,5 +1,7 @@
 // リングサイドマーケットプレイス東 C-105〜C-108 の面・材質・版面。座標は hall-n02-plan.js の [u,y,v]。
 // 実写真は使わない。木目・れんが・タイル・床は計算の模様、文字と図は描き直し。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {C,S,X,Z,world,P1,P2,P3,CORNER,LOW,TOP} from './hall-n02-plan.js'
@@ -258,7 +260,7 @@ export function shadows(){
 export function press(size,mobile){
   const canvas=document.createElement('canvas'),W=mobile?size*.625:size
   canvas.width=canvas.height=W
-  const g=canvas.getContext('2d');g.scale(W/size,W/size)
+  const g=pen(canvas.getContext('2d'),letters);g.scale(W/size,W/size)
   // 空いている低い所から詰める。4画素ごとの高さを持つ。
   const Q=4,sky=new Uint16Array(size/Q).fill(4)
   const sets=new Map()

@@ -1,3 +1,4 @@
+import {eastBridgeWalk230} from './east-bridge-walk.js'
 // 会期後半の来場者向け地上通路の外縁。個別建物、植床、実測した柵と水際は通常の判定を併用。
 // 施設の未測量箇所は協会地図と正射画像による近似。数cmの継ぎ目だけを吸収し、敷地外への着地は許さない。
 import {edges,fromStation,toWest,foot} from './outer-line.js'
@@ -114,7 +115,9 @@ const west=zone([[-209,-29],[-209,68],[-200,98],[-170.9179,121.6274],[24.3,121.6
 function second(u,v){
  if(v<425||v>guidingLines.aEnd+.02||u< -209||u> -16)return false
  if(v>750.003)return guidingLines.platform(u,v)
- if(v<=440.45&&(v>=430.32||u< -146))return true
+ // 発電所側の窪みを回るのは connection の歩道。団体テント側の手すりの裏には降ろさない。
+ if(v<430.32)return false
+ if(v<=440.45)return true
  if(v<490&&u>=-202&&u< -146)return true
  // 団体テント北の既設誘導帯。表示器の脚までは広げず、東端で待機列側へ曲がる。
  if(u>=-193.71&&u< -146&&v<=496.77&&(v>=494.97||u<=-191.91))return true
@@ -135,7 +138,14 @@ export function visitorZone(x,z){
  // e Mover ②。白膜の七本柱、待機帯とその背後の既設点字まで。車道側の縁は v=.435。
  if(x> -432&&x< -410&&z> -121&&z< -101){
   const u=-.5048461*(x+420)+.8632094*(z+110),v=-.8632094*(x+420)-.5048461*(z+110)
-  if(u>=-8.07&&u<=7.04&&v>=-4.52&&v<=6.6)return v<=.105
+  // H駐車場との境。斜めの網まで広がる部分だけを追加し、停留所側の縁石は従来どおり残す。
+  if(u>=-8.07&&u<=7.545&&v>=Math.min(-4.52,-4.50234-.24384*u)&&v<=6.6)return v<=.105
+ }
+ // 東棟3。点字終端からたどれる黒い仮囲いの手前まで。戸・仮囲い本体は serviceWalls の判定を使う。
+ // visitor-walk.js の eastAlley.place。奥の業務側に入る部分と銀柵の折返しをここで開けない。
+ if(x>612&&x<618.2&&z> -76.8&&z< -70.6){
+  const a=x-609.7478,b=z+74.8318,u=-.775496*a-.631353*b,v=.631353*a-.775496*b
+  if(u>=-6.5&&u<=-3.65&&v>=.02&&v<=5.25)return true
  }
  if(bashoZone(x,z))return true
  if(x*x+z*z<290*290||main(x,z)||westCourt(x,z))return true
@@ -150,9 +160,12 @@ export function visitorZone(x,z){
  if(link(x,z)||stationPath(x,z)||gatePath(x,z))return true
  if(x>400){
   const a=x-556.63,b=z+147.41,u=-.77591*a-.63085*b,v=.63085*a-.77591*b
-  // 51357381 辺0の誘導列。函の北側の金網と橋台の間を外端まで。取付車道は含めない。
-  return east(u,v)||buses(u,v)||eastLotWalk229(u,v)||
-    (u>=-98&&u< -73.94&&v>=175.17&&v<=Math.min(180.14,177.34+.15*(u+98)))
+  // 東の二連函。旗列と金網の間の平場、左の開口、外の待機通路を別々に含める。
+  // 高架の桁の投影は地上の境界ではない。金網・縁石・規制具の手前は gate-approach が判定。
+  return east(u,v)||buses(u,v)||eastLotWalk229(u,v)||eastBridgeWalk230(u,v)||
+    (u>=-98&&u<=-18.4&&v>=164.48&&v<=167.11)||
+    (u>=-62.44&&u<=-61.35&&v>=167.08&&v<=175.20)||
+    (u>=-98&&u<=-61.35&&v>=174.96&&v<=180.52)
  }
  const a=x+589.42,b=z+286.1,u=-.83236*a-.55424*b,v=.55424*a-.83236*b
  if(west(u,v)||firstWalk(u,v)||dropOff(u,v)||covered(u,v)||second(u,v))return true

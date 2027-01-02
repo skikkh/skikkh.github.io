@@ -14,12 +14,15 @@ import {rainbow} from './rainbow.js'
 import {petals} from './petals.js'
 import {upper} from './uplift.js'
 import {waterScore} from './water-score.js'
+import {blueAct,blueImpulse} from './blue-impulse.js'
+import {daylightEvents} from './daylight-events.js'
 import {dayScore} from './noon.js'
 import {flight} from './flight.js'
 import {steering} from './steering.js'
 import {shafts} from './shafts.js'
 import {columnMist} from './column-mist.js'
 export const acts={
+ blue:blueAct,
  fire:{title:'EXPO Thanks 花火大会',label:'閉幕日の花火',by:'ABCテレビニュース 記録映像',video:'3g64JdJL9dI',duration:317,
   cues:[[0,'開演'],[3,'最初の光'],[23,'紅と緑'],[37,'紫の花'],[59,'金色の波'],[104,'銀の大輪'],[119,'光の枝'],[133,'色の重なり'],[163,'光の輪'],[175,'一輪'],[192,'青の空'],[206,'紅の連なり'],[233,'花の波'],[240,'金の庭'],[264,'紅の星'],[285,'枝垂れ'],[297,'大団円'],[310,'余韻']]},
  drone:{title:'One World, One Planet.',label:'ドローンショー',by:'REDCLIFF 公式映像',video:'tsPOB27wmLI',duration:713,start:0,
@@ -43,6 +46,51 @@ export function performances(scene,light,jets,mobile,film,renderer){
   let rays,raysLoad,petal,petalLoad
   let haze,hazeLoad,ignition,motion,motionLoad,finale,finaleLoad,rise,riseLoad
   const pending={}
+  const daytime=daylightEvents(acts.day.duration,blueAct.duration)
+  let aircraft,usingDay=false,automatic=false,failedDay=-1
+  const waterBounds=new T.Box3(new T.Vector3(-153,-2,186),new T.Vector3(-3,40,273))
+  const clip=new T.Frustum(),matrix=new T.Matrix4()
+  function hideAircraft(){if(aircraft)aircraft.group.visible=false}
+  function request(id){
+    return pending[id]??=Promise.resolve(load(id)).then(result=>{
+      cache[id]=result
+      if(!film&&id!==wanted&&id!==name&&!(id==='day'&&automatic))retire(id)
+    }).finally(()=>{delete pending[id]})
+  }
+  // 自動表示では play() を呼ばず、散策の操作と照明を保つ。読込の完了は
+  // 表示の許可と分け、夜景や手動公演に移ったあとの反映を防ぐ。
+  function ambientWater(t,camera){
+    if(t<0){
+      failedDay=-1
+      if(automatic){
+        automatic=false
+        if(!name&&wanted!=='day')retire('day')
+      }
+    }
+    const visible=t>=0&&camera&&clip.setFromProjectionMatrix(
+      matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsBox(waterBounds)
+    // 初期表示に追加読込を重ねない。記録の水柱は3.437秒から294.843秒未満。
+    if(visible&&t<294.843&&failedDay!==daytime.slot&&!cache.day&&!pending.day&&t>.65){
+      automatic=true
+      const slot=daytime.slot
+      request('day').catch(error=>{
+        failedDay=slot
+        if(!modelSignal.aborted)console.warn('散策中の噴水を読み込めません',error)
+      })
+    }
+    if(visible&&cache.day&&t>=3.437&&t<294.843){
+      automatic=usingDay=true
+      u.impulse.value=cache.day.impulse
+      u.score.value=cache.day.texture
+      u.mode.value=1
+      u.time.value=t
+      cache.day.update(t)
+    }else if(usingDay){
+      u.mode.value=0
+      u.impulse.value=u.score.value=null
+      usingDay=false
+    }
+  }
   function load(id){
     if(id==='night'){
       wingLoad??=wingProjection(basin,surface).then(x=>{wings=x}).catch(error=>{wingLoad=null;throw error})
@@ -106,10 +154,13 @@ export function performances(scene,light,jets,mobile,film,renderer){
     }
   }
   function trim(){
-    for(const id of Object.keys(cache))if(id!==wanted&&id!==name)retire(id)
+    for(const id of Object.keys(cache))if(id!==wanted&&id!==name&&!(id==='day'&&automatic))retire(id)
   }
   if(!film)modelSignal.addEventListener('abort',()=>{
     token++
+    aircraft?.dispose()
+    aircraft=null
+    automatic=false
     clearTimeout(expiry)
     wanted=null
     select(null)
@@ -117,29 +168,36 @@ export function performances(scene,light,jets,mobile,film,renderer){
   },{once:true})
   async function play(id,at){
     const seq=++token
+    if(id)automatic=false
     if(!film){
       clearTimeout(expiry)
       wanted=id
       if(id)trim()
     }
     // 準備中の連打で複数公演を同時に展開しない。最新の選択と同じ公演の共有は従来どおり。
-    if(mobile&&!film&&id&&!cache[id]&&!pending[id]){
+    if(mobile&&!film&&id&&id!=='blue'&&!cache[id]&&!pending[id]){
       const loading=Object.values(pending)
       if(loading.length){
         await Promise.allSettled(loading)
         if(seq!==token)return false
       }
     }
-    if(id&&!cache[id]){
-      pending[id]??=Promise.resolve(load(id)).then(result=>{
-        cache[id]=result
-        if(!film&&id!==wanted&&id!==name)retire(id)
-      }).finally(()=>{delete pending[id]})
-      await pending[id]
+    if(id&&id!=='blue'&&!cache[id]){
+      try{await request(id)}catch(error){
+        if(seq===token)wanted=null
+        throw error
+      }
     }
     if(seq!==token)return false
-    if(id==='night')await traces.prepare(at)
+    if(id==='night'){
+      try{await traces.prepare(at)}catch(error){
+        if(seq===token)wanted=null
+        throw error
+      }
+    }
     if(seq!==token)return false
+    hideAircraft()
+    usingDay=false
     select(id)
     if(!film){
       if(id)trim()
@@ -183,7 +241,18 @@ export function performances(scene,light,jets,mobile,film,renderer){
     light.refresh()
     return true
   }
-  function update(t){
+  function update(t,camera){
+    u.time.value=t
+    const outdoor=!film&&!name&&!wanted&&!modelSignal.aborted
+    const airTime=name==='blue'?t:outdoor?daytime.state.air:-1
+    if(airTime>=0){
+      aircraft??=blueImpulse(scene,mobile,renderer)
+      aircraft.update(airTime)
+    }else if(aircraft){
+      aircraft.dispose()
+      aircraft=null
+    }
+    if(!name&&!film)ambientWater(outdoor?daytime.state.water:-1,camera)
     if(name==='day')cache.day.update(t)
     if(name==='fire')fire.update(t)
     if(name==='drone')swarm.update(t,u.pixelHeight.value)
@@ -204,5 +273,5 @@ export function performances(scene,light,jets,mobile,film,renderer){
       haze.update(t,surface.lamps)
     }
   }
-  return {play,update,stage,gateProjection:surface.gate,get drawings(){return drawings},get wings(){return wings},get fire(){return fire}}
+  return {play,update,daylight:daytime.step,hideAircraft,stage,gateProjection:surface.gate,get drawings(){return drawings},get wings(){return wings},get fire(){return fire}}
 }

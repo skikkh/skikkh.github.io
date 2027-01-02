@@ -3,15 +3,16 @@ import {V,axis,brushed,parts,sheet,meshBatch,attach} from './join.js'
 import {texture,releaseTexture} from './data.js'
 import {incandescent} from './fixtures.js'
 import {thicket} from './thicket.js'
+import {iidaSurface,iidaBase} from './ext-c-iida.js'
+import {grade,edge,slope,top,ramp,rampRise,rampLeft,rampRight,onRamp,FOOT,HEAD,curbLow,ropes,crate} from './ext-c-iida-front.js'
 
 const dark=0x1e2028,steel=0x828181,red=0x942437,half=Math.PI/2
-const saturate=v=>Math.min(1,Math.max(0,v))
-const grade=(x,z)=>.768*saturate((22.385+.0611*x-z)/14.496)
 export function brocadeGround(x,z){
-  if(x< -159||x> -129||z< -341||z> -308)return
+  if(x< -159||x> -128||z< -341||z> -308)return
   const a=x+162.26,b=z+333.41
   const u=.87354*a-.48676*b,v=.48676*a+.87354*b
-  if(u< -6.976||u>21.831||v<4.7||v>22.414+.0611*u)return
+  if(onRamp(u,v))return rampRise(v)
+  if(u< -6.976||u>rampRight(Math.max(v,HEAD))||v<4.7||v>edge(u))return
   if(v<Math.max(4.704,17.305-.814*u))return
   return grade(u,v)
 }
@@ -21,7 +22,7 @@ function textile(S,tex,fold=false){
     vec3 pw=localP;
     vec3 gnI=vec3(.87354*n.x-.48676*n.z,n.y,.48676*n.x+.87354*n.z);
     vec2 loom=${fold?'vec2(pw.x-.418*pw.z,pw.z+.344*pw.x)':'U'};
-    vec2 ta=loom*(12./16.)/8.977;
+    vec2 ta=loom/vec2(11.97,6.9);// 柄1枚の大きさ（m）。縦は来場者の写真から、横は布の幅
     vec3 pigment=texture2D(tex,ta).rgb;
     float onWhite=smoothstep(.12,.736,pigment.g);
     // 近距離でだけ現れる縦横の糸と縫合部の皺。画素以下の糸は被覆率でなじませる。
@@ -33,7 +34,9 @@ function textile(S,tex,fold=false){
     float slit=abs(fract(b)-.5);
     float seam=(1.-smoothstep(.0007,.00221+w0,slit))*min(1.,.00423/w0);
     float flare=smoothstep(.833,1.479,pw.y);
-    base=pigment*vec3(1.016,.917,.989)*(.977+.033*sampleGrit.r+strand-.286*seam);
+    // 花の淡い色は、来場者の写真と360度実写の両方で、黄みでなく桃色に寄る（青:緑 1.1〜1.2）。
+    pigment.b*=mix(1.,1.22,smoothstep(.03,.34,pigment.g));
+    base=pigment*vec3(.960,.800,.760)*(.977+.033*sampleGrit.r+strand-.286*seam);
     base=mix(base*vec3(.873,.731,.763),base,flare);
     float gather=sin(loom.x*41.+3.*sin(loom.y*5.33))*exp(-slit*63.);
     n=normalize(n+vec3(.013,-.044,.031)*gather+vec3(.074,-.143,.071)*strand);
@@ -42,7 +45,7 @@ function textile(S,tex,fold=false){
     float slope=sat(dot(n,view));
     float rimSilk=pow(1.-slope,3.);
     float axial=dot(view,normalize(vec3(.874,.12,-.487)));
-    result+=atmosphere(reflect(-view,n))*(.036+.147*rimSilk+.08*pow(1.-abs(axial),5.))*(1.-power);
+    result+=atmosphere(reflect(-view,n))*(.036+.147*rimSilk+.08*pow(1.-abs(axial),5.))*(1.-power)*smoothstep(-.35,.25,reflect(-view,n).y);
     result+=base*(vec3(.146,.121,.082)+.119*rimSilk)*(1.-power)*mix(1.21,.323,sat(n.y));
     // 白＋微赤の投光をベースに、青で地色を抑えて白い文様を浮かせる。
     // 周回とスパンごとの切替えを独立に制御。実演のプログラム未公開のため秒数は推定。
@@ -71,8 +74,9 @@ function textile(S,tex,fold=false){
     vec3 lit=(base*base*.407+base*.593)*(sourceL*influence*running*angleL);
     lit+=vec3(.263,.325,.577)*blueL*onWhite*influence;
     vec3 tulle=vec3(.685,.468,.352)*pow(.5+.5*cos(a*18.),12.)*exp(-abs(length((pw.xz-vec2(-5.62,-3.18))*vec2(.814,1.153))-10.26)*.48)*cove;
-    float ribDepth=1.-.552*sat(abs(gnI.x)*1.26)*(.98-.866*smoothstep(4.6,10.86,pw.y));
-    result*=mix(.656+.344*ribDepth,.476-.18*blueL,power);
+    float ribDepth=1.-.42*sat(abs(gnI.x)*1.26)*(.98-.866*smoothstep(4.6,10.86,pw.y));
+    float foldDay=smoothstep(-.62,.42,n.y);
+    result*=mix((.656+.344*ribDepth)*mix(.44,.84,foldDay),.476-.18*blueL,power);
     result+=power*ribDepth*(lit+tulle)*${fold?'.431':'.767'};
   `,10)
   m.uniforms.tex.value=tex
@@ -170,44 +174,70 @@ function cover(S,block){
   }
   for(const [a,b]of spokes)lamp(a,b)
   neon.add()
-  for(const [x,z,h]of [[6.225,15.445,3.998],[10.10,18.209,3.93],[14.345,20.195,3.93],[18.878,21.368,3.86],[22.181,.94,3.04]]){
+  // 庇の柱。360度実写525・527・528の交点では、手前の列には無く、館の口の前に並ぶ（前後の誤差は約1m）。
+  for(const [x,z,h]of [[12.98,6.88,3.35],[14.96,6.97,3.32],[18.97,8.18,3.30],[18.38,8.3,3.30],[22.181,.94,3.04]]){
     const floor=grade(x,z)
+    pipe(x,(floor+h)/2,z,.24,h-floor,.24,0x24262b)
     pipe(x,floor+.098,z,.387,.197,.387,dark)
     for(let a of [floor+.233,h-.448,h-.36])pipe(x,a,z,.359,.042,.357,railTrim)
     block(x,z,x,z,.363)
   }
 }
 const railTrim=0x615050
-function carpet(S,block){
+function carpet(S,block,stone){
   const {box,metal,beam,pipe}=S
-  const floor=brushed(S,[.397,.569,.742],`
-    vec2 g=vec2(localP.x,localP.z-.0611*localP.x)/.309;
+  const floor=brushed(S,[.360,.505,.760],`
+    // 手前の縁に沿う5列の鋲。粒が画素より小さくなる距離では描かない。
+    float brink=(localP.z-23.6-.1*localP.x)*.995,climb=17.95+.075*(31.5-localP.z);
+    bool walkway=localP.z>7.9&&localP.x>climb&&localP.x<climb+2.1;
+    float before=walkway?localP.z-31.5:brink;
+    vec2 g=vec2(localP.x,localP.z-.1*localP.x)/.3;g.y=g.y*.5+.5*mod(floor(g.x),2.);
+    if(before>0.){
+      vec2 stud=vec2(localP.x,before-.10)/.06,atStud=fract(stud)-.5;
+      if(stud.y<0.||stud.y>5.||length(atStud)>.24||fwidth(stud.x)>.6)discard;
+      base=vec3(.80,.81,.82);g=vec2(.25);
+    }
     vec2 width=max(vec2(.0003),fwidth(g));
     vec2 d=abs(fract(g)-.5);
     vec2 edge=(1.-smoothstep(vec2(.001),vec2(.011)+.71*width,d))*min(vec2(1.),.012/width);
-    base=mix(base,vec3(.902,.921,.938),max(edge.x,edge.y)*.789);
+    if(before<=0.)base=mix(base,vec3(.902,.921,.938),max(edge.x,edge.y)*.789);
     base*=.79+.2*sampleGrit.r;
     gloss=.112;
   `)
+  // 遠くまで見せる下の床より必ず手前に描く。
+  floor.polygonOffset=true;floor.polygonOffsetFactor=-4;floor.polygonOffsetUnits=-24
   const line=(x,z)=>[x,grade(x,z)+.013,z]
-  sheet(S,[line(-6.962,21.955),line(9.612,8.848),line(16.554,3.851),line(21.831,3.851),line(21.831,23.709)],floor,.108,'藍の舗装とスロープ')
-  for(const s of [[21.874,3.851,21.874,23.779],[-6.813,22.029,9.537,8.73],[9.537,8.73,14.522,4.819]]){
+  sheet(S,slope.map(p=>line(...p)),floor,0,'青い床の斜面')
+  sheet(S,top.map(p=>line(...p)),floor,.108,'青い床の奥')
+  const rise=([u,v])=>[u,rampRise(v)+.045,v]
+  for(const r of ramp)sheet(S,r.map(rise).toReversed(),floor,.12,'東側の斜路')
+  const band=(a,b,w,y)=>sheet(S,[[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y,b[1]+w],[a[0],y,a[1]+w]],floor,0,'縁の鋲')
+  band([-6.9,edge(-6.9)+.02],[17.8,edge(17.8)+.02],.5,.019)
+  band([rampLeft(FOOT)+.06,FOOT+.02],[rampRight(FOOT)-.06,FOOT+.02],.5,.019)
+  // 斜路の両脇、黒い箱、鎖の柵、植え床の縁は通れない。
+  block(rampRight(FOOT)+.07,FOOT,rampRight(HEAD)+.07,HEAD,.157)
+  block(rampLeft(FOOT)-.06,FOOT,rampLeft(13.5)-.06,13.5,.12)
+  const inner=([x,z])=>[.8735437*(x+162.26)-.4867457*(z+333.41),.4867457*(x+162.26)+.8735437*(z+333.41)]
+  block(...inner(crate[0]),...inner(crate[1]),.65)
+  block(...curbLow[0],...curbLow[1],.16)
+  for(const run of ropes)for(let i=1;i<run.length;i++)block(...inner(run[i-1]),...inner(run[i]),.12)
+  for(const s of [[22.2,3.851,22.0,8.2],[-6.813,22.6,9.537,8.73],[9.537,8.73,14.522,4.819]]){
     const [x,z,u,v]=s,a=V(...line(x,z)),b=V(...line(u,v))
     metal.bar(a,b,.084,steel)
     block(x,z,u,v,.157)
   }
-  const J=axis(S,-6.971,22.055,5.534,12.05)
+  const J=axis(S,-6.971,22.7,5.534,12.3)
   const letters=incandescent(S.light,[ .173,.521,1.],3.28,.641)
-  const stone=S.light.material(5,null,[.771,.758,.739])
-  const h=.634
+  const h=.84
   const p=(u,y,v=0)=>J.p(u,y,v).toArray()
-  sheet(S,[p(.014,h),p(14.617,h),p(14.617,h,-2.981),[-6.986,h,16.668]],stone,h+.018,'地覆と館名サイン')
-  sheet(S,[[-6.971,h,22.051],[-19.71,h,21.853],[-19.41,h,17.458],[-6.985,h,16.536]],stone,.646)
-  J.print('飯田グループホールディングス×大阪公立大学',4.093,.335,.059,6.715,.237,.054,letters)
-  J.print('Iida Group Holdings × Osaka Metropolitan University',4.129,.164,.053,6.671,.133,.038,letters)
-  J.metal(4.09,.319,.031,6.68,.024,.051,steel)
-  J.beam(4.117,.357,.483,5.76,[.031,.144,3.527],4.261,.687,[0,-.563,.714])
-  block(-19.614,21.914,-6.973,22.076,.268)
+  // 館名の壁は、手前の低い縁から1.5mかけて高さ0.84mまで斜めに立ち上がり、そこから上端は水平（実写527に点を重ねて読んだ）。
+  sheet(S,[p(1.2,h),[-7,h,21.05],[-6.986,h,16.668],p(14.617,h,-2.981),p(14.617,h)],stone,h+.018,'地覆と館名サイン')
+  sheet(S,[p(-.3,.12),p(-.3,.12,-.18),p(1.2,h,-.18),p(1.2,h)],stone,h+.018,'館名の壁の斜めの端')
+  sheet(S,[[-6.985,h,21.05],[-35.4,h,20.8],[-35.4,h,17.2],[-19.41,h,16.5],[-6.985,h,16.536]],stone,h+.012)
+  J.print('飯田グループホールディングス×大阪公立大学',3.63,.68,.03,4.25,.2,.04,letters)
+  J.print('Iida Group Holdings × Osaka Metropolitan University',3.27,.487,.034,3.55,.1,.024,letters)
+  J.metal(3.27,.487,.008,3.72,.155,.014,0xd3d6d8)
+  J.beam(3.6,.357,.483,4.3,[.031,.144,3.527],4.261,.687,[0,-.563,.714])
   const cas=meshBatch(S,incandescent(S.light,[1.,.558,.591],2.237,.364))
   for(let i=0;i<5;i++){
     const x=1.69+2.762*i,v=-.812
@@ -219,33 +249,24 @@ function carpet(S,block){
   }
   cas.add()
   const tufts=thicket(S,'庇脇の植込み',402)
-  for(let j=0;j<61;j++){
-    const t=13.17*j/61
-    const d=18.971+.574*Math.sin(t*1.712)
-    const x=-19.543+t*.92
-    if(j%2===1)tufts.cluster(x,h,d+.594,.294,.626+.227*Math.sin(4.637*t),[0x594229,0x5c2c24,0x3a5629,0x734838,0x36251e,0x6e5a2a],14)
-    tufts.cluster(x,h,d+1.131,.197,.318+.126*Math.sin(3.51*t),[0x4c5527,0x785241,0x8c5935,0x473729],7)
-    if(j%6===3){
-      const v=21.115
-      pipe(x,.702,v,.269,.146,.269,dark)
-      pipe(x,.891,v,.092,.334,.092,deepShade)
-      pipe(x,1.116,v,.387,.34,.387,dark,0,.817)
-      metal(x,1.227,v-.182,.338,.047,.348,steel,0,.82)
-      S.beam(x,1.381,v-.358,.321,[1.117,.316,.367],9.446,1.299,[0,.728,-.672])
-    }
+  // 上下の縁の間の斜面に、低い下草と、まばらな低木。葉の色は来場者の写真（2025年6月）と360度実写529の両方で、灰色がかった黄緑。
+  let seed=9173
+  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
+  for(let j=0;j<74;j++){
+    const x=-35+27.6*(j+rnd())/74,t=.12+.76*rnd(),v=22.62-1.6*t,y=.10+.68*t
+    tufts.cluster(x,y,v,.24,.13+.12*rnd(),[0x47552c,0x5a6838,0x39452a,0x6b6a42],7)
+    if(j%4===1)tufts.cluster(x,y,v,.40,.62+.34*rnd(),[0x5d6c37,0x76813f,0x4a5a2e,0x86894f,0x6a5a3c],20)
+  }
+  // 斜面に立つ大きい投光器。5.0mおきに5台（360度実写527と529の4方向で位置を確かめた）。
+  for(let j=0;j<5;j++){
+    const x=-29.2+5*j,v=21.9,y=.30
+    pipe(x,y+.36,v,.13,.74,.13,dark)
+    S.box(x,y+.77,v,.44,.1,.34,dark)
+    S.box(x,y+1.02,v+.02,.70,.36,.36,0x26272b,0,.5)
+    metal(x,y+1.10,v-.17,.60,.26,.03,steel,0,.5)
+    S.beam(x,y+1.2,v-.3,.5,[1.35,.38,.44],9.446,1.45,[0,.728,-.672])
   }
   tufts.end()
-  for(const [x,z,v]of [[-6.937,22.033,11.2],[21.759,23.748,14.86]]){
-    const f=t=>V(x,grade(x,z-t)+.059,z-t)
-    if(x>0){
-      metal.bar(f(0),f(v),.067,railTrim)
-      for(let i=0;i<9;i++){
-        const q=i*v/8
-        pipe.bar(f(q),f(q).add(V(0,.838,0)),.043,steel)
-      }
-      for(let d of [.623,.842])pipe.bar(f(0).add(V(0,d,0)),f(v).add(V(0,d,0)),.045,0xccccce)
-    }
-  }
 }
 const deepShade=0x3a3a3e
 // 清水建設の竣工写真と5月の来場記で確認できる、左右の赤い戸と花柄の前室。
@@ -430,13 +451,17 @@ export async function brocade(S,block){
   const liner=brushed(S,[.51,.076,.123],'','result+=power*vec3(.177,.019,.033);')
   const shell=brushed(S,[.243,.216,.218],`
     vec3 him=localP;
-    if(him.y>8.23)base=vec3(.709,.719,.741)*(.823+.17*sampleGrit.b);
+    // 館名の壁、植え床の上の縁、布の裾の帯。雨だれの式を通さない淡い灰白（写真2種類で確認）。
+    if(him.y<1.04&&him.z>7.&&him.x<6.)base=(abs(n.y)<.5?vec3(.845,.860,.865):vec3(.640,.655,.660))*(.95+.07*sampleGrit.r),occ=max(occ,.88);
+    else if(him.y>8.23)base=vec3(.709,.719,.741)*(.823+.17*sampleGrit.b);
     else if(him.y<1.92&&him.z>12.)base=vec3(.601,.584,.561);
     else if(him.y>2.68&&him.z>4.415)base=vec3(.294,.073,.097);
+    else if(him.z< -14.)base=vec3(.50,.52,.54);
   `)
+  iidaBase(T,S,attach,shell)
   parts(S,{shell,fan,liner})
-  const textileWall=surface(S,mat)
+  const textileWall=iidaSurface(T,S,mat,attach)
   reveal(textileWall.geometry)
   for(const m of S.g.children)if(m.name==='W04　shell'||m.name==='W04　liner')reveal(m.geometry)
-  carpet(S,block);gateway(S,block,mat);cover(S,block)
+  carpet(S,block,shell);gateway(S,block,mat);cover(S,block)
 }

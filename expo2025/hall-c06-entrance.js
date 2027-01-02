@@ -4,7 +4,7 @@ import {deckLevel as D,riser,tread,front,back,rails,west,westEnd} from './hall-c
 const {F,A,B,R}=site
 export const tone={
   alu:[.70,.715,.72],wood:[.90,.735,.54],plank:[.80,.575,.395],side:[.66,.47,.33],white:[.95,.94,.92],
-  cream:[.985,.975,.945],black:[.088,.09,.098],gold:[.91,.74,.13],steel:[.52,.53,.54]
+  cream:[.985,.975,.945],black:[.088,.09,.098],gold:[.91,.74,.13],tactile:[.90,.69,.42],steel:[.52,.53,.54]
 }
 // 5m 間隔の骨組に膜を張った切妻テント。v0 は北端、bays は間数。
 // post は柱の半幅、rafter は合掌の幅と丈。knee が偽なら方杖と頂部つなぎを省き、膝を鋼板で留める。
@@ -104,22 +104,22 @@ export function entrance(kit){
   // 正面と柱元の芝を載せた木箱。
   for(const [u,v] of [[-4.95,0],[4.99,-.02],[0,0]]){
     if(u>4)continue
-    g.use(F,z,M.deck).box(u-.36,u+.36,.02,.44,v-.36,v+.36,tone.plank,'y-y+').kind(M.turf).box(u-.35,u+.35,.43,.45,v-.35,v+.35,[.60,.66,.28],'y-')
+    g.use(F,z,M.deck).box(u-.36,u+.36,.02,.44,v-.36,v+.36,tone.plank,'y-y+').kind(M.turf).box(u-.35,u+.35,.43,.45,v-.35,v+.35,[.74,.71,.45],'y-')
     block(F,u-.36,u+.36,v-.36,v+.36)
   }
   // 人工芝。テントの外は屋外の光、下は膜の光。
-  const lawn=(u0,u1,v0,v1,zone)=>g.use(F,zone,M.turf).box(u0,u1,0,.02,v0,v1,zone?[.60,.67,.27]:[.47,.56,.23],'y-')
-  lawn(-5.25,4.98,-4.8,-.13,Z.open);lawn(-5.25,2.23,-.13,9.12,z);lawn(4.90,4.98,-.13,.5,z);lawn(2.23,4.9,-.13,-.05,z)
+  const lawn=(u0,u1,v0,v1,zone)=>g.use(F,zone,M.turf).box(u0,u1,0,.02,v0,v1,zone?[.74,.71,.45]:[.57,.572,.38],'y-')
+  lawn(-5.25,4.98,-4.8,-.13,Z.open);lawn(-5.25,2.23,-.13,9.12,z);
   // 誘導用ブロックは正面から受付へ折れる。
-  const guide=(u0,u1,v0,v1,zone)=>g.use(F,zone,M.guide).box(u0,u1,.02,.027,v0,v1,tone.gold,'y-')
+  const guide=(u0,u1,v0,v1,zone)=>g.use(F,zone,M.guide).box(u0,u1,.02,.027,v0,v1,tone.tactile,'y-')
   guide(1.8,2.1,-4.8,-.13,Z.open);guide(1.8,2.1,-.13,.9,z);guide(.3,2.1,.9,1.2,z);guide(.3,.6,1.2,4.2,z);guide(.3,.9,4.2,4.8,z)
   // デッキ。板は南北へ通る。
   const deck=(points,zone)=>{g.use(F,zone,M.deck).face(points.map(([u,v])=>[u,D,v]),tone.plank,[0,1,0])}
-  deck([[2.23,.5],[5.60,.5],[5.60,10],[2.23,10]],z)
+  deck([[2.23,front.edge],[5.60,front.edge],[5.60,10],[2.23,10]],z)
   deck([[west(10),10],[1.62,10],[1.62,20.6],[west(20.6),20.6]],Z.open)
   deck([[1.62,10],[5.60,10],[5.60,10.95],[1.62,10.95]],Z.open)
   const skirt=(a,b,zone)=>g.use(F,zone,M.deck).face([[a[0],0,a[1]],[b[0],0,b[1]],[b[0],D,b[1]],[a[0],D,a[1]]],tone.side)
-  skirt([2.23,.5],[2.23,10],z);skirt([-5.1,10],[-2.5,10],z);skirt([west(10),10],[west(westEnd),westEnd],Z.open);skirt([2.23,.5],[5.6,.5],z);skirt([-2.5,10],[2.23,10],z)
+  skirt([2.23,front.edge],[2.23,10],z);skirt([-5.1,10],[-2.5,10],z);skirt([west(10),10],[west(westEnd),westEnd],Z.open);skirt([2.23,front.edge],[5.6,front.edge],z);skirt([-2.5,10],[2.23,10],z)
   for(const s of [front,back]){
     for(let i=1;i<=3;i++){
       const y=D-riser*i,v1=s.edge-tread*(i-1),v0=s.edge-tread*i
@@ -130,11 +130,11 @@ export function entrance(kit){
   }
   // 階段の上下に警告ブロック。
   guide(-2.4,2.17,8.72,9.02,z)
-  g.use(F,z,M.guide).box(-2.4,2.17,D,D+.007,10.12,10.42,tone.gold,'y-').box(2.35,4.85,D,D+.007,.62,.92,tone.gold,'y-');guide(2.35,4.85,-.82,-.52,Z.open)
+  g.use(F,z,M.guide).box(-2.4,2.17,D,D+.007,10.12,10.42,tone.tactile,'y-').box(2.35,4.85,D,D+.007,front.edge+.12,front.edge+.42,tone.tactile,'y-');guide(2.35,4.85,front.edge-1.32,front.edge-1.02,Z.open)
   for(const [a,b,c,d] of [rails[2],rails[3]])railing(kit,F,[a,b],[c,d],{zone:z})
-  railing(kit,F,[2.23,.5],[2.23,10],{zone:z})
+  railing(kit,F,[2.23,front.edge],[2.23,10],{zone:z})
   railing(kit,F,[west(10),10],[west(westEnd),westEnd],{zone:Z.open,height:1.05})
-  for(const u of [2.23,4.94])railing(kit,F,[u,.5],[u,-.42],{zone:z,q2:.06,posts:.5})
+  for(const u of [2.23,4.94])railing(kit,F,[u,front.edge],[u,front.edge-.92],{zone:z,q2:.06,posts:.5})
   for(const u of [-2.5,2.13])railing(kit,F,[u,10],[u,9.08],{zone:z,q2:.06,posts:.5,height:u>0?.80:.92})
   // 正面の投光器と柱の掲示。
   for(const u of [.95,-1.35]){
@@ -142,7 +142,7 @@ export function entrance(kit){
     g.kind(M.metal).bar([u,2.92,-.05],[u,3.05,-.05],.03,.03,tone.steel,false)
   }
   sign(F,'front2','v-',[0,1.62,-.075],.37,Z.open)
-  for(const [n,u,v,w] of [['board',-.85,-.95,.60],['drink',.95,-1.25,.60]]){
+  for(const [n,u,v,w] of [['board',-.85,-.95,.60],['drink',-.72,-4.42,.60]]){
     const y=.52,h=w*430/300
     g.use(F,Z.open,M.metal)
     for(const s of [-1,1]){g.bar([u+s*(w/2+.018),.02,v-.20],[u+s*(w/2+.018),1.02,v],.028,.028,tone.alu);g.bar([u+s*(w/2+.018),.02,v+.30],[u+s*(w/2+.018),1.02,v+.02],.028,.028,tone.alu)}

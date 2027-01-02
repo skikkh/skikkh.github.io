@@ -9,13 +9,8 @@ function basis(x,z){
  }
 }
 const west=basis(-751,-502)
-const rows=[
-  // u は既存軒先下の垂直面。開口と袖壁の奥行は点群から測定。
-  {id:5,...basis(-829,-396),u:5.486,slope:-.00138,side:1,v0:-24.406,v1:24,h:2.994,
-    openings:[[-22.62,-20.52,7.5],[-17.97,-16.26,6.83]]},
-  {id:6,...basis(-719,-346),u:-4.975,slope:-.0016,side:-1,v0:-23.623,v1:24.687,h:2.762,
-    openings:[[-21.67,-19.62,3.7],[-17.07,-15.32,2.6],[8.98,11.88,6.85],[21.91,23.76,3.04]]}
-]
+// L81 と L82 は ext-w-arena-toilets.js が棟全体を受け持つ。
+const rows=[]
 const gray=0x534f50,inner=0x7c7066
 function compact(kit){
  const {pos}=west
@@ -109,4 +104,4 @@ const finish=rows.map((o,i)=>`
         gloss=.115;
       }
     }`).join('')
-export const serviceWings={groups:[27,44],build,replaces,finish}
+export const serviceWings={groups:[27],build,replaces,finish}

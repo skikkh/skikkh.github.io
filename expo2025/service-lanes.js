@@ -1,7 +1,9 @@
+import {record,follow} from './ext-l-ink.js'
 import {finePattern,printCoverage} from './fine-pattern.js'
 // 4踏切の両側のサービス車路。各列は測量の半径方向距離、左縁、右縁。
 // 一般通路との境界、車止め、外周側の折れを、車線ごとの測量断面に合わせる。
 import * as T from './lib/three.module.min.js'
+import {hangLaneSign} from './ext-w-lane-sign.js'
 // r、左右の軸 u、開いた面の傾き、固定の袖の端、比較する姿勢（1 は u−、2 は u＋を開く）。
 // 時刻を持たせず、同じ観察点を選び直すたびに実写の静止状態だけを表示する。
 export const laneGateViews=[
@@ -9,6 +11,9 @@ export const laneGateViews=[
   [22,'GATE22',340.16,-3.25,2.65,[-.316,-.50],null,[3,0]],
   [22,'GATE22IN',302.52,-3.35,2.65,[.203,.204],[-3.80,3.14],[3,0]],
   [74,'GATE74',340.60,-3.18,2.60,[-.50,.56],[-4.95,4.75],[1,3,1,0]],
+  // 50番外側（関西パビリオンの前）。実写 RL-out22 では両側の扉が網に沿って開いたまま。手前の袖は店の前の通路へ約2.2m出る。
+  // 閉じた姿の資料は無いので、開いた姿だけを出す。
+  [50,'GATE50',340.7,-2.95,3.48,[.13,.13],[-5.15,null],[3]],
   // 8番は既設の網端支柱を共用。74番内側は左右で柱の半径が異なる。末尾の2値が各支点の r。
   [8,'GATE8IN',302.90,-2.26,3.51,[.13,.135],null,[3,0]],
   // 6月20日、リング外から見て奥の門扉。画面左（ポルトガル館側・u＋）から開き、右（カナダ館側・u−）から閉じる。
@@ -29,13 +34,13 @@ const arms={
   },
   50:{
     inner:[[258.77,7.49,13.71],[280.38,1.29,7.46],[302.4,-4.98,1.15]],
-    outer:[[340.38,-3.1,3.49],[345.5,-2.46,4.21],[351.88,-1.64,5.10],[357.9,-.82,5.88],[359.33,-.90,5.67],[362.10,-2.22,3.82],[366.79,-5.32,.70],[400.73,-26.61,-20.56],[406.72,-30.35,-24.30]],
+    outer:[[340.38,-3.1,3.49],[345.5,-2.46,4.21],[351.88,-1.64,5.10],[357.9,-0.88,5.94],[360.5,-0.54,6.52],[362.93,-0.17,6.99],[365.5,0.24,7.08],[368,-0.33,5.71],[371,-2.1,3.74],[376.6,-5.47,0.19],[384,-10.13,-4.4],[392,-15.16,-9.3],[400.9,-20.76,-15.21],[406.72,-24.47,-18.99],[409.5,-26.15,-20.7]],
     rails:[[280.43,302.23,-4.28,-.285],[282.03,302.68,1.83,-.285],[340.4,362.93,-2.61,.13],[340.39,351.89,4,.13],[366.76,400.9,14.85,-.625]],
-    asphalt:354.06,line:355.55,letters:[357.63,360.2,362.94],div:2
+    asphalt:376,walk:354.06,line:355.55,letters:[357.63,360.2,362.94],div:2
   },
   74:{
     inner:[[235.58,-17.69,-11.7],[284.75,-6.71,-.66],[302.8,-2.67,3.3]],
-    outer:[[341,-3.67,3.54],[345.2,-3.82,4.11],[348.79,-5.07,3.75],[360.5,-9.13,-.30],[378.74,-15.38,-6.51],[389.65,-19.18,-10.32],[393.44,-19.31,-11.68],[401.92,-13.70,-7.21]],
+    outer:[[341,-3.67,3.54],[345.2,-3.82,4.11],[348.79,-5.07,3.75],[360.5,-9.13,-.30],[378.74,-15.38,-6.51],[389.65,-19.18,-10.32],[393.44,-19.31,-11.68]],
     rails:[[284.81,302.73,-3.29,.222],[281.12,302.8,2.69,.222],[340.6,343.20,-4.686,-.14],[340.6,343.30,4.223,-.155],
       [348.7,372.7,-3.40,-.344],[348.92,378.7,5.43,-.344]],
     asphalt:361.6,line:351.58,letters:[353.46,356.70,359.52],div:3
@@ -45,11 +50,12 @@ const arms={
 function lettering(){
   const page=document.createElement('canvas')
   page.width=256;page.height=1536
-  const g=page.getContext('2d')
+  const g=record(page)
   g.fillStyle='#f8f7ef';g.textAlign='center';g.textBaseline='middle'
   g.font='700 248px "Hiragino Kaku Gothic ProN", sans-serif'
   g.scale(1,2)
-  Array.from('とまれ').forEach((k,i)=>g.fillText(k,128,128+i*256,248))
+  // 360度実写567（8番）、625（50番）、536（22番の手前）で、停止線の側の字は「止」。
+  Array.from('止まれ').forEach((k,i)=>g.fillText(k,128,128+i*256,248))
   const m=new T.CanvasTexture(page)
   m.anisotropy=8
   return m
@@ -79,8 +85,14 @@ export function accessMaterials(light){
     gloss=.026+.018*coarse;
   `)
   pavement.fragmentShader=pavement.fragmentShader.replace('result+=brushedRail(n,view,P,base,vis*(1.-after))','result+=vec3(0.)')
-  const paint=printCoverage(light.material(10,lettering(),[.91,.92,.89]))
+  // 種別9は会場ゲートの大屋根の灯りを、場所を問わず受ける。大屋根の下だけに限り、ほかの夜の床が周りの敷石より茶色く光らないようにする。
+  const canopyLight='}else fixtures=base*mix(incandescent,ivory,.47)*(.50+.35*rim+.33*row*focus);'
+  if(!pavement.fragmentShader.includes(canopyLight))throw Error('舗装の夜の灯りの式が見つかりません')
+  pavement.fragmentShader=pavement.fragmentShader.replace(canopyLight,canopyLight.replace(';','*max(gatePavement(P,true),gatePavement(P,false));'))
+  const letters=lettering(),paint=follow(printCoverage(light.material(10,letters,[.91,.92,.89])),letters)
   // 網の孔越しに背景が透ける。片方だけが画素未満でも他方の線を消さない。
+  // 関西パビリオンの前の白線。店先の舗装（light.js の northDining）と同じ照り返しを日陰に足す。
+  paint.fragmentShader=paint.fragmentShader.replace('  vec3 result=base*(','  if(P.z< -207.&&P.x>240.&&P.x<300.)light+=vec3(.776,.765,.707)*(1.-dusk)*(1.-after)*(1.-rain*.74)*(1.-.79*direct)*(.69+.31*ambientLight);\n  vec3 result=base*(')
   const mesh=light.material(9,null,[.12,.15,.16])
   mesh.fragmentShader=finePattern+'float gridArea=1.;\n'+mesh.fragmentShader.replace('gloss=.168;',`
     float a=strand(U.x-.5,.023,.76*strandWidth(U.x));
@@ -145,9 +157,10 @@ export function approaches(group,shared,id,c,s,part,ends=[]){
       const sections=Math.ceil((y-x)/1.28)
       for(let q=0;q<sections;q++){
         const r0=x+(y-x)*q/sections,r1=x+(y-x)*(q+1)/sections
+        if(id===50&&!near&&r0<asphalt)continue
         const [l,h]=solve(path,r0),[ll,hh]=solve(path,r1)
         const tile=near&&(id===50||id===74)
-        const k=near?tile?0x717b84:0x606973:r0<asphalt?0x757e85:0x474c53
+        const k=near?tile?0x717b84:0x606973:r0<asphalt?id===50?0xaeb0bf:0x757e85:id===50?0x555e6b:id===74?0x5a5e62:0x474c53
         const n=tile?5:2
         for(let m=0;m<n;m++){
           const a=l+(h-l)*m/n,b=l+(h-l)*(m+1)/n
@@ -167,7 +180,7 @@ export function approaches(group,shared,id,c,s,part,ends=[]){
     if(div===1)stripe(stop,.27,.025,.974)
     else stripe(stop,.27,.493,.956)
     if(div!==0){
-      const lines=div===1?[[350.1,393.12]]:div===2?[[342,369]]:[[344.2,401.86]]
+      const lines=div===1?[[350.1,393.12]]:div===2?[[342,409.4]]:[[344.2,393.4]]
       for(const [lo,hi] of lines){
         for(const a of [.04,.949]){
           if(div===2&&a<.1)continue
@@ -212,7 +225,9 @@ export function approaches(group,shared,id,c,s,part,ends=[]){
       if(!i)continue
       const a=start+(end-start)*(i-1)/n,b=r
       span(a,b,.021,.042,.163,0xb6b4a9)
-      for(const y of [.108,.628,1.144])span(a,b,y,.031,.029,0x283037)
+      // 50番外側の網は、太い横桟が無く、網の折り目の細い線だけ（RL-out22）。
+      const thin=id===50&&start>320
+      for(const y of [.108,.628,1.144])span(a,b,y,thin?.012:.031,thin?.016:.029,0x283037)
       mesh.face(vertex(a,v(a),.12),vertex(b,v(b),.12),
         vertex(b,v(b),1.13),vertex(a,v(a),1.13),0,0,Math.round((b-a)*len/.072),9)
     }
@@ -234,9 +249,9 @@ export function approaches(group,shared,id,c,s,part,ends=[]){
         panels.push(segment)
         if(key!=='GATE8IN')part('base',r,base+.61,u,.084,1.22,.084,0x233139)
       }
-      if(wings){
+      if(wings&&wings[j]!==null){
         const v=wings[j],w=Math.abs(v-u)
-        if(id===74&&!j||id===8&&j)part('base',r,base+.6,v,.065,1.20,.065,0x233139)
+        if(id===74&&!j||id===8&&j||id===50)part('base',r,base+.6,v,.065,1.20,.065,0x233139)
         for(const y of [.108,.628,1.144])part('base',r,base+y,(u+v)*.5,.029,.031,w,0x283037)
         mesh.face(vertex(r,u,.12),vertex(r,v,.12),vertex(r,v,1.13),vertex(r,u,1.13),0,0,Math.round(w/.072),9)
         panels.push([r,u,r,v])
@@ -268,6 +283,8 @@ export function approaches(group,shared,id,c,s,part,ends=[]){
       }
       place(states[states.length-1]&(1<<j))
       leaves.push(place)
+      // 実写690で開いた扉に掛かる「←」付きの男女の板。u- 側の扉の、店の側の面。
+      if(key==='GATE50'&&!j){const l=Math.hypot(dr,k*dr),dx=dr/l,dz=k*dr/l;group.add(hangLaneSign(shared.light,(d,h,n)=>[r+dx*d+dz*n,base+h,u+dz*d-dx*n]))}
     }
     let next=0
     shared.gateViews.set(key,()=>{
@@ -290,11 +307,11 @@ export function approaches(group,shared,id,c,s,part,ends=[]){
     })
   }
   deck.draw(group,shared.access.pavement,'業務車両専用路')
-  print.draw(group,shared.access.paint,'路面のとまれ表示')
+  print.draw(group,shared.access.paint,'路面の止まれ表示')
   const net=mesh.draw(group,shared.access.mesh,'歩車道境界の網')
   // 車路歩行禁止。網の奥へ経路探索が抜けないよう、俯瞰でも連続する業務車路の面だけを使う。
   // 青灰色の取付部から舗装境界まで。北西は既存の直線の終点、南東内側は点群と正射画像で二車線を追える走査範囲まで。
-  const outerLimit=id===22?outer[2][0]:asphalt
+  const outerLimit=id===22?outer[2][0]:arms[id].walk??asphalt
   return (r,u)=>{
     if(r>=303&&r<=340)return false
     const path=ends.length&&r>=outer[0][0]&&r<=outerLimit?outer:

@@ -1,7 +1,7 @@
 // 神戸養蜂場カフェの店先と店内の形。convenience-kit.js の store として読む。
 // 位置は b44-honey-plan.js、印刷面は b44-honey-print.js。基準の時期は2025年8月中旬（8月14日の写真）。
 import {left,right,edge,deep,door,counter,boards,signs,back,cart,high,stand,notice,poles,chains,tables,tableSize,chairs,till,eatIn} from './b44-honey-plan.js?v=240a'
-import {print as sheet,cellOf,crop} from './b44-honey-print.js?v=240a'
+import {print as sheet,cellOf,crop} from './b44-honey-print.js?v=c18e62257e'
 const PI=Math.PI,F=.03,frame=0xc9c1b6,oak=0xd0ad80,white=0xf0ece4,black=0x232427,steel=0xc3c6c8,zinc=0xb4b8bb,silver=0xc2c4c6,dark=0x3b3e41
 export const lamp=()=>[1.03,.975,.885]
 export const print=cell=>sheet(cell)

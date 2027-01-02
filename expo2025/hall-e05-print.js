@@ -282,7 +282,7 @@ export function sheet(mobile){
  add(plate([26.5,5.99],[-.98,-.2],.62,1.15,F1+.6),500,cutout('vivi'),.3,true);add(plate([25.8,6.06],[-.98,-.2],.62,1.15,F1+.6),500,cutout('nana'),.3,true)
  // 沈んだ座席の先、退場口、入口前の案内
  add(plate([13.42,2.35],[0,1],.62,1.62,F1+.86),500,exitBoard)
- const [su,sv]=local(entry.x0-1,entry.top-.72),[r0,r1]=local(entry.x0-2,entry.top-.72);add(plate([su,sv],[r0-su,r1-sv],1,.76,.82),640,street)
+ const [su,sv]=local(entry.x0-1,entry.top-.72),[r0,r1]=local(entry.x0-2,entry.top-.72);add(plate([su,sv],[r0-su,r1-sv],1,.76,.82+entry.level),640,street)
  {const w=6.1,h=3.35;list.push({grid:(s,t)=>{const p=bankPoint(2.38+.31*s,.80-.62*t);return [p[0]+.03,p[1]+.05,p[2]-.03]},w,h,density:mobile?90:170,draw:banner,glow:0})}
  for(const [f,x] of [[1,1],[-1,-1]])add(plate([33.675+x*4.98,f*5.99],[0,-f],.36,.42,F2+1.72),420,watch,.08)
  return list

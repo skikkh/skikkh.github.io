@@ -146,7 +146,7 @@ export function exitSign(c,w,h){fill(c,w,h,'#0b8f4d');c.fillStyle='#f4fff8';c.fi
 // 看板の英字。輪郭は実写の字形（端が少し開く太字）に合わせて線で組む。
 export function logo(c,w,h){
  const k='#f4f7f5',H=h*.80,t=H*.235;c.fillStyle='#c8202c';c.fillRect(w*.035,h*.80,w*.945,h*.20)
- c.strokeStyle=c.fillStyle=k;c.lineWidth=t;c.lineCap='butt';c.lineJoin='round'
+ c.strokeStyle=c.fillStyle=k;c.lineWidth=t;c.lineCap='butt';c.lineJoin='round';c.inkShapes=1
  const stem=(x,y0,y1)=>{c.beginPath();c.moveTo(x-t*.62,y0);c.lineTo(x+t*.62,y0);c.quadraticCurveTo(x+t*.48,(y0+y1)/2,x+t*.62,y1);c.lineTo(x-t*.62,y1);c.quadraticCurveTo(x-t*.48,(y0+y1)/2,x-t*.62,y0);c.closePath();c.fill()}
  const y0=h*.03,y1=y0+H,m=(y0+y1)/2,S=x=>{const a=H*.255;c.beginPath();c.arc(x,y0+a+t*.30,a*.86,-.35,PI*.5+.55,true);c.stroke();c.beginPath();c.arc(x,y1-a-t*.30,a*.86,PI-.35,-PI*.5+.55,true);c.stroke();c.beginPath();c.moveTo(x-a*.62,m-t*.62);c.quadraticCurveTo(x,m,x+a*.62,m+t*.62);c.stroke()}
  S(w*.075);S(w*.375)
@@ -154,7 +154,7 @@ export function logo(c,w,h){
  stem(w*.478,y0,y1);stem(w*.578,y0,y1);c.fillRect(w*.478,m-t*.42,w*.10,t*.84)
  stem(w*.655,y0,y1);stem(w*.725,y0,y1)
  {const x=w*.725;c.beginPath();c.moveTo(x,y0+t*.46);c.lineTo(x+w*.045,y0+t*.46);c.arc(x+w*.045,y0+H*.29,H*.29-t*.46,-PI/2,PI/2);c.lineTo(x,y0+H*.58-t*.46);c.lineWidth=t*.92;c.stroke();c.beginPath();c.moveTo(x+w*.030,y0+H*.52);c.lineTo(x+w*.062,y0+H*.52);c.lineTo(x+w*.108,y1);c.lineTo(x+w*.070,y1);c.closePath();c.fill()}
- c.beginPath();c.ellipse(w*.920,m,w*.058,H*.5-t*.5,0,0,2*PI);c.lineWidth=t;c.stroke()
+ c.beginPath();c.ellipse(w*.920,m,w*.058,H*.5-t*.5,0,0,2*PI);c.lineWidth=t;c.stroke();c.inkShapes=0
 }
 export const brand=(c,w,h)=>{c.strokeStyle='#2a1a10';c.lineWidth=w*.03;for(const r of [.47,.31]){c.beginPath();c.arc(w/2,h/2,w*r,0,2*PI);c.stroke()}'吉野杉'.split('').forEach((t,i)=>text(c,t,w/2,h*(.34+.16*i),h*.15,'#2a1a10'));const ring=(s,a0,d,flip)=>[...s].forEach((t,i)=>{const a=a0+d*i;c.save();c.translate(w/2+w*.39*cos(a),h/2+h*.39*sin(a));c.rotate(a+(flip?-PI/2:PI/2));text(c,t,0,0,h*.095,'#2a1a10');c.restore()});ring('YOSHINO-SUGI',-PI/2-1.25,.228,false);ring('JAPAN',PI/2+.5,-.25,true)}
 // 梁から下がる細かい葉の房。2種類。

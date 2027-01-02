@@ -75,6 +75,9 @@ export function omanExteriorFinish(meshes,near){
        // 内装の回廊は d=-46.27 ～ -1.93。両端の外側だけを対象にする。
        float d=dot(P.xz-vec2(-164.457184,16.687080),vec2(-.01381572,.99990456));
        paint=(d< -46.29||d> -1.91)?1.:0.;
+     }else if(omanPart==3.&&P.z>21.&&P.z<29.2&&P.x> -166.&&P.x< -162.&&P.y>mix(.42,.21,clamp((P.z-22.75)/5.85,0.,1.))+.13){
+       // 入口の通路の手すり。白く写っていたが、実物はつや消しの暗い灰色の金属（859とHETGALLERYの春の写真）。
+       base=vec3(.40,.385,.38);
      }else if(omanPart>1.5&&omanPart<2.5){
        // 空を映す銀色の縁。照り返しの違いを残す。
        base=mix(base,vec3(.70,.735,.77),.46);
@@ -250,11 +253,12 @@ export function omanName(ring,light){
   vec3 sky=atmosphere(normalize(vec3(r.x,max(.015,r.y),r.z)));
   vec3 ground=vec3(.515,.509,.482)*(.98-.705*on);
   vec3 env=mix(ground,sky,smoothstep(-.16,.27,r.y));
-  vec3 alloy=vec3(.98,.883,.73);
+  // 館名は暗い灰色の無彩色の金属（協会の360度実写859、歩行動画 kShioC3FtKg の3.6〜4.8秒）。
+  vec3 alloy=vec3(.60,.585,.58);
   float gloss=pow(max(0.,dot(r,sun)),61.);
-  vec3 face=env*mix(alloy,vec3(.977),.32+.55*edge);
-  face+=alloy*(.106+.72*gloss)*(1.-.84*on);
-  vec3 side=vec3(.86,.574,.245)*(.81+.19*n.y)*(1.-.8*on)+.31*env;
+  vec3 face=env*mix(alloy,vec3(.977),.55*edge);
+  face+=alloy*(.04+.72*gloss)*(1.-.84*on);
+  vec3 side=vec3(.36,.33,.33)*(.81+.19*n.y)*(1.-.8*on)+.20*env;
   gl_FragColor=vec4(haze(mix(side,face,U.x),P),1.);
  }`})
  const sign=new T.Mesh(g,mat)

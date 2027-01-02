@@ -130,18 +130,18 @@ export function bahrainFrame(meshes,light){
  g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
  m.material.vertexColors=true
  m.material.fragmentShader=m.material.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;',`if(mapped){
-  vec3 face34=texture2D(tex,U).rgb;
+  vec3 face34=vec3(.55,.565,.585);
   vec2 fiber34=texture2D(grain,vec2(U.x*.206,U.y*9.3)).rg;
   float wood34=.855+.17*fiber34.r+.11*fiber34.g;
   float depth34=smoothstep(.0,.12,U.y);
   base=col.r<.85?vec3(.687,.498,.348)*wood34*(1.-.39*depth34):face34;
-  if(col.r>.95&&col.b>.95)base=mix(face34,vec3(.60,.487,.40)*wood34,.62);
+  if(col.r>.95&&col.b>.95)base=vec3(.60,.487,.40)*wood34;
  }`)
  // 会期動画36.49秒と8月27日の写真では、日陰の正面の膜は空と室内の光を通す灰白色（日の当たる舗装164に対し114〜128、青みは弱い）。焼き込みの青緑を膜だけ戻す。
  const last34='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
  m.material.fragmentShader=m.material.fragmentShader.replace(last34,`
   if(mapped&&col.r>.95&&col.b<.95){
-   float weave34=dot(texture2D(tex,U).rgb,vec3(.3,.6,.1));
+   float weave34=.25+.4*texture2D(grain,U*vec2(7.,7.)).r;
    vec3 sheet34=vec3(.54,.552,.582)*(.93+.05*smoothstep(1.,9.,P.y)+.1*(weave34-.45));
    result=mix(result,sheet34,.86*(1.-max(night,after)));
   }

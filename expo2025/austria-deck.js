@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // P23。黒い円粒の床、鉄骨の蹴込みと踊り場、展望デッキの建具。
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air,shade} from './light.js'
@@ -103,12 +104,12 @@ export function cap(frame,handle,a,b,railsIndex,joins){
 function printed(root,light,width,height,x,y,z,angle,draw){
  const paper=document.createElement('canvas')
  paper.width=height>width?512:1024;paper.height=Math.round(paper.width*height/width)
- const ctx=paper.getContext('2d')
+ const ctx=record(paper)
  ctx.scale(paper.width/1024,paper.width/1024)
  draw(ctx,1024,1024*height/width)
  const map=new T.CanvasTexture(paper)
  map.anisotropy=8
- const sheet=new T.Mesh(new T.PlaneGeometry(width,height),light.material(10,map,[1,1,1]))
+ const sheet=new T.Mesh(new T.PlaneGeometry(width,height),follow(light.material(10,map,[1,1,1]),map))
  sheet.position.set(x,y,z);sheet.rotation.y=angle
  sheet.name='案内板の印刷面'
  root.add(sheet)

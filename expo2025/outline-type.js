@@ -173,7 +173,7 @@ export function inkGeometry(host,runs,glyphs,size,{pad=.1,flip=true,uv:uvName='u
     const g=glyphs(r.ch,r.weight,r.family);if(!g||!g.curves.length)continue
     const m=r.m,at=(x,y)=>{const X=(m[0]*x+m[2]*y+m[4])/size[0],Y=(m[1]*x+m[3]*y+m[5])/size[1];return [X,flip?1-Y:Y]},c=at((g.x0+g.x1)/2,(g.y0+g.y1)/2)
     if(c[0]<0||c[0]>1||c[1]<0||c[1]>1)continue
-    const s={r,g,at,c,seen:[]};spots.push(s);bins[cell(c[1])*N+cell(c[0])].push(s)
+    const s={r,g,at,c,seen:[],n:spots.length};spots.push(s);bins[cell(c[1])*N+cell(c[0])].push(s)
   }
   for(let y=0;y<N;y++)for(let x=0;x<N;x++)sum[(y+1)*(N+1)+x+1]=sum[y*(N+1)+x+1]+sum[(y+1)*(N+1)+x]-sum[y*(N+1)+x]+bins[y*N+x].length
   const used=new Map(),quads=[],pos=host.attributes.position,pick=only&&host.getAttribute(only.name);let over=false

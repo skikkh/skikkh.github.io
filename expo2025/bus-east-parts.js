@@ -1,5 +1,6 @@
 // 東ゲートと同じ座標。x は駅側へ、q は広場からカルバートへ。単位 m。
 import * as T from './lib/three.module.min.js'
+import {record,follow} from './ext-l-ink.js'
 import {batch} from './scenery.js'
 import {incandescent} from './fixtures.js'
 import {fixedPrint} from './static-memory.js'
@@ -46,7 +47,10 @@ export function pavement(S,light,label,paint=false,lights=[],cover=null){
   g.setIndex(idx);g.computeVertexNormals()
   const m=light.material(17,null,[1,1,1],true)
   m.fragmentShader=m.fragmentShader.replace('vec3 base=tint*col;',
-   'vec3 base=tint*col*(.786+.252*texture2D(grain,P.xz*.87).g+.164*texture2D(grain,P.xz*3.1).r);')
+   `vec2 laneTurn=mat2(.829,.559,-.559,.829)*P.xz;
+    // 同じ画像を違う向きと大きさで重ね、上から見ても升目に並ばないようにする。平均の明るさは元と同じ。
+    float laneNear=1.-smoothstep(.02,.16,length(fwidth(P.xz)));
+    vec3 base=tint*col*(1.+laneNear*(.14*(texture2D(grain,P.xz*.87).g-.548)+.164*(texture2D(grain,laneTurn*3.1).r-.466))+.16*(.5*texture2D(grain,laneTurn*.0531,-1.).g+.5*texture2D(grain,laneTurn.yx*.127+.3,-1.).r-.507));`)
   if(paint){m.polygonOffset=true;m.polygonOffsetFactor=-.24;m.polygonOffsetUnits=-4}
   // 駅脇の夜間写真で確認した灯柱からの減衰。経路の外まで照度を持ち込まない。
   const station=label==='交通路・駅と乗車口の間'
@@ -96,7 +100,7 @@ export function kit(S,light,lights=[]){
  }
  // ペーパーは近づいたときだけ生成。印字縮小時も固定の原稿に戻す。
  function sheet(name,point,heading,w,h,pixels,draw,flat=false){
-  const t=new T.Texture(),mat=light.material(10,t,[1,1,1])
+  const t=new T.Texture(),mat=follow(light.material(10,t,[1,1,1]),t)
   mat.side=T.FrontSide
   if(!flat){
    // パウチの縁の反射。正面では印字を覆わず斜めから細いハイライトだけを足す。
@@ -119,7 +123,7 @@ export function kit(S,light,lights=[]){
    if(m!==mat||t.image)return
    const paper=document.createElement('canvas')
    paper.width=pixels;paper.height=Math.round(pixels*h/w)
-   const ctx=paper.getContext('2d',{alpha:flat})
+   const ctx=record(paper,paper.getContext('2d',{alpha:flat}))
    draw(ctx,paper.width,paper.height)
    t.image=paper;t.anisotropy=4;fixedPrint(t);t.needsUpdate=true
   }

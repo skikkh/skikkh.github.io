@@ -1,5 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
+import {inked,follow} from './ext-l-ink.js'
 
 // 手描きの固定表示専用。座標・UVと材質は同じ時点で生成し、印刷だけを実際の描画まで待つ。
 // 反射が先に映る場合も、その1回目で作る。時刻や距離で内容を更新する物は対象外。
@@ -14,12 +15,13 @@ export function firstPrint(mat,tex,make){
   function arm(){
     const previous=mat.onBeforeRender
     mat.onBeforeRender=function(...args){
-      const image=make()
+      const image=inked(mat,tex,make)
       tex.image=image
       fixedPrint(tex)
       tex.needsUpdate=true
       mat.onBeforeRender=previous
-      return previous.apply(this,args)
+      follow(mat,tex)
+      return mat.onBeforeRender.apply(this,args)
     }
   }
   arm()

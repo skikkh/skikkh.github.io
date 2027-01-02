@@ -1,6 +1,7 @@
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {air,shade,vert,varying} from './light.js'
+import {turnSwissCords} from './ext-h-swiss-vines.js'
 
 // P22 だけを常設。ほかの3館と同じアトラス内の面番号は変えない。
 function removeSwiss(meshes,near){
@@ -154,6 +155,7 @@ void main(){
     float stripe=fall((k.x+10.01)*4.14)*smoothstep(9.,9.43,y)+fall((k.x+9.07)*2.38)*smoothstep(11.15,11.78,y);
     lit+=2.19*stripe*longView*(1.-smoothstep(14.48,14.97,y))*step(-9.77,k.z);
     day=vec3(.263,.221,.192)*level*wall*(.69+.623*wood);
+    if((n.y>.8&&P.y>3.)||(k.z<-9.93&&P.y>14.95&&distance(P,vec3(183.99,11.62,123.7))<4.9))day=vec3(.867,.910,.922)*level*(.97+.05*wood);
     evening=(vec3(.058,.048,.043)+vec3(.147,.111,.057)*lit)*wall;
   }else if(id==10){
     day=vec3(.911,.917,.891)*(.858+.116*light);
@@ -227,7 +229,7 @@ void main(){
     evening=vec3(.137,.169,.095);
   }else{
     float front=smoothstep(2.,8.,k.z);
-    float body=id==13?.82:id==12?.86:id==8?.91:.685;
+    float body=id==13?(P.y<11.?1.:.82):id==12?.86:id==8?.91:.685;
     day=day*body+gloss*.148+sky*edge*.074;
     evening=vec3(.202,.213,.238)*(.69+.621*front+.461*edge+.14*n.y);
     if(id==8)evening+=vec3(.27,.242,.182)*front;
@@ -283,6 +285,7 @@ export async function swiss(scene,light,low){
   const shell=section('気泡膜と鉄骨・円窓・館名',foil)
   section('前庭と上階の透明膜',clear)
   const small=section('締結具と植栽',foil)
+  turnSwissCords(shell,small)
   // 前庭の木床。元の6面だけを畳み、手前と奥の植栽帯を抜いた板を同じ材質で置く。
   // 店の窓と出入口が参照する外装の面番号・頂点数は変えない。
   {

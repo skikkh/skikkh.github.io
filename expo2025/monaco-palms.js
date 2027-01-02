@@ -201,6 +201,11 @@ export function westBed(x,z){
  if(!site(x,z))return false
  return inside(x,z)||posts.some(([a,b])=>(x-a)**2+(z-b)**2<.293**2)
 }
+// 赤と黒の架構は角のある鋼材。頂点の向きを角で混ぜると、丸い管に見えていた（協会の実写と写真集では平らな面と角が見える）
+function flatSteel(mesh){
+ const old=mesh.geometry,g=old.toNonIndexed();g.deleteAttribute('normal');buildVenueNormals(g);g.computeBoundingSphere()
+ mesh.geometry=g;mesh.userData.flat=true;old.dispose();return mesh
+}
 export function monacoPalms(scene,light,trees){
  trees.push([22.753,-259.008,5.55,0,0,.106])
  for(const s of stems){
@@ -293,7 +298,7 @@ export function monacoPalms(scene,light,trees){
    k=l
   }
  }
- bar.finish()
+ flatSteel(bar.finish())
  const wood=builder(12,'モナコ館西・ヤシの幹2本',[1504,8736])
  const leaf=builder(12,'モナコ館西・ヤシの羽状葉',[18646,34554])
  for(const [tree,profile] of stems.entries()){
@@ -356,7 +361,6 @@ export function monacoPalms(scene,light,trees){
  windowGrowth(builder,vec,color)
  if(trees.some(t=>t.parkFork&&t[0]===32.306&&t[1]===-245.148))blackGarden(builder,vec,color)
  if(trees.some(t=>t.parkFork&&t[0]===31.748&&t[1]===-237.809))entranceSapling(builder,vec,color)
- if(trees.some(t=>t.parkFork&&t[0]===31.088&&t[1]===-242.019))southernCrown(builder,vec,color)
  scene.add(obj)
 }
 
@@ -431,7 +435,7 @@ function courtyardShape(builder,vec,color,level){
   }
  }
  band(frame,22.753,-259.008,2.884,.068,-.016,5.253,25.3*radians,34.64*radians,3,black)
- metal=frame.finish()
+ metal=flatSteel(frame.finish())
  }
  // 木製台の支持板。半径と傾きは高さごとの反射、分割数と材色は写真からの描画近似。
  const pieces=level===2?16:32
@@ -846,103 +850,6 @@ function blackGarden(builder,vec,color){
   if(!l)m.parent.add(lod)
   m.position.sub(lod.position)
   lod.addLevel(m,[0,10,24][l],.09)
-  m.visible=!l
- }
-}
-
-
-// G-3075。会期の南端、葉が疎らな時の姿。黒い輪と赤い案内は樹冠に含めない。
-// 幹はcm、枝は5cm、半径はmm。枝は点群の連続と写真からの近似で葉序は未確定。
-function southernCrown(builder,vec,color){
- const stems=[[9,-2,-2,129],[18,30,-3,75],[17,90,-3,72],[16,150,-3,68],[16,165,-5,67],[17,180,-4,66],[17,210,-2,64],[17,225,-6,63],[17,255,-6,60],[22,270,-7,59],[21,285,-11,57],[20,300,-11,56],[19,330,-9,53],[25,375,-8,48],[26,405,-10,45],[28,420,-7,44],[26,435,-3,42],[27,450,-10,40],[21,480,-5,37],[19,510,-6,34],[6,540,10,30],[2,570,20,27],[6,600,28,23],[-2,660,11,15],[0,690,7,11],[-4,720,11,7]]
- const twigs=atob('BQBdMlEJGgBkNFIJGwBrOVQEBwBEL0gZHQBDOVgZHgBHPF4UHwBJPmAPIABWRmwMIQBbRXAEHwBHQmYMIwBJRXIECAA/NkQmJQAzO04UJgAqP1kMJwApQmYEJwAhRWIEJgAxPE4PKgApPE0JKwAhPEYECQA2PzUULQApRjQMBABBITgZLwA9LSoZMAA5OB0UMQA7PREJMgA+PwoEBABOJCQJNABaMxoECQBeNzYJNgBmPzAECgBWRT8hOABhTEQMOQB1Y0wECABKPUglOwBOSFAZPABQSlMUPQBTTFcMPgBhXWQEIQBdTnIEIwA/UXIEJQA9PEklQgA4QUsiQwA1SE4hRAAxTVMURQAsU1QJRgAmVVcJRwAZY2AEKgAqQVEMSQAeSVQJSgATV1gELgAmSDUMTAAVWjIEMQA0QhkSTgA1RRYPTwAzSBQMUAAqVAgEUAAwYwoECgBIPywSUwBJQCQMVABLSRcMVQBSVAwEOABeTj0dVwBgUTwbWABjVDwUWQBtYDcMWgBxYzQEEABMXkIeXABPYEMPXQBYbEoMXgBrflYEPQBTT1kPYABTWGEMYQBTaXIEOwBLP0wZYwBKR1MWZABEU1wUZQBCXWMSZgA5aW4ERAAmW1EMaAAbbFgEaAAdbE4EDwA8XjMSawA3bScPbAAyciIMbQAoex4EbQAuexYEDABITDEZcABJSy4WcQBJUSgScgBOWh4PcwBSbwoEWgB1aTYEXgBnhFgEXABTb0oWdwBScksPeABTdU4MeQBPkFgEFAA3d0cJewAnhEwEbAA1eyIJfQAwhCAEDgBLYDIdfwBScCcWgABSfSAMgQBWihwEEwBMbTkSgwBPbzYPhABbezEJhQBghCwEFgA/e0QPhwA5kDoEEAA3Wz4MiQArZj0MigAlaTgEEQBAXkQZjABDdVwELQAyQy8PjgAvTCcMjwAmWiIEWABhXDMMkQBiXSQEjAA9YEYWkwA7Y0gSlAAxcVUMlQAte2AEFQBCeEYSlwBHhEYMmABNkEIEkQBiayoJmgBociYEEwBGajUMnABHeCsMnQBEhyoEUwBLQSgMnwBRQyMJoABcSyIElAA4ZkgMogAzb0kJowArgTgEfwBKYTAPpQBGaScMpgBEcB8MpwBEbxwEQwAtRksJqQAfTkQEFQA9hFQEMAA7NyMMrAA+WhYEcwBRXRwMrgBgaRgERQAtWl4PsAAtXWIMsQArYGgEPABNVFYMswBNYFYEdwBVcksPtQBee0oJtgBlhEYEWQBkVzoMuABrdTYEHgA7RWYMugA3RWoEhABQezMMvABVijYEigAfdT4EEwBAbzcWvwBAcjYSwAA7fTQPwQA8gTIMwgA2iiwEEABNY0cMxABOak0MxQBLgV4EDQA9TzUSxwA6UTIPyAA1UzQMgABMexYEWABlWkQJywBhYEwExQBXclwEgABWdCEMzgBgex4EhwA9fkQM0AA7kEgESQAnR1UJ0gAkSVoJ0wAhVGYEeQBUe1cJ1QBZgV4EOQBfUVAEDQA9V1IEyAAwYx4EswBJaWQEawAxZC0J2wAqbCwEXABUYUEJ3QBdbDwEYwBSQFkJ3wBhSGQEXQBVaUEJ4QBcb0IJ4gBfeD4EVwBpXUQJ5ABpaUoEgwBPe0AEIABORmcJ5wBRVG4EZgBHY24EnwBOQyMJ6gBaURgElQAnclQEZgA/Y2QM7QA5b2IEVQBEVA4ERAAzTk4S8AAuWUsP8QAxXUwEQgA7RFYM8wA3SFwETgAwRxkJ9QAqSBwEogAjdUoEvwA/cjQM+AA8dDMJ+QAzdTQEcgBEWh8J+wA8YxwEcQBRTycM/QBWTyYJ/gBaVCgEDQBSUjsMAAFVVDwE7QA/cmwEwABJhDYErAA5QiEJBAEyVBwElwBDe0gMBgFFkEwE8AAzYFYETwA8Sw4ECgBAPUUMCgE7R04MCwE2UlgMDAE3VFwEuABqZiwEPgBYTFgJDwFjWloEtQBXgUYE8wA+RlsJEgFBS2AEkwA8ak8JFAE5e1gEAAFXVzcJFgFWYC4EWQBnXT8JGAFnbEAEvABQhyoERQArUWYEnQBGhyAEyQArVzwEwgA6ky4EmABOj0sJHwFRkEwEZQBAVWIJIQE9Wm4EwQAxjTQEsQAvaWgEEQBYbTUJJQFnfjYEpwBCeBoEjwAsXRYEZABKSV0JKQFJTmQEgQBOhxgEsAAqX18JLAEnY1wEYABYVmUJLgFbV2wEeABNe0oETAAlTjwEkwA2aEMJMgErcjgE/QBaWiAEyQAmYzAEDAE3XV4EtQBdhFYEBgFGgE0JOAFJgVIEYQBZbGgE+AA8figE8QApXUYEugA5TmwEgABeeCgEzgBYexYExwA8Uy8JQAE7VSUJQQE6WiIEpQBMbBoEEwA5bzwEjgAgUSoE0AAzikAEcABGVy4EDQBHTkMJSAFIUUkJSQFLVEoErgBcaRAE8QAoXkoJTAEjZkYE'),ends=atob('IgA8UDwkADxQMiQACkEyKAAyIzwpAB5QMikAKCMyLAAyIygzADxBKDMAHjIoNQBGUCg1AB5BMjoAKEEyPwAoQTxAAB5QHkEAKEEyQQAeIzJIAEZQPEgAKCM8SwBGQTJNADxBKFEAMlAyUgA8QUZWAChQRlYAFDIoWwA8QTJbAB5BHl8AMkE8XwAyQQpiAChBMmIARkEeZwAyQTxnADJBHmkAPEE8agBGUChqAB4yPG4AKEEybwAyUDJvADIjKHQAMlAydQAUUDJ6ADJBKHwAPEEyfgA8Mh6CABQyKIYAMhQUiAAoQSiIAEZBUIsAMlAyiwA8MgqNADxQPI0AFEEekAAyQR6QAB4jKJIAMkEekgAUIyiWADJBKJYAHjIymQAeUDyZACgyHpsAMkE8mwAUQR6eAApBMp4APDIKoQAyUEahADIyHqQAMlAopABQMiioAChQKKgARjIoqgAoQSiqAB4yRqsAMkE8qwAeQR6tADJBKK0APEFGrwAyQRSvADIyRrIAKEEysgBGQTK0AChQRrcARjJGuQAyQSi5AB4yMrsAKFA8vgAyQSi+AEZBUMMAHlA8wwA8QR7GADxBMsYAHiM8ygAoQTLKAEZBPMwACkEyzABGMjzNADJQMs0AHjI8zwA8QTzPAChBKNEAPEEe0QAeMjLWAEZBKNcAMkFa1wAyQSjYADJBPNgACjIy2QAoQTLZAFBBMtoAMkE82gAoQR7cADxQMtwAHjJG3gAyQSjeAEZBRuAAHlA84AAyIzzjAChBMuMAUEEo5QAoQRTlAEYyPOYAKFBG5gBQMkboAEZQHukAPFAy6QBQIyjrADJQKOsAMkFa7AAeQRTsADJBPO4AKEEy7gAyMh7vADxBKO8AFDIe8gA8QTLyAB5BMvQAKFAo9ABGQUb2AChQPPYAKCMy9wAyUB73ACgyRvoAKEE8+gA8I1D8AB5QPP8APFA8/wAeQR4BAUZBKAIBHjIyAwE8QTIDAR5BRgUBKFAoBQEyQVoHATxQHgcBHjI8CAEyQTwIAR4yMgkBPFAoCQE8IxQNATJQUA0BRjIyDgE8QSgOAR5QRhABKEFQEAEyMhQRAQoyKBEBUDJQEwE8UDwTAVAyHhUBMlA8FQEUMjwXATJQKBcBRjIyGQEoQTIZAVBBHhoBKEEyGgEoIxQbATxBMhsBCiMyHAEyQTwcAVAyHh0BHlAoHQEyQVoeAQoyMiABUDJQIgEeUCgiAVAyMiMBMkE8IwEyQR4kAShBMiQBWjIyJgEyQSgnARQyPCcBWjIoKAEyQSgoAUYyMioBPFBGKgEeQSgrATJBPC0BKEEyLQEoIxQvATxBMi8BHkEyMAEeUDwwATwyCjEBMkE8MQEeMjIzAShBKDMBFCM8NAFGUB40AUYyRjUBKEEyNQFGQR42ATJQPDYBWjI8NwE8QTI3ATIyRjkBMkE8OQFQI0Y6ARRBPDoBMiNQOwEyQSg7ATJBRjwBHlAoPAE8Mh49ATxQRj0BKCNGPgFGUDI+AR5BPD8BPEEyQgE8UB5CAR4yPEMBMkEKQwE8UDxEAShBMkQBHhRGRQEeQTxFATxQHkYBMkE8RgE8QRRHATJBKEcBPEFQSwE8QTJLATIyHk0BKFAyTQEyMgo=')
- const V=[],radius=[],parent=[]
- for(const [x,y,z,r]of stems){
-  parent.push(V.length-1)
-  V.push(vec(31+x*.01,y*.01,-242+z*.01))
-  radius.push(r*.001)
- }
- const t=i=>twigs.charCodeAt(i),e=i=>ends.charCodeAt(i)
- for(let i=0;i<twigs.length;i+=6){
-  parent.push(t(i)+256*t(i+1))
-  V.push(vec(31+.05*(t(i+2)-64),.05*t(i+3),-242+.05*(t(i+4)-64)))
-  radius.push(t(i+5)*.001)
- }
- const lod=new T.LOD(),bark=color(0x706051),leaves=[0xbd9359,0xaa8653,0x856f44,0xa7955f].map(color)
- lod.name='モナコ館・南端の木'
- lod.position.set(8.16,3.4,29.96)
- for(let l=0;l<3;l++){
-  const mesh=builder(12,'モナコ館・南端の実測樹形',[[9968,21840],[5446,13914],[2242,5826]][l])
-  function rod(a,b,w,r,n){
-   const axis=b.clone().sub(a).normalize()
-   const side=(Math.abs(axis.z)>.92?vec(0,axis.z,-axis.y):vec(axis.y,-axis.x,0)).normalize()
-   const normal=axis.clone().cross(side)
-   if(l===2&&r<.011){
-    const k=mesh.mark(b,bark,.87)
-    for(let i=0;i<3;i++){
-     const theta=i*Math.PI*2/3
-     mesh.mark(a.clone().addScaledVector(side,w*Math.cos(theta)).addScaledVector(normal,w*Math.sin(theta)),bark,.78+.05*i)
-    }
-    mesh.face(k+1,k+2,k)
-    mesh.face(k+2,k+3,k)
-    mesh.face(k+3,k+1,k)
-    return
-   }
-   let start
-   for(let k=0;k<2;k++)for(let i=0;i<n;i++){
-    const theta=2*Math.PI*i/n,R=(k?r:w)
-    const v=(k?b:a).clone().addScaledVector(side,R*Math.cos(theta)).addScaledVector(normal,R*Math.sin(theta))
-    const m=mesh.mark(v,bark,.78+.033*v.y+.11*Math.cos(3*theta+.12*v.y))
-    if(!i&&!k)start=m
-   }
-   for(let i=0;i<n;i++){
-    const j=(i+1)%n
-    mesh.quad(start+i,start+j,start+n+j,start+n+i)
-   }
-  }
-  // 主幹各段は同じ輪郭を共有。枝の付け根は必ず1つ前の節または主幹上。
-  const n=[10,7,5][l]
-  for(let i=0;i<stems.length;i++){
-   const a=V[i]
-   for(let j=0;j<n;j++){
-    const angle=j*Math.PI*2/n
-    const v=vec(a.x+radius[i]*Math.cos(angle),a.y,a.z+radius[i]*Math.sin(angle))
-    mesh.mark(v,bark,.72+.026*v.y+.148*Math.cos(4*angle+v.y*.51))
-   }
-   if(i>0)for(let j=0;j<n;j++){
-    const k=(i-1)*n,u=(j+1)%n
-    mesh.quad(k+j,k+n+j,k+n+u,k+u)
-   }
-  }
-  const limit=V.length
-  for(let i=stems.length;i<limit;i++){
-   const p=parent[i],r=radius[i],w=Math.min(radius[p],r*1.44+.002)
-   rod(V[p],V[i],w*(1+.13*l),r*(1+.24*l),l===0&&w>.014?5:3)
-  }
-  for(let i=0;i<ends.length;i+=5){
-   const k=e(i)+e(i+1)*256
-   if(k>=limit||(l===2&&i>0&&k===e(i-5)+e(i-4)*256))continue
-   const a=V[k],b=vec(a.x+.01*(e(i+2)-50),a.y+.01*(e(i+3)-50),a.z+.01*(e(i+4)-50))
-   if(l!==2)rod(a,b,.003,.0015,3)
-   const count=l===0?6:l===1?2:1
-   for(let j=0;j<count;j++){
-    const s=i*2.421+j*2.399,u=Math.cos(s),v=Math.sin(s)
-    const base=l===2?a:a.clone().lerp(b,1-j*.92/count)
-    const span=(.057+.016*Math.sin(7*s))*(1+.34*l)
-    const w=span*(.22+.08*l),h=.037*Math.sin(2.3*s)
-    const col=leaves[(i+j)%4],tone=.77+.017*a.y+.068*v
-    const x=base.x+u*span*.54,z=base.z+v*span*.54
-    const m=mesh.mark(base,col,tone*.75)
-    mesh.mark(vec(x-v*w,base.y+.013+.54*h,z+u*w),col,tone)
-    mesh.mark(vec(base.x+u*span,base.y+h,base.z+v*span),col,tone*1.06)
-    mesh.mark(vec(x+v*w,base.y+.008+.54*h,z-u*w),col,tone*.91)
-    mesh.quad(m,m+1,m+2,m+3)
-   }
-  }
-  const m=mesh.finish()
-  if(!l)m.parent.add(lod)
-  m.position.sub(lod.position)
-  lod.addLevel(m,[0,10,27][l],.1)
   m.visible=!l
  }
 }

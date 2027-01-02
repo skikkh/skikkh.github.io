@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 import {firstPrint} from './panel-print.js'
 // 公式186-4と187-0・1・4。モザンビーク館左端を原点に、+xを正面右、+zを通り側とする。
 import * as T from './lib/three.module.min.js'
@@ -59,7 +60,7 @@ function pictures(S){
    firstPrint(mat,tex,()=>{
      const canvas=document.createElement('canvas')
      canvas.width=1536;canvas.height=1280
-     c=canvas.getContext('2d')
+     c=pen2d(canvas)
      for(const next of pages)next()
      c=null
      return canvas
@@ -232,7 +233,7 @@ function pictures(S){
  plate('arrival',1343,372,192,402,(w,h)=>{
    sky(w,h);aircraft(132,83,.864,-.05,1);aircraft(122,226,.775,-.21,4)
    rect(0,0,60,h,'#f6f7ee');dot(30,47,19,'#138861');label('P07',30,48,29,14)
-   Array.from('空飛ぶクルマステーション').forEach((k,i)=>label(k,30,80+17*i,15,15,'#122437'))
+   Array.from('空飛ぶクルマステーション').forEach((k,i)=>{if(k==='ー'){c.save();c.translate(30,80+17*i);c.rotate(Math.PI/2);label(k,0,0,15,15,'#122437');c.restore()}else label(k,30,80+17*i,15,15,'#122437')})
  })
  plate('welcome',0,778,420,496,(w,h)=>{
    rect(0,0,w,h,'#ece1c5');flower(9,447,146,red);flower(147,462,81,ochre)

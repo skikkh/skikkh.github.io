@@ -2,6 +2,7 @@
 // 平面は設計者の公開図、見え方は会期中の公開写真に基づく。推定箇所は調査/返却の報告に分けて記載。
 import * as T from './lib/three.module.min.js'
 import {portugalFrontBlocked} from './portugal-front.js'
+import {ropeHouse} from './ext-h-portugal.js'
 import {FLOOR,toWorld,toLocal,lobby,roomOne,passage,roomTwo,lobbyTwo,shop,openings,solidWalls,islands,outline,spline,ribbon,wallShelf,roundShelf,stampDesk,tableBack,tableFront,tableGrow,doorSets,doorLines,tasca,front as facade,glazing,hatch,galley,ring,benches,tables,stools,posts,inside,gap,level} from './hall-p20-plan.js'
 import {builder,chance,recut} from './hall-p20-build.js'
 import {K,interior,lettering} from './hall-p20-shade.js'
@@ -43,7 +44,7 @@ export function installHall({meshes,light,mobile}){
   for(const [faces,keep,name] of outer){
     const g=recut(base,faces,keep,local)
     const m=new T.Mesh(g,light.material(0,base.material.uniforms.tex.value,undefined,false,true,56))
-    m.name=name;m.userData.group=56;add(m)
+    ropeHouse(m.material);m.name=name;m.userData.group=56;add(m)
   }
   for(const f of backWall)index.array[f*3+1]=index.array[f*3+2]=index.array[f*3]
   index.needsUpdate=true

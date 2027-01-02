@@ -147,8 +147,8 @@ export async function droneSwarm(light,mobile){
   const xyz=new T.BufferAttribute(new Float32Array(total*3),3)
   const rgb=new T.BufferAttribute(new Float32Array(total*3),3)
   geometry.setAttribute('position',xyz);geometry.setAttribute('led',rgb)
-  const pixel={value:1},screening={value:0}
-  const material=new T.ShaderMaterial({uniforms:{pixel,screening,band:apply.band},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  const pixel={value:1},screening={value:0},crown={value:0}
+  const material=new T.ShaderMaterial({uniforms:{pixel,screening,crown,band:apply.band},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
    vertexShader:`attribute vec3 led;varying vec3 tint;varying float coreScale;uniform float pixel;
     void main(){
       tint=led;
@@ -160,7 +160,7 @@ export async function droneSwarm(light,mobile){
       float area=span*span;
       coreScale=area/(area+(358./6.)*(1.-smoothstep(10.,16.,span)));
     }`,
-   fragmentShader:`varying vec3 tint;varying float coreScale;uniform float screening; uniform vec2 band;
+   fragmentShader:`varying vec3 tint;varying float coreScale;uniform float screening; uniform float crown; uniform vec2 band;
     void main(){
       float d=length(gl_PointCoord-.5);
       // 高輝度の白は狭い発光部とその外の光芒に分ける。色付きの文字には白を混ぜない。
@@ -176,6 +176,14 @@ export async function droneSwarm(light,mobile){
               .142*lum*ratio*ratio*ratio*exp(-d*d*11.)*
               (1.-smoothstep(.32,.5,d))*(1.-smoothstep(.32,.88,min(ratio.x,min(ratio.y,ratio.z)))));
       ${pulseGLSL}
+      // 閉幕日正面の球、木、終幕の点間の明るさに合わせる。赤い文字は青より散乱が残る。
+      float redText=smoothstep(0.,.60,ratio.r-ratio.b)*(1.-smoothstep(.42,.70,lum));
+      float neutral=white*smoothstep(.62,.78,min(ratio.r,min(ratio.g,ratio.b)));
+      float falloff=max(max(.68*neutral,crown),max(.71*band.x,screening*(.75-.29*redText)));
+      // 縦持ちの細かな文字では、1画素に収まる淡い点の裾まで削ると文字が沈む。
+      float resolved=max(smoothstep(.37,.78,coreScale),smoothstep(.32,.58,lum));
+      // 最小径7画素でも中心に最も近い画素を保つ。光点ごとに外周だけを同じRGB比で絞る。
+      c*=1.-falloff*resolved*smoothstep(.05+.097*(1.-coreScale),.19,d);
       gl_FragColor=vec4(c,1.);
     }`})
   const swarm=new T.Group()
@@ -188,6 +196,8 @@ export async function droneSwarm(light,mobile){
   function update(t,size){
     pixel.value=size
     screening.value=clamp(Math.min(t-610.,656.-t),0,1)
+    // 樹冠の色補正が終わった後も開花まで点の隙間が見える。後半は徐々に戻す。
+    crown.value=.52*clamp(Math.min((t-402.)/4.,(446.-t)/12.),0,1)
     end.animate(t,size)
     columns.update(t,size)
     // 共通の空・照明と画面サイズは停止中の再入場・向き変更でも更新する。

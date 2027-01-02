@@ -1,8 +1,11 @@
+import {pen2d} from './ext-l-ink.js'
 // 西ゲートの芝生。測量点群06OC95871D、協会West-45、コトブキの写真と会期の来場記録を照合。
 // 腕は取付順に4本。角度は会場の+Xから+Zへ。高さはレベル22を路面にした推定値。
 import * as T from './lib/three.module.min.js'
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
 import {workbench} from './facility-kit.js'
+import {lawnStones} from './ext-b-lawn-stones.js'
+import {lawnSlide} from './ext-b-lawn-details.js'
 import {printedPanel} from './panel-print.js'
 
 const X=-373.3473,Z=-206.3931,tau=2*Math.PI,d2r=Math.PI/180
@@ -149,7 +152,7 @@ function tower(w,fine){
 }
 function notice(){
  const c=document.createElement('canvas');c.width=256;c.height=352
- const g=c.getContext('2d')
+ const g=pen2d(c)
  g.fillStyle='#f6f7f5';g.fillRect(0,0,256,352)
  g.fillStyle=g.strokeStyle='#282829';g.lineWidth=12;g.lineJoin='round';g.lineCap='round'
  for(const x of [146,195]){g.beginPath();g.moveTo(x,55);g.lineTo(x,192);g.stroke()}
@@ -158,11 +161,7 @@ function notice(){
  g.lineWidth=19;g.beginPath();g.moveTo(87,111);g.lineTo(98,142);g.lineTo(127,131);g.lineTo(145,156)
  g.moveTo(98,142);g.lineTo(82,190);g.moveTo(87,111);g.lineTo(123,101);g.lineTo(139,80);g.stroke()
  g.lineWidth=22;g.strokeStyle='#c33229';g.beginPath();g.arc(128,121,97,0,tau);g.moveTo(60,52);g.lineTo(196,189);g.stroke()
- // 会期写真の2行の濃淡を採取。原文未特定につき文言は補作しない。
- const ink=['00000301031011422045421200','06220560011000532020022300','00041620458323701424515000','02402201000000000000000100','00010000000001000012000000','03110001000231025050465500','04506052130010253050531310','04015061610544020202000000','01001000000000000000000200']
- for(let j=0;j<ink.length;j++)for(let i=0;i<ink[j].length;i++){
-  g.fillStyle='rgba(30,32,33,'+(Number(ink[j][i])*.139)+')';g.fillRect(10+i*9,246+j*9,9,9)
- }
+ // 下の2行の文は読めないため描かない（未確認）。
  return c
 }
 function sticker(core,light){
@@ -187,7 +186,7 @@ const point=at(-381.792249,-233.199157,bearing)
 const groundPlan=([x,y,z])=>[x,z]
 function bench(w,cx,cz,angle,length=1.94,width=.464){
  const pt=at(cx,cz,angle),n=width>.7?7:4
- const wood=[0xe0bf93,0xdaba90,0xe2c59b,0xe1c397]
+ const wood=[0xb49b82,0xad957e,0xb9a28a,0xb29b86]
  for(let i=0;i<n;i++)w.box(...pt(0,.407,width*((i+.5)/n-.5)),length,.071,width/n-.005,angle,wood[i%4])
  for(const end of [-1,1]){
   const side=end*(length/2-.178)
@@ -204,14 +203,14 @@ function screen(w,ax,az,bx,bz,ports,fine){
  const l=Math.hypot(bx-ax,bz-az),a=Math.atan2(bz-az,bx-ax)
  const p=at(ax,az,a),n=Math.round(l/1.96)
  if(!fine){
-  w.strip([ax,az],[bx,bz],-.018,2.125,.065,0x38373a,paint,true)
-  w.box(...p(l/2,2.131),l,.036,.088,a,0x6a6e6e)
-  for(let i=0;i<=n;i++)w.box(...p(l*i/n,1.068),.085,2.154,.119,a,0x55585b)
+  w.strip([ax,az],[bx,bz],-.018,2.125,.065,0x17191d,paint,true)
+  w.box(...p(l/2,2.131),l,.036,.088,a,0x33363b)
+  for(let i=0;i<=n;i++)w.box(...p(l*i/n,1.068),.085,2.154,.119,a,0x26292e)
  }else{
   for(let i=0;i<18;i++){
    const y=.065+i*.115
-   w.box(...p(l/2,y,.044),l,.08,.027,a,0x545861,paint)
-   w.box(...p(l/2,y-.045,.042),l,.012,.02,a,0x393a3d)
+   w.box(...p(l/2,y,.044),l,.08,.027,a,0x24272d,paint)
+   w.box(...p(l/2,y-.045,.042),l,.012,.02,a,0x121418)
   }
   w.pipe(p(.04,.958,.078),p(l-.04,.958,.078),.012,seal,steel,8)
   for(const u of ports){
@@ -242,72 +241,20 @@ function edges(w,fine){
  }
  // 黄色の機器函、上は裏側に水勾配をつけた片流れ。
  const [cx,,cz]=point(11.13,0,.744),q=at(cx,cz,bearing)
- const yellow=0xf4b41b
+ const yellow=0xee9c1e
  w.box(cx,.688,cz,1.125,1.39,.9,bearing,yellow)
  w.collide(groundPlan(q(-.567,0)),groundPlan(q(.567,0)),.909)
  const points=[q(-.65,1.484,.568),q(.65,1.484,.568),q(.65,1.919,-.665),q(-.65,1.919,-.665)]
- w.surface(points,[0,1,2,0,2,3],0xffc631)
+ w.surface(points,[0,1,2,0,2,3],0xf3a328)
  for(const [a,b]of [[0,1],[1,2],[2,3],[3,0]])w.pipe(points[a],points[b],.032,0xe39c16,paint,8)
  for(const x of [-.56,.56])w.surface([q(x,1.375,.451),q(x,1.52,.451),q(x,1.82,-.451),q(x,1.375,-.451)],[0,1,2,0,2,3],0xf0b018)
  w.box(...q(0,1.674,-.446),1.125,.48,.033,bearing,yellow)
  w.box(...q(0,1.446,.446),1.125,.13,.03,bearing,yellow)
  w.box(...q(0,.712,.454),.012,1.39,.012,bearing,0xa27b21)
+ // 前面と屋根の淡い灰色の札。962-3・4。
+ w.box(...q(-.02,1.17,.456),.27,.19,.012,bearing,0xc9cdcf)
  for(const s of [-1,1])w.box(...q(.04*s,.777,.472),.018,.111,.033,bearing,0x3b3631)
  return ports
-}
-function playSlope(w){
- // 点群の天端を56×53cmの区画で集計。会期の側面写真と背面写真に合わせて五段に分ける。
- const [x,,z]=point(6.295,0,14.592),a=bearing+.03705,p=at(x,z,a)
- const snow=0xe6eff3,ice=0xc2e3f4,blue=0x8ad3f5,band=0x36568c
- const colors=[snow,ice,snow,blue,ice,snow,ice,snow]
- const edges=Array.from({length:18},(_,j)=>.53*(j-8)+.009)
- const step=[0,.409,.818,1.232,1.637,2.036]
- // 0 は段のない部分。手前の中央は曲面の滑り台。
- const rows=[
-  '00000110111001100',
-  '00011111111111000',
-  '00122222222221100',
-  '00123333333332110',
-  '01234444444433210',
-  '01234555555544321',
-  '01234000000044321',
-  '00123000000044321',
-  '00012000000033311',
-  '00011000000022110',
-  '00001000000011000'
- ]
- for(let i=0;i<rows.length;i++){
-  const left=(i-6)*.56,right=left+.56
-  for(let j=0;j<rows[i].length;j++){
-   const h=step[+rows[i][j]],v=(edges[j]+edges[j+1])/2
-   if(!h)continue
-   const shade=i>=6&&j>11?blue:i>4&&j<6?ice:colors[(i*3+5*j+Math.floor(j/2))%8]
-   w.box(...p((left+right)/2,h/2,v),.557,h,.527,a,shade)
-   // 目地を跨ぐ最下段と、踵側の白い縁。
-   w.box(...p((left+right)/2,h-.024,v),.56,.023,.53,a,ice)
-   w.collide(groundPlan(p(left,0,v)),groundPlan(p(right,0,v)),.53)
-  }
- }
- // 全体を支える芯。上から見たときに目地から芝が見えない厚さ。
- w.box(...p(-.837,.166,.269),2.23,.333,4.764,a,ice)
- const profile=[[0,2.036],[.106,2.025],[.229,1.977],[.353,1.893],[.49,1.779],[.872,1.277],[1.287,.799],[1.501,.612],[1.692,.482],[1.878,.39],[2.046,.328],[2.22,.291],[2.374,.282],[3.312,.282]]
- for(let j=5;j<12;j++){
-  const left=edges[j],right=edges[j+1],tint=[snow,ice,band,snow,ice,blue,ice][j-5]
-  const pts=[],faces=[]
-  for(const [k,[u,h]]of profile.entries()){
-   pts.push(p(u,h,left),p(u,h,right))
-   if(!k)continue
-   const t=2*k
-   faces.push(t-2,t-1,t,t-1,t+1,t)
-   if(j===5||j===11){
-    const v=j===5?left:right,[b,d]=profile[k-1]
-    w.surface([p(b,0,v),p(b,d,v),p(u,h,v),p(u,0,v)],[0,1,2,0,2,3],ice)
-   }
-  }
-  w.surface(pts,faces,tint)
-  w.box(...p(3.305,.14,(left+right)/2),.017,.282,right-left,a,snow)
- }
- w.collide(groundPlan(p(0,0,.274)),groundPlan(p(3.312,0,.274)),3.71)
 }
 // 薄膜の光沢と霧を同じ描画で処理。塔は周期的な放出、壁面は連続噴霧。
 // 周期と風は会期の記録で秒数・風速が取れないため近似。
@@ -418,7 +365,7 @@ function post(w,x,z){
   w.box(x+.192*side,.272,z+.333*front,.078,.146,.034,-.042,0x999891)
  }
  const q=new T.CylinderGeometry(.515,.515,.043,36)
- w.mesh(q.rotateX(.34).translate(x,.91,z),paint,0x8bc5da)
+ w.mesh(q.rotateX(.34).translate(x,.91,z),paint,0x4fa3da)
  w.pipe([x,.808,z],[x,3.59,z],.047,0x33383b,paint,18)
  for(const [r,y,d]of [[.068,2.53,.073],[.119,2.827,.046],[.092,2.916,.124],[.061,3.562,.081]]){
   w.pipe([x,y,z],[x,y+d,z],r,0x353b40,paint,18)
@@ -463,7 +410,8 @@ export function westGarden(scene,light,ground,mobile){
   const main=workbench(scene,light,'西ゲートの遊び場',X,Z,45,ground)
   tower(main,false)
   const ports=edges(main,false)
-  playSlope(main)
+  lawnSlide(main)
+  lawnStones(main,ground)
   for(const [x,z] of poles)post(main,x,z)
   const core=main.end()
   const group=core.group

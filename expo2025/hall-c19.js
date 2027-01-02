@@ -198,18 +198,19 @@ function lampDot(b,w,s,y){
  b.add(new T.CylinderGeometry(.035,.035,.01,14),new T.Matrix4().setPosition(...place(w,s,y+.004)),[.98,.93,.8],GLOW)
 }
 
-// 既設の地盤は平らで、実物の一段高い赤い走路が無い。階段の足元だけ緩い斜面でつなぐ。
+// 館の前の床（ext-c-serbia-deck.js）は一階と同じ高さなので、flat の3か所は平らにつなぐ。階段の入口だけ緩い斜面で下ろす。
 const feet=[
- {name:'出口',a:[19.06,17.99],b:[20.47,16.62],out:[.697,.717],top:.29,long:2.2},
+ {name:'出口',a:[19.06,17.99],b:[20.47,16.62],out:[.697,.717],top:.29,long:2.2,flat:true},
  {name:'入口',a:[24.92,7.03],b:[26.22,5.78],out:[.693,.721],top:.26,long:2.2},
- {name:'飲食の入口',a:sash[1],b:sash[2],out:[.628,.778],top:F1,long:2.2},
- {name:'飲食の南東の扉',a:sash[11],b:sash[10],out:[-.226,.974],top:F1,long:2.2,color:[.55,.55,.54]}
+ {name:'飲食の入口',a:sash[1],b:sash[2],out:[.628,.778],top:F1,long:2.2,flat:true},
+ {name:'飲食の南東の扉',a:sash[11],b:sash[10],out:[-.226,.974],top:F1,long:2.2,flat:true,color:[.55,.55,.54]}
 ]
 function footings(b){
  for(const f of feet){
-  const track=f.color??[.70,.19,.135]
+  const track=f.color??[.42,.145,.115]
   const o=(p,l)=>[p[0]+f.out[0]*l,p[1]+f.out[1]*l]
   b.face(track,[[...f.a,f.top],[...f.b,f.top],[...o(f.b,.3),f.top],[...o(f.a,.3),f.top]],PAVE)
+  if(f.flat)continue
   b.face(track,[[...o(f.a,.3),f.top],[...o(f.b,.3),f.top],[...o(f.b,f.long),.012],[...o(f.a,f.long),.012]],PAVE)
   for(const p of [f.a,f.b]){
    b.face([.62,.62,.60],[[...p,0],[...p,f.top],[...o(p,.3),f.top],[...o(p,f.long),.012],[...o(p,f.long),0]],PAVE)
@@ -552,7 +553,7 @@ function walkways(stair){
    const dx=q[0]-f.a[0],dy=q[1]-f.a[1],l=dx*f.out[0]+dy*f.out[1]
    const wide=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]),k=(dx*(f.b[0]-f.a[0])+dy*(f.b[1]-f.a[1]))/wide
    if(l<-.02||l>f.long||k<.0||k>wide)continue
-   return l<.3?f.top:Math.max(0,f.top*(1-(l-.3)/(f.long-.3)))
+   return l<.3||f.flat?f.top:Math.max(0,f.top*(1-(l-.3)/(f.long-.3)))
   }
  }
  function steps(x,z,q,feetY){

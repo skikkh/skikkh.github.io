@@ -3,6 +3,7 @@
 // 室内は窓越しに見える範囲だけで、奥行5.4mは天井の見え方と誘導灯の位置から決めた。北面は写真が無く、折板だけを続けている。
 import {serviceKit,slatBench,frame,line} from './service-kit.js'
 import {rows,arrow} from './service-marks.js'
+import {infoMark,infoSize} from './ext-w-info-mark.js'
 export const front=[241.42,-249.06,.95792,.28703]
 export const west=[241.42,-249.06,-.28703,.95792]
 // 長椅子の中心 u,z と向き。
@@ -34,14 +35,9 @@ function prints(b){
     c.fillStyle='#20232b';c.beginPath();c.arc(234,52,18,0,7);c.fill();c.fillRect(208,74,52,10);rows(c,184,364,76,2,20,{t:7,color:'#4a4e58'})
     c.fillStyle='#b9bdc4';c.beginPath();c.ellipse(150,190,24,34,.3,0,7);c.fill();c.fillRect(132,214,44,64);c.fillRect(62,356,12,46);c.fillRect(82,356,8,46)
   })
-  C.vend=b.cell(180,170,(c,w,h)=>{c.fillStyle='#7d3148';c.fillRect(8,8,164,92);rows(c,24,26,132,3,24,{t:6,color:'#d8b9c4'});c.strokeStyle='#5b4a57';c.lineWidth=6;c.strokeRect(62,116,46,42)})
   C.exit=b.cell(120,100,(c,w,h)=>{c.fillStyle='#3fd08a';c.fillRect(0,0,w,h);c.fillStyle='#eafff4';c.fillRect(66,12,42,76);c.fillStyle='#0f8a55';c.beginPath();c.arc(48,28,9,0,7);c.fill();c.lineWidth=11;c.strokeStyle='#0f8a55';c.beginPath();c.moveTo(48,42);c.lineTo(40,62);c.lineTo(22,82);c.moveTo(40,62);c.lineTo(60,84);c.stroke()})
-  // 折戸の白い印。丸い「i」、小さな丸5つ、縦書きの列（文字は判読できない）。
-  C.info=b.cell(300,1180,c=>{
-    const w='#d7d8da',g='#5a5a5e';c.fillStyle=w;c.beginPath();c.arc(150,150,138,0,7);c.fill();c.fillStyle=g;c.beginPath();c.arc(150,82,21,0,7);c.fill();c.fillRect(132,118,36,110)
-    for(const [x,y]of [[82,350],[218,350],[82,480],[218,480],[218,612]]){c.fillStyle=w;c.beginPath();c.arc(x,y,60,0,7);c.fill();c.fillStyle=g;c.beginPath();c.ellipse(x,y,26,32,0,0,7);c.fill()}
-    c.save();c.translate(196,700);c.rotate(Math.PI/2);rows(c,0,0,440,1,1,{t:22,color:w});rows(c,0,84,440,1,1,{t:14,color:w});c.restore()
-  },.6)
+  // 折戸の白い印。
+  C.info=b.cell(...infoSize,infoMark,.7)
   const note=(w,h,parts)=>b.cell(w,h,c=>{for(const [y,t,hex,n]of parts){c.fillStyle=hex;c.fillRect(0,y,w,t);if(n)rows(c,w*.1,y+t*.14,w*.8,n,t*.74/n,{t:Math.max(3,w*.018),color:'#8d8f97'})}})
   C.n1=note(240,1000,[[0,215,'#d9dadf',4],[225,200,'#d3d4d8',4],[430,30,'#4f525a',0],[470,120,'#55585f',0],[620,120,'#c9cbd0',3],[760,120,'#dfe0e4',2]])
   C.n2=note(230,1080,[[0,235,'#d9dadf',4],[245,150,'#d3cfd0',3],[430,310,'#dcdde2',6],[750,330,'#e0e2ea',0]])
@@ -125,22 +121,37 @@ export function northRooms(meshes,light,mobile){
   q.box(22.1,22.9,.02,1.45,-4.4,-3.8,0x4a4745);q.box(23.4,25.2,.02,.72,-3.9,-3.2,0x34343a);q.box(27.2,28.2,.02,.8,-4.2,-3.6,0x3a3b40);on(.25,.3);q.panel(25.75,26.35,.75,2.05,-5.36,0x23262b);q.panel(26.5,27.05,.75,2.05,-5.36,0x23262b)
   // 掲示。内側の紙と白い印。
   on(.86,.72);const inside={outside:false}
-  print(C.n1,[23.197,23.56,.83,2.326,-.045],inside);print(C.n2,[23.915,24.25,.571,2.193,-.045],inside);print(C.n3,[24.47,24.805,.802,2.447,-.045],inside)
-  print(C.info,[22.688,22.985,1.3,2.459,-.02]);on(1,.9,2);q.box(21.865,21.89,1.27,1.844,-.02,.0,0xe9e9ea)
+  // 印と左端の紙は、RL-out22 では7枚目と8枚目の硝子の中央に収まる。
+  print(C.n1,[23.362,23.725,.83,2.326,-.045],inside);print(C.n2,[23.915,24.25,.571,2.193,-.045],inside);print(C.n3,[24.47,24.805,.802,2.447,-.045],inside)
+  print(C.info,[22.791,23.151,.769,2.459,-.02]);on(1,.9,2);q.box(21.865,21.89,1.27,1.844,-.02,.0,0xe9e9ea)
   on(.84,.6);print(C.toilet,[15.258,16.236,1.309,2.225,.03]);print(C.map,[16.39,18.01,1.206,2.419,.035]);print(C.ver,[18.121,18.99,1.955,2.29,.03]);print(C.arrow,[.302,.471,2.365,2.531,.03])
   print(C.panel,[18.31,18.918,.978,1.866,.085]);s.box(18.305,18.923,.973,1.871,0,.082,0x1a1c22);s.box(15.253,16.241,1.304,2.23,0,.026,0x1a1c20)
   s.box(18.357,18.505,2.563,2.8,0,.16,0x1b1c21)
-  // 地図の販売機。
-  s.box(16.41,16.77,.03,.64,.22,.5,0xd4cfd6);s.box(16.41,16.77,.65,1.118,.22,.5,0xe0dbe0);s.box(16.42,16.76,.0,.03,.24,.48,0x2a2a2e);s.panel(16.41,16.77,.64,.65,.499,0x55525a)
-  print(C.vend,[16.47,16.68,.83,1.055,.503])
+  // 貼り紙の下の白い箱はAEDの箱で、ext-common-q-aed.js が置く。
   for(const [u,v,t]of benches)slatBench(s,u,v,t,{wood:0x7d5638})
   // 東の角に見える薄い庇は東面の庇の先（壁から1.394m）。灯の腕と電線だけを足す。
   s.tube([[L+.04,3.95,.5],[L+.8,3.02,.3]],.014,0x24262c,6);s.box(L+.02,L+.14,3.88,4,.42,.56,0xd4d6db)
   // 西面。窓5連と1つ、縦樋。軒は0.35mほど出る。
   b.aim(W)
-  wall(b,-D,0,.02,2.97,0,side.map(([l,r])=>[l,r,sill,head]),steel);ribs.panel(-D,.9,3.05,4.46,.35,0x575b66);cap(-D,.9,.35)
+  const plain=-20.65
+  wall(b,plain,0,.02,2.97,0,side.map(([l,r])=>[l,r,sill,head]),steel);ribs.panel(plain,.9,3.05,4.46,.35,0x575b66);cap(-D,.9,.35)
   s.quad(b.P(-D,3.05,.35),b.P(0,3.05,.35),b.P(0,2.96,0),b.P(-D,2.96,0),edge);s.quad(b.P(.9,4.46,.35),b.P(-D,4.46,.35),b.P(-D,4.2,0),b.P(.9,4.2,0),0x33353d)
   for(const [l,r]of side)sash(b,l,r)
+
+  // u=-20.65 から北は軒の先まで張り出した平らな板。その前に両開きの収納。
+  s.panel(-D,plain,.02,4.46,.35,steel);s.side(plain,.02,3.05,0,.35,steel)
+  s.box(-23.45,-21.65,.04,2.34,.36,.75,0x4d515a);s.box(-23.45,-21.65,2.34,2.37,.36,.78,edge);s.box(-22.557,-22.543,.06,2.32,.75,.752,edge);for(const u of [-22.61,-22.49])s.box(u-.012,u+.012,1.05,1.25,.75,.785,0xb4b7bd)
+  // 丈の違う箱が2つと低い手すり。右の壁の前に、ふたの張り出した縦長の機械。
+  s.box(-26.2,-25.4,.03,1.8,.36,.85,steel);s.box(-26.23,-25.37,1.8,1.84,.36,.89,edge);s.box(-27,-26.28,.03,1.06,.36,.85,steel);s.box(-27.03,-26.25,1.06,1.1,.36,.88,edge)
+  s.tube([[-25.34,.84,.8],[-25.17,.84,.8],[-25.17,.02,.8]],.02,0xb4b7bd,8)
+  s.box(-18.2,-17.69,.03,1.88,.05,.68,steel);s.box(-18.23,-17.66,1.88,1.96,.03,.74,edge);s.box(-18.2,-17.69,1.03,1.045,.68,.683,edge)
+  s.tube([[-17.4,.5,.66],[-17.21,.5,.66],[-17.21,.02,.66]],.02,0xb4b7bd,8)
+  // 窓の下の室外機。
+  s.box(-16.49,-15.6,.06,.5,.3,.68,0xd4cfd6);s.box(-16.44,-16.0,.1,.46,.68,.684,0x7f838b);for(let i=1;i<6;i++)s.box(-16.44,-16.0,.1+i*.06,.106+i*.06,.684,.69,0xd4cfd6);for(const u of [-16.4,-15.72])s.box(u,u+.05,.0,.06,.3,.68,edge)
+  // 壁から離れて立つ低い流し台。蛇口3つ。
+  for(const u of [-18.6,-16.76])for(const v of [4.93,5.45])s.box(u,u+.05,.0,.53,v,v+.05,0x7f838b)
+  s.box(-18.62,-16.69,.53,.59,4.9,5.53,0xb4b7bd);s.box(-18.5,-16.8,.12,.15,5,5.45,0x7f838b)
+  for(const u of [-18.3,-17.7,-17.08])s.tube([[u,.59,5.02],[u,.76,5.02],[u,.78,5.1],[u,.72,5.16]],.016,0xb4b7bd,8)
   for(const u of [-1.78,-15.01])s.tube([[u,2.98,.07],[u,.2,.07],[u,.07,.2]],.036,0x202127,8)
   room(b,-11.6,-5.6,4,0x6e655c,.42,.75);room(b,-17.2,-14.9,3,0x9a958b,.6,.85);on(1.7,1.6,2);for(const u of [-10.6,-8.8,-6.9])q.box(u-.55,u+.55,2.595,2.612,-1.9,-1.78,0xf4f8ff)
   for(const [u,v,t]of westBenches)slatBench(s,u,v,t,{wood:0x7d5638})

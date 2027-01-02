@@ -3,6 +3,7 @@ import {pen} from './outline-pen.js'
 import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {lineArt,lineSize} from './hall-c06-line.js'
+import {walletPieces} from './ext-d-wallet-front.js'
 const sans='"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif'
 const latin='"Helvetica Neue",Arial,"Hiragino Sans",sans-serif'
 const red='#d8394b',violet='#7a3c74',blue='#2867ad',teal='#1f97c4',ink='#3b3d45'
@@ -56,7 +57,7 @@ function rows(c,x,y,w,n,step,color='rgba(70,74,86,.36)',seed=3){c.fillStyle=colo
 // 飲食の店の表示だけは内装の担当の区画。元の描き方を残す。
 function rowsShop(c,x,y,w,n,step,color='rgba(70,74,86,.36)',seed=3){
   c.fillStyle=color
-  for(let i=0;i<n;i++){const r=((i*37+seed*17)%23)/23;c.fillRect(x,y+i*step,w*(.62+.36*r),step*.34)}
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
 }
 
 const icons={
@@ -201,11 +202,12 @@ const pieces={
   exit:[180,60,(c,w,h)=>{plain(c,w,h,'#1f9a59');words(c,'非常口',112,32,32,'#f2fff6',{align:'center',weight:700,width:112});c.fillStyle='#f2fff6';c.fillRect(12,10,26,40);c.fillStyle='#1f9a59';c.beginPath();c.arc(26,20,4,0,7);c.fill();c.fillRect(20,26,12,16)}]
 }
 ;[['1等','#e0566e'],['2等','#2c65ad'],['3等','#2d8a4e'],['4等','#e08327']].forEach(([s,k],i)=>{pieces['prize'+(i+1)]=[110,70,(c,w,h)=>{rounded(c,2,2,w-4,h-4,8,k);words(c,s,w/2,h/2+1,44,'#fff',{align:'center',weight:700})}]})
+Object.assign(pieces,walletPieces({plain,words,logo,title,mark,rounded,small,latin}))
 export const names=Object.keys(pieces)
 
 export function printSheet(mobile){
-  const size=2048,k=mobile?.5:1,canvas=document.createElement('canvas')
-  canvas.width=canvas.height=size*k
+  const size=2048,tall=2112,k=mobile?.5:1,canvas=document.createElement('canvas')
+  canvas.width=size*k;canvas.height=tall*k
   const c=pen(canvas.getContext('2d'),letters),at={}
   c.scale(k,k)
   // 上端の段差に沿って低い所から詰める。余白は8画素。
@@ -215,7 +217,7 @@ export function printSheet(mobile){
     for(let i=0;i<sky.length;i++){
       const x=sky[i][0];if(x+w>size)break
       let y=0;for(const [a,t,l] of sky)if(a<x+w&&a+l>x)y=Math.max(y,t)
-      if(y+h<=size&&(!best||y<best[1]))best=[x,y]
+      if(y+h<=tall&&(!best||y<best[1]))best=[x,y]
     }
     if(!best)return
     const [x,y]=best,next=[]
@@ -228,7 +230,7 @@ export function printSheet(mobile){
     if(!spot)throw Error('C06 掲示の割付が足りません '+name)
     const [x,y]=spot.map(e=>e+4)
     c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();draw(c,w,h);c.restore()
-    at[name]={u0:x/size,u1:(x+w)/size,v0:1-(y+h)/size,v1:1-y/size,ratio:w/h}
+    at[name]={u0:x/size,u1:(x+w)/size,v0:1-(y+h)/tall,v1:1-y/tall,ratio:w/h}
   }
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=mobile?2:8

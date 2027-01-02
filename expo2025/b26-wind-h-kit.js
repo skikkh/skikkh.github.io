@@ -1,4 +1,6 @@
 // 好きやねん大阪 WEST SIDE（風の広場 H棟）の組立部品。形は店の座標（a, y, q）で受け取り、会場の座標へ置く。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -108,7 +110,7 @@ export function kit(mobile){
  const SIZE=2048
  function pack(){
   const scale=mobile?.5:1,canvas=document.createElement('canvas');canvas.width=canvas.height=SIZE*scale
-  const c=canvas.getContext('2d');c.scale(scale,scale)
+  const c=pen(canvas.getContext('2d'),letters);c.scale(scale,scale)
   const lines=[];let y=0
   for(const r of [...prints].sort((a,b)=>b.h-a.h)){
    const w=r.w+4,h=r.h+4

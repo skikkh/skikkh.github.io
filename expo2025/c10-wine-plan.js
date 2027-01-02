@@ -4,7 +4,7 @@ import {core,cove,F1,on,polar,away,within,rad} from './hall-c10-kit.js'
 
 // 3階の床、天井、受付台の天板。床と天井の差2.70mは会期写真三枚の逆算。
 // 芯のまわりの天井は一段低い円形で、縁の弧と銅色の棒の頂から求めた。
-export const F3=5.76,CEIL3=8.46,LOW=8.18,lowR=4.38,TOP=6.75,EYE=1.67
+export const F3=5.76,CEIL3=8.46,LOW=8.18,lowR=4.38,TOP=6.72,EYE=1.67
 export const p=(r,a)=>on(core,r,a),q=(r,a)=>on(cove,r,a)
 export const span=(f,a,b,d)=>{const n=Math.max(1,Math.ceil(Math.abs(b-a)/d));return Array.from({length:n+1},(_,i)=>f(a+(b-a)*i/n))}
 
@@ -12,7 +12,8 @@ export const span=(f,a,b,d)=>{const n=Math.max(1,Math.ceil(Math.abs(b-a)/d));ret
 export const pane=3.93,from=60,to=233.8
 export const mullions=Array.from({length:8},(_,i)=>64.5+22.5*i)
 export const columns=[68.5,107,145.2,184,222.5].map(a=>q(3.79,a)),columnR=.112
-export const P1=p(4.28,191.5),P2=p(4.21,204.8),P3=p(4.32,120.2),E4=p(3.9,219.8),E1=p(5.98,203.4),E2=p(5.98,214.1),E3=p(4.79,220.5)
+// 角 P1 は摩訪03と摩訪05に写る縦の線の交点で、額の掛かる面より3.4cm手前へ出る。P0から先が額の面。
+export const P1=[28.679,-267.733],P0=[28.68,-267.826],P2=p(4.21,204.8),P3=p(4.32,120.2),E4=p(3.9,219.8),E1=p(5.98,203.4),E2=p(5.98,214.1),E3=p(4.79,220.5)
 // テレビの壁が硝子に当たる点。
 export const T1=[26.759,-268.3]
 // 芯の囲い。飾り棚の背と、昇降機の正面の壁を兼ねる。
@@ -20,21 +21,25 @@ export const hub=2.3,east=289.5
 
 // 受付台。内縁は写真の逆算点、外縁は芯と同心。
 export const barOut=4.3,barEnd=152.6,barCorner=[28.55,-266.44],barIn=[[29.5,-265.17],[29.39,-265.28],[29.28,-265.43],[29.15,-265.65],[29.02,-265.9],[28.97,-266]]
-export const sideIn=[29.65,-266.28],sideOut=[29.67,-266.59],backR=3.2,backEnd=126
-export const barTop=[...span(a=>p(barOut,a),barEnd,173.6,3),barCorner,sideOut,p(hub,174.4),...span(a=>p(hub,a),171.4,backEnd,5),...span(a=>p(backR,a),backEnd,165,3),sideIn,...[...barIn].reverse()]
+export const sideIn=[29.67,-266.3],sideOut=[29.67,-266.59],backEnd=126
+// 奥の台の縁（角度, 半径）と、その下のワイン庫2台（扉の中央, 右へ向かう角度）。摩訪03の縁、棚の線、床に接する台座の線から求めた。146度より先は写っていないので同じ半径で続ける。
+const back=[[126,2.97],[146.2,2.98],[148.4,3.02],[151.3,3.06],[155.9,3.11],[158.9,3.14],[163.3,3.17],[167.8,3.21]]
+export const backR=a=>{let i=1;while(i<back.length-1&&a>back[i][0])i++;const [m,r]=back[i-1],[n,s]=back[i];return r+(s-r)*(a-m)/(n-m)}
+export const coolers=[[[29.8825,-265.959],59.7],[[30.306,-265.372],43.4]].map(([m,a])=>({m,a,at:(u,d=0)=>[m[0]+Math.cos(a*rad)*u-Math.sin(a*rad)*d,m[1]+Math.sin(a*rad)*u+Math.cos(a*rad)*d]}))
+export const barTop=[...span(a=>p(barOut,a),barEnd,173.6,3),barCorner,sideOut,p(hub,174.4),...span(a=>p(hub,a),171.4,backEnd,5),...span(a=>p(backR(a),a),backEnd,167,2.5),sideIn,...[...barIn].reverse()]
 // 従業員側への口。実物の仕切りは写っていないため、床の境だけを歩行の止めにする。
 export const staff=4.05
 
 // 長椅子。[背の中央, 座る人の向き]。六台とも、右端だけ背が巻き込む同じ形。
-export const sofas=[[[28.41,-261.81],[-.171,-.985]],[[27.19,-263.44],[.324,.946]],[[26.58,-263.32],[-.239,-.971]],[[26.62,-265],[-.486,.874]],[[26.58,-265.16],[.498,-.867]],[[27.81,-267.92],[-.273,.962]]]
+export const sofas=[[[28.39,-261.81],[-.335,-.942]],[[27.07,-263.43],[.408,.913]],[[26.58,-263.32],[-.239,-.971]],[[26.62,-265],[-.486,.874]],[[26.58,-265.16],[.498,-.867]],[[27.81,-267.92],[-.273,.962]]]
   .map(([m,n])=>{const l=Math.hypot(...n),[a,b]=[n[0]/l,n[1]/l];return {m,n:[a,b],r:[-b,a]}})
 export const place=(s,u,t)=>[s.m[0]+s.r[0]*u+s.n[0]*t,s.m[1]+s.r[1]*u+s.n[1]*t]
 export const tables=[[27.38,-262.44],[27.55,-264.76],[27.12,-265.99]],tableR=.265,tableH=.49
 // くさび形の壁の前の細い卓と、上階への階段を閉じる帯。
-const w=[(P2[0]-P1[0]),(P2[1]-P1[1])],wl=Math.hypot(...w),wt=[w[0]/wl,w[1]/wl],wn=[-wt[1],wt[0]]
-const inward=(core[0]-P1[0])*wn[0]+(core[1]-P1[1])*wn[1]>0?wn:[-wn[0],-wn[1]]
-export const wedge=(u,d=0)=>[P1[0]+wt[0]*u+inward[0]*d,P1[1]+wt[1]*u+inward[1]*d]
-export const wedgeAngle=Math.atan2(wt[1],wt[0])/rad,console3={a:.13,b:.87,d:.34,y:6.58}
+const face=p(4.28,191.5),w=[P2[0]-face[0],P2[1]-face[1]],wl=Math.hypot(...w),wt=[w[0]/wl,w[1]/wl],wn=[-wt[1],wt[0]]
+const inward=(core[0]-face[0])*wn[0]+(core[1]-face[1])*wn[1]>0?wn:[-wn[0],-wn[1]]
+export const wedge=(u,d=0)=>[face[0]+wt[0]*u+inward[0]*d,face[1]+wt[1]*u+inward[1]*d]
+export const wedgeAngle=Math.atan2(wt[1],wt[0])/rad,console3={a:.17,b:.87,d:.34,y:6.586}
 export const belt=[[29.56,-269.0],[29.98,-269.28]]
 // テレビの壁。uは角P1から硝子へ、dは客席側へ。
 export const tv=(u,d=0)=>{const a=T1[0]-P1[0],b=T1[1]-P1[1],l=Math.hypot(a,b);return [P1[0]+(a*u+b*d)/l,P1[1]+(b*u-a*d)/l]}
@@ -131,8 +136,8 @@ export function elevator(){
 const glass=span(a=>q(pane,a),from,to,4)
 const lobby=span(a=>p(3.9,a),219.8,east,4),inner=span(a=>p(hub,a),east,174.4,5)
 const rim=span(a=>p(barOut,a),173.6,barEnd,3),guard=span(a=>p(staff,a),barEnd,121,4)
-export const room=[...glass,T1,P1,P2,...lobby,...inner,sideOut,barCorner,...rim,...guard,p(staff,120.2),P3]
-const walls=[[...glass,T1,P1,P2,...lobby,p(hub,east)],[p(hub,east),...inner,sideOut,barCorner,...rim,[29.5,-265.17]],[p(staff,120.2),P3,q(pane,from)]]
+export const room=[...glass,T1,P1,P0,P2,...lobby,...inner,sideOut,barCorner,...rim,...guard,p(staff,120.2),P3]
+const walls=[[...glass,T1,P1,P0,P2,...lobby,p(hub,east)],[p(hub,east),...inner,sideOut,barCorner,...rim,[29.5,-265.17]],[p(staff,120.2),P3,q(pane,from)]]
 // 座った人の足元。立って通れる幅がなく、歩く人は入れない。[一端, 他端, 半径]
 // 一つ目は一台目・二台目の長椅子と円卓、硝子に囲まれた所。円卓の両脇は写真で広い側でも約0.3m。二つ目は三台目と四台目の向かい合わせから硝子際まで。
 export const footwells=[[[26.35,-262.85],[27.3,-262],.42],[[25.72,-264.2],[26.35,-264.17],.42],[[25.72,-264.2],[25.72,-264.2],.75]]

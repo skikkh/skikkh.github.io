@@ -6,7 +6,7 @@ import {showcase,glassesTray,spotCooler,telephones,touchStation,chiller,noticeSt
 const wall=0x474751,black=0x121216,trim=0x1d1d22,leaf=0xc9c9d2,frame=0x8b8b94
 export const top=2.42
 // 外壁の開口。棟、面（南0・東1・北2・西3）、棟の座標での始端と終端
-export const doors=[[0,2,-7.5,-3.05],[0,2,2.95,6.65],[1,0,-6.3,-2.1],[1,1,4.98,8.2],[2,3,-7.7,-5.4],[2,2,5.6,7.5]]
+export const doors=[[0,2,-7.5,-3.05],[0,2,2.95,6.65],[1,0,-6.3,-2.1],[1,1,4.98,8.2],[2,3,-7.7,-5.4],[2,2,5.38,7.48,2.55]]
 export const paths={
   ab:{west:[[394.62,-180.4],[395.94,-172.63]],east:[[399.97,-178.5],[400.88,-173.12]],roof:2.55},
   bc:{west:[[410.94,-176.15],[415.51,-172.33]],east:[[412.44,-180.37],[418.21,-175.55]],roof:2.39}
@@ -43,6 +43,17 @@ function door(k,u,v,deg,w=.93){
       k.box(w-.16,w-.105,.80,.87,s*.026-.004,s*.026+.004,0x222226,6)
     }
     k.bar([.06,top-.10,.045],[.42,top-.10,.045],.018,0x77777d,6,6)
+  })
+}
+// 出口の戸。白く、縦長の窓は片方だけ、取っ手は細い銀の棒（公式VR 159番）。
+function exitDoor(k,u,v,deg,w,glass){
+  k.turned(u,v,deg,()=>{
+    k.box(0,w,F+.01,2.53,-.022,.022,0xe2e0da)
+    for(const s of [-1,1]){
+      if(glass)k.box(w-.30,w-.16,.45,1.56,s*.023-.002,s*.023+.002,0x111114,6)
+      k.bar([w-.09,.54,s*.062],[w-.09,1.37,s*.062],.012,0x9a9a9e,6,8)
+      for(const y of [.66,1.25])k.bar([w-.09,y,0],[w-.09,y,s*.062],.009,0x9a9a9e,6,6)
+    }
   })
 }
 // 棒状の灯具。発光粒が一列に並ぶ。
@@ -222,8 +233,8 @@ function third(k,g){
   // 東の通路と出口
   run(k,'v',-4.95,-2.9,4.95,5.1,Y,e);run(k,'v',-4.9,-2.8,2.95,3.1,Y,e);run(k,'v',-7.5,-4.9,2.75,2.9,Y,e);run(k,'u',5.0,7.6,-4.95,-4.8,Y,e)
   run(k,'v',-7.96,7.9,7.6,7.9,Y,e);k.plate(2.9,7.6,-7.5,-4.9,3.4,0x202026);k.plate(3.05,5,-4.9,-2.9,3.4,0x202026)
-  run(k,'u',5.3,7.9,-7.28,-7.12,Y,e,[[5.6,7.5,top]]);k.box(5.48,5.6,0,Y,-7.96,-7.12,e);k.box(7.5,7.6,0,top,-7.96,-7.2,frame);k.box(5.48,7.6,top,top+.12,-7.96,-7.2,frame)
-  door(k,5.62,-7.30,-82,.92);door(k,7.48,-7.30,-98,.92)
+  run(k,'u',5.3,7.9,-7.28,-7.12,Y,e,[[5.38,7.48,2.55]]);k.box(5.3,5.38,0,2.55,-7.99,-7.12,0xe2e0da);k.box(7.48,7.6,0,2.55,-7.99,-7.12,0xe2e0da);k.box(5.3,7.6,2.55,2.67,-7.99,-7.12,0xe2e0da)
+  exitDoor(k,5.40,-7.14,-84,1.03,false);exitDoor(k,7.46,-7.14,-96,1.03,true)
   for(const [u,v,d]of [[-6.4,-6.2,90],[-4.4,-6.2,90],[-4.0,-3.9,0],[4.0,-3.9,0],[4.2,-6.2,90],[6.4,-6.2,90]])lineLamp(k,u,v,d,3.32,.5)
   run(k,'u',-7.9,7.9,7.6,7.75,Y,e)
   // 三方の投影面。収納の前まで続く。
@@ -278,13 +289,33 @@ function awning(k,{west,east,roof},cloth=0xdcdeda){
 export const tables=[2.2,4.5].map(u=>({u,v:-.52,frame:along(...paths.ab.west)}))
 
 function corner(k,g){
-  // 事務所棟の外側。測量した四隅と高さに合わせ、写真で見える南面だけを細かくする。
+  // 事務所棟の外側。測量した四隅と高さに合わせ、写真で見える南と東の面を細かくする。北と西は写真が無い。
   const L=office.length,H=6.1,D=13.8,ink=0xe6e5e0
   k.quad([0,0,0],[L,0,0],[L,H,0],[0,H,0],ink,12);k.quad([0,0,-D],[L,0,-D],[L,H,-D],[0,H,-D],ink,12)
   for(const u of [0,L])k.quad([u,0,0],[u,0,-D],[u,H,-D],[u,H,0],ink,12)
   k.quad([0,H,0],[L,H,0],[L,H,-D],[0,H,-D],0xc8c8c4,12)
   for(let i=0;i<=15;i++)k.box(i*L/15-.018,i*L/15+.018,.12,H-.12,0,.018,0xd3d2cd,12)
   k.box(0,L,H-.16,H+.06,0,.06,0xd8d7d2,12);k.box(0,L,3.02,3.12,0,.03,0xd3d2cd,12);k.box(0,L,0,.12,0,.03,0x8b8a86,12)
+  // 通りに面した東の面。実写159-4を元の細かさで見ると、二階建てのユニット2つで、南が板6枚、北が板8枚。境は南の角から5.98m。
+  // 境に柱が2本並び、上端、中段、足元に梁。板の合わせ目は細い目板で、両脇に影の線が出る。
+  {
+    const half=5.98,post=.25,gap=.03,seam=0xaeaaa3,cover=0xe0ded8,frame=0xe4e3dd
+    const slab=(v,V,y,Y,out,c)=>k.box(L,L+out,y,Y,Math.min(v,V),Math.max(v,V),c,12)
+    for(const [from,to,n]of [[0,-half+gap/2,6],[-half-gap/2,-D,8]]){
+      const w=(from-to-2*post)/n
+      slab(from,from-post,.12,H,.03,frame);slab(to+post,to,.12,H,.03,frame)
+      for(const [y,Y]of [[.0,.14],[2.9,3.2],[H-.27,H]])slab(from-post,to+post,y,Y,.03,frame)
+      for(const y of [2.89,3.2,H-.28,.14])slab(from-post,to+post,y,y+.012,.004,seam)
+      for(let i=0;i<=n;i++){
+        const v=from-post-i*w,half=i&&i<n?.025:0
+        if(half)slab(v-half,v+half,.14,H-.27,.012,cover)
+        for(const e of half?[-half-.006,half+.006]:[0])slab(v+e-.006,v+e+.006,.14,H-.27,.004,seam)
+      }
+    }
+    slab(-half+gap/2,-half-gap/2,.12,H,.002,0x8f8c86)
+    // 柱の足元の連結金具の穴
+    for(const v of [-half+.14,-half-.14])for(const y of [3.25,3.33])slab(v-.035,v+.035,y,y+.045,.034,0x55524e)
+  }
   k.bar([2.05,.1,.075],[2.05,H-.1,.075],.038,0xe2e1dc,12,10);for(const y of [.7,2.2,3.7,5.2])k.box(2.0,2.1,y,y+.03,0,.08,0xb9b8b4,6)
   k.box(.38,1.84,.92,2.12,.012,.05,0xb7b8b6,6);k.quad([.44,.98,.052],[1.78,.98,.052],[1.78,2.06,.052],[.44,2.06,.052],0xd9d3c4,12)
   for(let i=0;i<14;i++)k.box(.45+i*.095,.49+i*.095,.99,2.05,.052,.058,0xc9c2b2,12)

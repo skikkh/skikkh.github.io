@@ -128,8 +128,8 @@ export function gardenFrames(meshes,light,mobile=false,low=[]){
             float blur=smoothstep(8.,31.,dist);
             leaf=mix(leaf,.183+.291*leaf,blur*.86);
             fixtures=vec3(1.28,1.04,.32)*washUp*(.034+.923*leaf);
-          }else if(P.y>3.2&&P.y<11.4){
-            fixtures=mix(fixtures,vec3(.141,.142,.116)*(.32+base),smoothstep(.31,.68,base.g));
+          }else if(P.y>3.2&&P.y<11.4||P.y<=3.2&&n.z<-.25&&abs(n.y)<.35&&P.x<-221.6&&P.z<-168.){ // 裏の壁は床まで同じ板。1階だけ正面の店の灯りを受けて光っていた
+            fixtures=mix(fixtures,vec3(.141,.142,.116)*(.32+base),max(smoothstep(.31,.68,base.g),P.z<-168.&&n.z<-.25||P.z<-176.&&P.x>-224.5?1.:0.));
           }else if(P.y<3.3){
             vec2 rel=P.xz-vec2(-236.74,-149.19);
             float u=dot(rel,vec2(.657609,.753357));

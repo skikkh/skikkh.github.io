@@ -1,6 +1,7 @@
 // 会場内コンビニの什器・商品・看板・ガラス。店に近づいたときだけ convenience.js から読む。
 // three と共通シェーダーは呼び出し側から受け取り、ここでは取得しない。
 // 座標は店先の左端が原点。x は右、y は上、d は室内への奥行き（m）。
+import {pen} from './outline-share.js'
 const tau=Math.PI*2
 export const jp='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
 export const latin='Arial,"Helvetica Neue","Hiragino Sans",sans-serif'
@@ -9,7 +10,7 @@ export const latin='Arial,"Helvetica Neue","Hiragino Sans",sans-serif'
 function printPage(T,mobile,side=2048){
  const canvas=document.createElement('canvas'),k=mobile?.5:1
  canvas.width=canvas.height=side*k
- const c=canvas.getContext('2d'),cells={}
+ const c=pen(canvas.getContext('2d')),cells={}
  c.scale(k,k)
  let x=4,y=4,line=0
  function cell(name,w,h,draw){

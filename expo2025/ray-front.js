@@ -1,3 +1,4 @@
+import {record,within} from './ext-l-ink.js'
 import {displayRow,local,shopNorth} from './ray-plan.js'
 // 075 E12 57-0。1階の窓際。正面を見て右向きがu。奥行tは z−.06235*u。
 import * as T from './lib/three.module.min.js'
@@ -60,7 +61,7 @@ export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
    const p=(a,b)=>shop(x-.0325,v+a*.8,y+.093+b*.8)
    quad(p(-.03,-.012),p(.03,-.012),p(.03,.012),p(-.03,.012),0xeff1de)
   }
-  // 来場記3-02。上り切ったドアの左右で大きさの異なる２枚。小紙の未読行は濃淡のみ。
+  // 来場記3-02。上り切ったドアの左右で大きさの異なる２枚。小紙の字は読めないため描かない（未確認）。
   // ray-steps の s,t を用い、開いた建具のガラス面と金物、紙の位置を揃える。
   mark(8)
   // 扉は平面図のとおり建物の壁面に平行。開いた両扉の硝子と紙は同じ寸法で新しい建具へ移す。
@@ -80,10 +81,7 @@ export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
       const centre=p(y+.072,mid+.093,d*1.7)
       quad(centre,dot(j),dot(j+1),centre,0x66817e)
      }
-     for(let i=0;i<3;i++)note(y+.04+i*.025,y+.046+i*.025,mid-.124+i*.013,mid+.024,d*1.7,0x969590)
-    }else{
-     note(y+.081,y+.098,mid-.078,mid+.078,d*1.7,0x6492ac)
-     for(let i=0;i<2;i++)note(y+.033+i*.018,y+.038+i*.018,mid-.047+i*.014,mid+.054,d*1.7,0x7a8488)
+
     }
    }
    // 上寄りの白い機器とドアクローザー。ラベルの印刷は写真でも未判読。
@@ -104,7 +102,7 @@ export function rayFinish(g,m,info){
   // 納入写真の胴の社名・年。図案や細かい行の代作なし。
   const cv=document.createElement('canvas')
   cv.width=640;cv.height=320
-  const ctx=cv.getContext('2d')
+  const ctx=record(cv)
   ctx.fillStyle='#000';ctx.fillRect(0,0,640,320)
   ctx.fillStyle='#f00';ctx.textAlign='center'
   ctx.font='italic 900 56px Arial,sans-serif'
@@ -119,7 +117,7 @@ export function rayFinish(g,m,info){
   ctx.font='italic 700 25px Georgia,serif'
   ctx.fillText('Coca-Cola',576,307,119)
   // 階段脇の固定案内は、来場記２件で行と文言を突き合わせた。既存文字の赤と同じ領域の緑を使う。
-  ctx.globalCompositeOperation='lighter'
+  // 赤の字と緑の字は、塗る時に足し合わせる。
   ctx.fillStyle='#0f0'
   ctx.font='500 34px "Hiragino Kaku Gothic ProN",sans-serif'
   ctx.fillText('ラウンジ＆ダイニング',320,39,366)
@@ -132,7 +130,6 @@ export function rayFinish(g,m,info){
   ctx.font='500 28px "Hiragino Kaku Gothic ProN",sans-serif'
   ctx.fillText('エレベーターをお使いいただき',93,265,423)
   ctx.fillText('2F へお越しください',93,300,364)
-  ctx.globalCompositeOperation='source-over'
   const label=new T.CanvasTexture(cv)
   m.addEventListener('dispose',()=>{label.dispose();cv.width=cv.height=1})
   m.uniforms.rayCase={value:label}
@@ -283,6 +280,7 @@ export function rayFinish(g,m,info){
     }
   }
   `+tag)
+  within(m,'rayCase',cv,{add:true})
 }
 
 // E12の窓は、背面の実際の物体が見える半透明面として描画する。

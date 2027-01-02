@@ -1,8 +1,12 @@
+import {pen2d,inked,follow} from './ext-l-ink.js'
 import {rangePrint} from './east-plaza-posts.js'
 import {draw as drawFlag} from './approach-flags.js'
+import {commonsDFront} from './ext-f-walls.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
+import {commonsFPaint,commonsFParts} from './ext-d-commons-f.js'
 import {vert,varying,air,shade} from './light.js'
+import {slateMaterial} from './ext-e-commons-a.js'
 
 // パネルの裏にあるたすき掛けと戸枠を見せる。鏡面には現在時刻の空を使う。
 function glass(light){
@@ -135,7 +139,7 @@ export async function commonsFront(scene,light,low,mobile){
       if(any(isnan(result))`)
     return mat
   }
-  const eastWall=bounce(light.material(10,null,[1,1,1],true))
+  const eastWall=slateMaterial(bounce(light.material(10,null,[1,1,1],true)))
   // 共4、会期映像 k8ZdfuPFPtY 607.46秒。Dの旗と灰色の扉で見える軒下の反射光。
   // Dの独立メッシュだけに割り当て、ガラス自体や他の館には適用しない。
   const southWall=light.material(10,null,[1,1,1],true)
@@ -151,6 +155,7 @@ export async function commonsFront(scene,light,low,mobile){
     indirectD+=lowerD*backD*vec3(.39,.445,.5);
     result+=indirectD*duskD;
     if(any(isnan(result))`)
+  commonsDFront(southWall)
   return function attach(s,block,letters){
     const site=entries.find(e=>e.key===s.key&&e.group===s.group)
     if(!site)return
@@ -238,6 +243,8 @@ export async function commonsFront(scene,light,low,mobile){
       if(site.id==='B'&&type===0){
         const ends=[]
         for(let i=0;i<n;i++){
+          // 角の柱の足元。31cmの箱を、実写62のとおり厚さ5cmの板へ。
+          if(Math.abs(xyz[3*i+1]-.309)<.004&&xyz[3*i]<-1.55&&xyz[3*i]>-1.9&&xyz[3*i+2]>1.5&&xyz[3*i+2]<2)xyz[3*i+1]=.05
           // 既設の額の内板の出を14mmから3mmへ。読めない紙面は加えない。
           if(rgb[3*i]===88&&rgb[3*i+1]===95&&rgb[3*i+2]===104&&
              Math.abs(xyz[3*i]-2.02)<.37&&Math.abs(xyz[3*i+1]-1.391)<.215&&xyz[3*i+2]>.06){
@@ -257,6 +264,7 @@ export async function commonsFront(scene,light,low,mobile){
       if(site.id==='B'&&type===2&&n===168){
         for(let i=0;i<n;i++)if(rgb[3*i]===48&&rgb[3*i+2]===67)rgb[3*i+2]=128
       }
+      if(site.id==='F'&&type===0)commonsFPaint(rgb,xyz)
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.BufferAttribute(xyz,3))
       g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
@@ -353,6 +361,7 @@ export async function commonsFront(scene,light,low,mobile){
     }
     if(site.id==='F'||site.id==='E')upperLights(s,site.id==='F')
     if(site.id==='F'){
+      commonsFParts(front,steel,s)
       block(2.164,-15.506,0,0)
       for(const u of [.64,5.09,9.624,15.58]){
         const x=2.16431-.138223*u-.990401*2.575,z=-15.50612+.990401*u-.138223*2.575
@@ -383,7 +392,7 @@ export async function commonsFront(scene,light,low,mobile){
 function commonsPaper(scale){
   const c=document.createElement('canvas')
   c.width=512*scale;c.height=1024*scale
-  const g=c.getContext('2d')
+  const g=pen2d(c)
   g.scale(scale,scale)
   const blue='#125fae',red='#d12639',paper='#fbfaf9',ink='#131522'
   g.fillStyle=paper;g.fillRect(0,0,512,1024)
@@ -552,7 +561,7 @@ function commonsEast(s,front,block){
     const scale=dist<(last>1?4.5:3.25)?(compact?2:3):1
     if(scale===last)return
     if(last)tex.dispose()
-    tex.image=commonsPaper(scale)
+    tex.image=inked(mat,tex,()=>commonsPaper(scale));follow(mat,tex)
     tex.anisotropy=compact?4:8
     tex.needsUpdate=true
     last=scale
@@ -593,7 +602,7 @@ const eastPaper=[
 function expoDoorSheet(scale){
  const sheet=document.createElement('canvas')
  sheet.width=1152*scale;sheet.height=1024*scale
- const c=sheet.getContext('2d')
+ const c=pen2d(sheet)
  c.scale(scale,scale)
  const blue='#006bb1',sea='#00528c',red='#e71933',ink='#282832',grey='#e0e7ea',white='#fff'
  const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
@@ -808,15 +817,13 @@ function expoDoorSheet(scale){
  page(11,242,()=>{
   wave()
   // 閉じた扉の下端の紙。題字と赤い行の濃淡の幅だけを退避。
-  path('M50 30H193V37H50Z M23 50H77V59H23Z M82 50H182V58H82Z M188 51H219V59H188Z M39 72H93V79H39Z M99 72H206V81H99Z M69 97H178V102H69Z',sea+'ab')
-  path('M53 120H116V135H53Z M121 124H132V128H121Z M138 119H187V135H138Z',red+'bf')
+  // 題字と赤い行は読めないため描かない（未確認）。
  })
  page(12,242,()=>{
   path('M2 33Q26 0 79 16V0H5Z','#7ea73a')
   path('M3 59Q19 52 21 28Q8 31 3 59Z',red)
   path('M174 165Q219 135 239 98V164Z',blue)
   print('GREEN×EXPO 2027',29,28,132,13,sea)
-  path('M164 28H209V42H164Z M72 53H98V58H72Z M101 53H145V58H101Z M147 53H163V58H147Z M52 63H190V67H52Z M33 149H155V154H33Z',ink+'95')
   disk(81,99,15,'#8db341');disk(76,94,7,'#ee6278')
   path('M62 95Q80 117 101 97Q76 104 68 90Z',blue)
   print('EXPO',70,121,22,6);print('2027',70,130,22,6)
@@ -828,13 +835,11 @@ function expoDoorSheet(scale){
   rect(28,24,78,157,'#9c9e9d')
   rect(30,26,75,153,'#898b8a')
   rect(55,160,22,4,'#b1b2b2')
-  // 灰色の蓋の上の和英二段。内容未確認。
-  for(const x of [10,23,36,49])rect(x,4,10,11,'#c6c8c6')
-  rect(10,17,32,4,grey);rect(44,17,19,4,grey)
+  // 灰色の蓋の上の和英二段は、写真で読めないため描かない（未確認）。
  })
  page(14,242,()=>{
   wave()
-  path('M44 41H78V52H44Z M80 41H196V55H80Z M36 70H110V80H36Z M118 71H210V83H118Z M51 99H72V108H51Z M78 99H164V108H78Z M167 99H195V109H167Z M27 133H205V139H27Z',ink+'b1')
+  // 波の図の下の数行は、写真で読めないため描かない（未確認）。
  })
  return sheet
 }
@@ -985,7 +990,7 @@ function commonsEBoard(c,line){
 function commonsSheet(scale,code){
  const sheet=document.createElement('canvas')
  sheet.width=256*scale;sheet.height=1024*scale
- const c=sheet.getContext('2d')
+ const c=pen2d(sheet)
  c.scale(scale,scale)
  c.fillStyle='#fafaf9';c.fillRect(0,0,256,1024)
  function line(t,x,y,w,h,weight=600,col='#242632'){

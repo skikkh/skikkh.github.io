@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 import {road,walk,stand,connection,guidingLines} from './terminal-edges.js'
 // 西ゲート座標。51357380、51357381と団体受入マニュアル6頁。
 // タクシー専用路と外周道路は各既存面を使う。
@@ -237,7 +238,7 @@ function secondTentNumbers229(parent){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(idx);g.computeVertexNormals()
-  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+  const tex=new T.Texture(),mat=follow(light.material(10,tex,[1,1,1]),tex)
   mat.side=T.FrontSide
   const mesh=new T.Mesh(g,mat)
   mesh.name='第2・団体集合の土台番号'
@@ -245,7 +246,7 @@ function secondTentNumbers229(parent){
    if(m!==mat||tex.image)return
    const page=document.createElement('canvas')
    page.width=924;page.height=144
-   const ctx=page.getContext('2d',{alpha:false})
+   const ctx=record(page,page.getContext('2d',{alpha:false}))
    ctx.scale(1.5,1.5)
    ctx.fillStyle='#f0f0eb';ctx.fillRect(0,0,616,96)
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#24282d'

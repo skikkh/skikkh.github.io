@@ -1190,7 +1190,7 @@ function gallery({box,rod,quad,sign,ball,plate,board}){
  box(11.158,4.20,2.546,9.996,.24,8.05,dark)
  box(17.846,4.2,3.519,3.383,.24,6.106,dark)
  box(16.454,4.2,-.538,.656,.24,2.005,dark)
- box(12.91,7.557,1.265,13.372,.153,10.83,dark)
+ box(12.897,7.557,1.265,13.346,.153,10.83,dark)
  for(const [x,z,w,d] of [[12.87,6.606,13.24,.128],[19.43,1.27,.12,10.73],[11.438,-1.527,10.37,.097],[9.632,-.02,.114,3.067],[11.477,1.388,3.609,.138],[13.265,-.05,.102,2.913],[16.52,-.52,.13,2.103],[6.38,3.99,.14,5.53]]){
    box(x,5.92,z,w,3.26,d,dark,6)
  }
@@ -1702,15 +1702,7 @@ function eventSpace({box,rod,ball}){
  }
 }
 function garden({quad,rod,box,ball,pebble}){
- // 正面の樹木は既設。板の木口を見せ、支脚は曲げた黒鋼のコの字。
- for(const [a,b,t] of forecourt){
-   const piece=(u,y,v,w,h,d,c,k=0)=>box(a+u*cos(t)-v*sin(t),y,b+u*sin(t)+v*cos(t),w,h,d,c,k,0,t)
-   for(let j=0;j<4;j++)piece(0,.398,.122*(j-1.5),1.88,.075,.114,[0xe2bc86,0xd6aa75,0xdebb89,0xe2b680][j],1)
-   for(const u of [-.792,.792]){
-     for(const v of [-.192,.192])piece(u,.184,v,.066,.338,.044,0x333639)
-     for(const y of [.025,.349])piece(u,y,0,.068,.024,.427,0x292b31)
-   }
- }
+ // 前庭の長椅子3台は ext-dutch-shades.js が共通の型で描く。ここでは通れない所（forecourt）だけを持つ。
  // 会期後半に見える待機列の角型日傘。支柱は石の縁の外。下を歩けるよう中央の支柱は置かない。
  for(const [j,x] of shades.entries()){
    const frame=0x292831,Z=10.634,high=2.625+.024*sin(j*2.6)

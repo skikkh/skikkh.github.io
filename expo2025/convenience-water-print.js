@@ -1,7 +1,8 @@
-// ウォータープラザ店の棟だけで使う印刷面。公式VR Shinpo-30 で読めた文字だけを書き、読めない所は線の濃淡に留める。
-import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=171a'
-import {css,upper} from './convenience-water-shell.js?v=230a'
-const lines=(c,x,y,w,h,n,color)=>{for(let i=0;i<n;i++)fill(c,x,y+h*i/n,w*(i%3===2?.72:1),h/n*.42,color)}
+// ウォータープラザ店の棟だけで使う印刷面。公式VR Shinpo-30 で読めた文字だけを書き、読めない所は地だけにする。
+import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=0dacb4685f'
+import {css,upper} from './convenience-water-shell.js?v=621786c3d1'
+// 読めない文は描かない。呼ぶ側の行は、位置の控え（未確認）。
+const lines=()=>{}
 const arrow=(c,x,y,s,color,width)=>{curve(c,[[x,y+s],[x+s,y]],color,width);curve(c,[[x+s*.3,y],[x+s,y],[x+s,y+s*.7]],color,width)}
 
 // 2階の幕。上は淡い水色、裾は緑から黄緑の丘。白い細線は立体で重ねる。
@@ -14,13 +15,12 @@ function curtain(c,w,h){
   c.fillStyle=g;c.fillRect(x,0,4.5,h)
  }
 }
-// 幕の前に浮く白い切文字。最初の漢字2字は読み取れないため、画数の濃さだけを置く。
+// 幕の前に浮く白い切文字。「レストラン」の前の漢字2字は読めないため描かない（未確認）。
 function suikuu(c,w,h){
  // 透明な所も白にしておき、縮小したときに字の縁が黒ずまないようにする。この薄さの地は描かれない。
  c.clearRect(0,0,w,h);fill(c,0,0,w,h,'rgba(255,255,255,.012)')
  const X=u=>(u-9.2)/1.48*w,Y=y=>(6.1-y)/1.05*h,m=h/1.05,white='#f4f8fa',grey='rgba(112,128,142,.62)'
  const put=(s,l,r,b,size,weight=600,face)=>{const o={align:'center',weight,max:(r-l)*m,...(face?{face}:{})},x=X((l+r)/2);words(c,s,x-.012*m,Y(b)-.004*m,size*m,grey,o);words(c,s,x,Y(b),size*m,white,o)}
- for(const l of [9.4,9.555])for(const [a,b,e,z] of [[0,.085,.11,.012],[.02,.05,.075,.012],[0,.012,.11,.012],[.012,.004,.012,.092],[.09,.004,.012,.092]]){fill(c,X(l+a)-.008*m,Y(5.95+b+z),e*m,z*m,'rgba(112,128,142,.3)');fill(c,X(l+a),Y(5.95+b+z),e*m,z*m,'rgba(244,248,250,.62)')}
  ;['レ','ス','ト','ラ','ン'].forEach((s,i)=>put(s,9.74+.156*i,9.86+.156*i,5.957,.125))
  put('水',9.28,9.77,5.415,.49,500);put('空',10.1,10.59,5.415,.49,500)
  ;[...'SUIKUU'].forEach((s,i)=>put(s,9.43+.176*i,9.57+.176*i,5.103,.17,600,latin))

@@ -56,8 +56,9 @@ vec3 fillLight(vec3 p,vec3 n,vec3 base){
 }
 // 会期中の同一敷材に共通の拡散色。日射、上屋、降雨、夜の照明は材質の後に評価。
 // 細粒と小割は共通の基色を使い、割付・粒・凹凸で区別する。
-const vec3 walkFine=vec3(.417,.457,.591);
-const vec3 walkBlock=walkFine;
+// 日中の実写 306・312・862 と大阪市の2025年の空中写真（X 320 より西）では、区域によらず無彩色に近い灰色。細粒は小割より明るい。
+const vec3 walkFine=vec3(.546,.539,.550);
+const vec3 walkBlock=vec3(.501,.494,.503);
 const vec3 ringFine=vec3(.663,.598,.558);
 vec2 gateUV(vec2 point,bool east){
  vec2 delta=point-(east?vec2(556.63,-147.41):vec2(-589.42,-286.1));
@@ -274,7 +275,7 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
  float ceiling=peak((h-.881)*7.);
  float fascia=smoothstep(.29,.57,h)*(1.-smoothstep(.96,1.,h));
  float opening=filament(u,1.52,4.);
- float bar=spacing(abs(dot(along,n.xz))>.83?v:u,4.64);
+ float bar=spacing(abs(dot(along,n.xz))>(id==102?.8945:.83)?v:u,4.64);
  float north=sat(dot(front,n.xz));
  float rise=peak(bar/(.237+.154*y));
  float low=peak((y-.561)*.548);

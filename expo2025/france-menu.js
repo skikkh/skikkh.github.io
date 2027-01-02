@@ -1,5 +1,6 @@
 // 地上の販売窓。価格は会期の店頭表示。手描きの紙面を窓、列と陳列札で共有する。
 import * as T from './lib/three.module.min.js'
+import {record,within} from './ext-l-ink.js'
 import {air,vert,varying,wrap} from './light.js'
 import {fixedPrint} from './static-memory.js'
 
@@ -21,19 +22,7 @@ const foods=[
  ['JANAT “JE T’AIME”','JANAT　ジュテーム','2,160',['いちごのフレーバーティー']],
  ['JANAT “POMME D’AMOUR” TEA','JANAT　ポムダムール','2,160',['焼きりんごのフレーバーティー']]
 ]
-// 読めない商品説明の箇所のみ、店頭写真の行位置と画線の濃淡を4階調で保存。
-// 各行を3段に分ける。全文の判読ができた札から foods の組版に戻す。
-const traces={
-  1:[82,92,'AECVVVVVpaYGAAAAAAAAAAAAAOT/v/qv/v8HAAAAAAAAAAAAAEBVAUUFEBQAAAAAAAAAAAAAAGRVVVCVVVVVppaqpRoAAAAAAPnvr/76+v/+67//+n8AAAAAAABBAVRUUBlVERVVUBUAAAAA'],
-  3:[85,109,'AAEAEAAAQVBRCmVVFVUAAAAAAGmpaqmqWuqmWqqqpaoAAAAAABBVFQEVAFQAAAQAAAAAAAAAAIVCBBSaBpE5QQABBAAAAAAAAO+Xna3vR+d+m21mXgEAAAAAAOoHCWibVuZ5RRQhRAAAAAAA'],
-  4:[83,107,'QKmqammlBgAAAAAAAAAAAAAAQP7/////GwAAAAAAAAAAAAAAAJWqaqlqAQAAAAAAAAAAAAAAAKlaAVVVqlZqAQAAAAAAAAAAQPm/mur///+/AQAAAAAAAAAAAJVWRVVVVVVVAAAAAAAAAAAA'],
-  6:[95,110,'AAAAAAAAAFT6v/77/wcAAAAAAAAAQFWVrvv//6uWagEAAAAAAKSZqq+qr6paVQAAAAAAAAAAAAAAAAAAUBmk7/+qqmoBAAAAAAAAUFWq6q76/69WVQUAAAAAAFBV5ar+q1qqWgYAAAAAAAAA'],
-  7:[94,119,'AQAAAAAAAEBVVf6qulqVagEAAAAAUAAAAND//////7+qrgEAAAAAAAAAAJCvqqqvpapWVQEAAFAVAAAAAKT6WlVVFaWuVWkFAJWqqlZVVf7/v1alFVRqBVUAAFWpqqpVVaq6qlVVBQAAAAAA'],
-  8:[76,88,102,116,'AQAAAAAAAADQVv76/+tvAAAAARAAAYBBVVDhv/7//+u/AQAAAFBVBUBFEACAarSqpQFVAQAAAAAAAKmBVbkGAAAAAAAAAAAAAFWAVvnWavkaAAAAAAAAAAAAQKlWFqSBFVAVAAAAAAAAAAAAAAAAAAAQQJUGFaSm/+ur+gIAAAAQQAG0qqpbqZWq/69WqQYAAEBlAAX0qlYWVUFW5RYAQAUAAFUQqYEGAAAAAAAAAAAAAAAAAOlS+UIGAAAAAAAAAAAAAAAAAJQClAEAAAAAAAAAAAAAAAAA'],
-  10:[89,101,116,'AAAFVAFFllpVZaoaAAAAAAAAAOSv/6vv/6qq+qtvAAAAAAAAAJBqpVZVVVEFVEEVAAAAAAAAAEBVVlWpqlq6KgAAAAAAAAAAQOn//6v+/6q/KgAAAAAAAAAAAFVWaVBVBVQFAAAAAAAAAAAAAFRVVgUAAAAAoGmAqkFlpRYAAP3//5sGEAAA9L7p/5FqqhYAAP6/6loFAAAAoGmVVVUVVQAA'],
-  11:[89,100,116,'AFAFAEBRkAFUAQABAAAAAAAAAPmvqurm+lb+quoPAAAAAAAAAFRVVVVUVQBtquoPAAAAAAAAUFVlVFUVUFBAAAAAAAAAAAAAkPq/qapa+ebmqwIAAAAAAAAAAEARFEBVZaGlpgEAAAAAAAAAQPqraRkABACeF2QBAFAABAAAgP+/vlpQWmXvr/6mFammawAAQKVaVQEQVVWuq76lWZbqawAA'],
-  12:[86,97,114,'AEABQEEBAAVAAAAAAAAAAAAAAJBWlaq6larlDwAAAAAAAAAAAAAAAFFkUGTlCgAAAAAAAAAAAGQFFVkFUAEAAAAAAAAAAAAAAJVGVf5vpaoBAAAAAAAAAAAAAAAAAFUZQFQBAAAAAAAAAAAAAP7/ur6qBEAAQEDWZm8KBAEFAKqqpb6qWVFVQIHrv/8vWWdaAAAAAFRBVAAFAEDlZ69rmqpa']
-}
+// 商品の説明のうち読めない行は描かない（未確認）。2026-12-30 L。
 const sections={
  bread:[0,0,724,1004],macaron:[730,0,724,1004],drink:[1460,0,580,819],
  gift:[0,1011,410,575],shake:[416,1011,205,285],ice:[416,1301,205,285],
@@ -46,7 +35,7 @@ const blue='#195191',red='#c72b47',ink='#192641',white='#fffeff'
 function layout(){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=2048
- const g=canvas.getContext('2d')
+ const g=record(canvas)
  g.lineCap=g.lineJoin='round'
  function zone(k,fn,bg=white){
    const [x,y,w,h]=sections[k]
@@ -238,12 +227,7 @@ function layout(){
    text('MACARON',10,60,22,116,red,800);text('CAMPAIGN',10,83,22,115,red,800)
    g.save();g.translate(118,77);g.rotate(.245)
    rect(0,0,19,22,'#d7d1c9');rect(2,2,14,13,'#42281e');rect(5,7,12,3,'#f4e9da');g.restore()
-   // 4行の項目はキャンペーン告知の画線。文字列は未確認。
-   const fine=atob('AAAAAAAAAAAAAAAAAAAAAABAAAAAHQAAAAAAAAAAAAAAAAAAAAAAABAAAEAvAAQREBAAAAAAAAAAAAAAAAAAYAAAQB8ABXU5Z2VYgkUAAAAAAAAAAAAAVAQQLwAAEhEUVWlB2VlVmmkhIFIDAACAARALAAAAAAAAAABARFBFaWVy1xcAAAAAAAcAAAAAAAAAAAAAAAAAARGmFwAUAAAABwAAAAAAAAAAAAAAAAAAAAAAAFQEAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWEQERBEFAAAAAAAAAAAAAAAAAAAAAAFYXVlZem/WQQFUSoAAAAAAAAAAAAAAAQQEBRV2K7ZWVm2vwAAAAAAAAAAAAAAAAAAAAAABEBQRKG/AAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFEAEiQFQGAAAAAAAAAAAAAAAAAAAAAAVlZTeRZBtRRAEFEQAAAAAAAAAAAAAAABAQAUBUG6EEERkZUUCEEAEAAAAAAAAAAAAAAAAFAAAQBAhhRYAkVgQYVRQBEQAAAAAAAAAAAAAAAABAQBBRRFyW+FJ/AAAAAAAAAAAAAAAAAAAAAAAABESUkr8Fu2tREAAAAAAAAAAAAAAAAAAAAAAAJUb/v5N4YHilE0FAAQAAAAAAAAAAAAAAAKV7UmRguPpnV+nvSUBVAQAAAAAAAAAAAAAAAAAQZRNB1d+d0OuZWSERRQAAAAAAAAAAAAAAAAAARURQlllZtWalZREAAAAAAAAAAAAAAAAAAAAABABQEWBhEQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKQaAAAAAAAAABQAAAAAAAAAAAAAAABAWr0AAAAAAABUlQEAAAAAAAAAAAAAAJBVuQIAAAAAUAUACgAAAAAAAAAAAA==')
-   for(let i=0;i<fine.length*4;i++){
-     const a=fine.charCodeAt(i>>2)>>(i%4*2)&3
-     if(a)rect(9+(i%92)*1.456,94+Math.floor(i/92)*1.285,1.46,1.29,'rgba(25,38,65,'+(.2*a)+')')
-   }
+   // 告知の4行は読めないため描かない（未確認）。
    for(let k=0;k<13;k++){
      const x=9+k%5*33+(k>=5&&k<10?-6:1),y=151+Math.floor(k/5)*24
      g.save();g.translate(x,y);g.rotate(.64*Math.sin(k*9))
@@ -293,13 +277,6 @@ function layout(){
      g.restore()
    }
    if(body)body.forEach((t,j)=>text(t,14,(i===1?106:74)+j*13,i>=13?12:9.5,222,ink,500))
-   if(traces[i]){
-     const rows=traces[i],levels=atob(rows[rows.length-1])
-     for(let j=0;j<levels.length*4;j++){
-       const tone=levels.charCodeAt(j>>2)>>(j%4*2)&3
-       if(tone)rect(11+j%72*3.08,rows[Math.floor(j/216)]-4+Math.floor(j/72)%3*3,3.1,3.02,'rgba(25,38,65,'+(.165*tone)+')')
-     }
-   }
    if(i<=5||i===9){
      text('ALLERGEN',13,142,8,47,ink,500)
      g.save();g.translate(76,145)
@@ -354,7 +331,11 @@ export function printed(root,light){
        }`})
    const m=new T.Mesh(geo,mat)
    m.name='パンと菓子の値札・メニュー・待ち列の案内'
-   m.onBeforeRender=()=>{if(!paper.value)paper.value=layout()}
+   m.onBeforeRender=()=>{
+     if(paper.value)return
+     paper.value=layout()
+     if(!mat.userData.ink){mat.userData.ink=true;within(mat,'paper',paper.value.image)}
+   }
    root.add(m)
  }
  function release(){

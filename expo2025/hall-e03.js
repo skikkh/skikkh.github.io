@@ -96,7 +96,7 @@ const faceAt=(f,side,w,d)=>[[w,d],[d,-w],[-w,-d],[-d,w]][side]
 function facade(light){
   const xyz=[],nor=[],rgb=[],uv=[],ids=[]
   const sides=new Map()
-  for(const [w,f,a,b]of doors){const key=w+'/'+f;if(!sides.has(key))sides.set(key,{w,f,holes:[]});sides.get(key).holes.push(f===2?[-b,-a]:f===1?[-b,-a]:[a,b])}
+  for(const [w,f,a,b,t=top]of doors){const key=w+'/'+f;if(!sides.has(key))sides.set(key,{w,f,holes:[]});sides.get(key).holes.push(f===2?[-b,-a,t]:f===1?[-b,-a,t]:[a,b,t])}
   for(const {w,f,holes}of sides.values()){
     const o=wings[w],n=[0,1,2,3].map(i=>[[0,1],[1,0],[0,-1],[-1,0]][i])[f]
     const N=[n[0]*o.c-n[1]*o.s,0,n[0]*o.s+n[1]*o.c]
@@ -108,7 +108,7 @@ function facade(light){
     }
     holes.sort((a,b)=>a[0]-b[0])
     let s=-o.h
-    for(const [a,b]of holes){rect(s,a,0,o.H);rect(a,b,top,o.H);s=b}
+    for(const [a,b,t]of holes){rect(s,a,0,o.H);rect(a,b,t,o.H);s=b}
     rect(s,o.h,0,o.H)
   }
   const g=new T.BufferGeometry()

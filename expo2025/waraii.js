@@ -3,6 +3,7 @@ import * as T from './lib/three.module.min.js'
 import {V,meshBatch,brushed,axis,attach} from './join.js'
 import {ornament} from './ornament.js'
 import {incandescent} from './fixtures.js'
+import {farTwin} from './ext-b-far.js'
 const tau=2*Math.PI,pi=Math.PI,steel=0x485552,iron=0x363b42,brace=0x92999c
 const mix=(a,b,t)=>a+(b-a)*t
 const clamp=k=>Math.min(1,Math.max(0,k))
@@ -250,7 +251,7 @@ function railings(S,block){
   S.disk(-.091,.052,0,.649,.093,.649,0x4e545a)
   block(-.091,0,-.091,0,.549)
 }
-export const plazaLights=[[-6.94,-16.58],[6.84,-16.72],[-20.8,-11.64],[-20.74,.35],[-20.54,12.19],[20.71,-.18],[20.29,11.49],[21.59,-12.73]]
+export const plazaLights=[[-6.94,-16.58],[6.84,-16.72],[-20.8,-11.64],[-20.74,.35],[-20.54,12.19],[20.71,-.18],[20.29,11.49],[21.3,-12.64]]
 function spots(S,block){
   const {metal,pipe}=S
   const positions=plazaLights
@@ -259,9 +260,17 @@ function spots(S,block){
     const y=6.768
     const q=axis(S,x,z,x-z,z+x)
     pipe(x,3.832,z,.123,7.683,.123,iron)
-    pipe(x,.235,z,.192,.479,.192,0x393941)
-    metal(x,.031,z,.313,.062,.313,0x31353c)
-    block(x,z,x,z,.3)
+    // 根元は座板の無い太い管。約2.4mから上が細い（協会の360度実写 714、715、716番）
+    pipe(x,1.2,z,.203,2.4,.203,iron)
+    pipe(x,2.42,z,.176,.05,.176,iron)
+    pipe(x,.08,z,.207,.16,.207,0x1d1f22)
+    if(i===5){
+      // リングの側に付く黒い箱
+      const c=.548,s=.836,g=axis(S,x,z,x+S.n[1]*c-S.n[0]*s,z+S.n[0]*c+S.n[1]*s)
+      g.metal(.12,.915,-.03,.07,.51,.165,0x1f2226);g.metal(.157,1.13,-.03,.006,.022,.022,0x9ba1a4);g.metal(.157,.7,-.03,.006,.022,.022,0x9ba1a4)
+    }
+    // 通れる所の判定は、位置を直す前のまま
+    {const [u,v]=i===7?[21.59,-12.73]:[x,z];block(u,v,u,v,.3)}
     for(let j=0;j<5;j++){
       const yy=y+(j-2)*.429
       q.metal(0,yy-.09,0,.691,.065,.092,iron)
@@ -297,6 +306,7 @@ function entryView(S,low){
     const near=pos.y<3.143&&Math.abs(v)<=16.8&&Math.abs(u)<=margin(v)
     if(opened!==near){
       for(const [g,start] of spans)g.setDrawRange(near?start:0,Infinity)
+      farTwin(40,near)
       opened=near
     }
     return near

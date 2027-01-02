@@ -228,7 +228,7 @@ export function printSheet(ring,mobile){
    beer(X+72,Y+206,12,'#1e4a38');text('ピルスナーウルケル',X+72,Y+226,10,'#d2604f',{a:'center',w:500});text('BEER',X+172,Y+200,16,'#33373e',{a:'center'});text('ビール',X+172,Y+214,11,'#d2604f',{a:'center',w:500});text('1450,-',X+172,Y+232,15,'#d2503f',{a:'center'})
    g.fillStyle='#d9932c';g.beginPath();g.moveTo(X+48,Y+250);g.lineTo(X+100,Y+250);g.lineTo(X+93,Y+306);g.lineTo(X+55,Y+306);g.fill();area(X+47,Y+240,54,12,'#f7f3e4');text('Hladinka',X+168,Y+272,13,'#4b5058',{a:'center',w:500});text('ハラディンカ',X+168,Y+290,12,'#d2604f',{a:'center',w:500})}
   // 03_023 の大きな品書き。見出しだけを組む。
-  {const X=800,Y=1425,ink='#26272a',band=(x,y,w,n)=>{g.fillStyle='#a5a498';for(let i=0;i<n;i++)g.fillRect(x,y+i*9,w*(.68+.3*Math.abs(Math.sin(i*2.7+x))),2.4)}
+  {const X=800,Y=1425,ink='#26272a',band=()=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
    area(X,Y,820,623,'#e4e2d6');area(X+252,Y+12,4,600,'#b9b6a6')
    text('EXPO VIEW BAR AND',X+20,Y+42,30,ink,{w:800,max:218});text('TERRACE RESTAURANT',X+20,Y+74,30,ink,{w:800,max:218});text('CTP LOUNGE',X+20,Y+124,28,ink,{w:800,max:140});g.font='italic 500 28px Georgia,serif';g.fillStyle=ink;g.textAlign='left';g.fillText('Drinks',X+170,Y+124)
    ;[['SIGNATURE',2],['CZECH BASE DRINKS',5],['SPIRITS',7],['SPIRITS - CZECHIA',5],['JAPAN BASE DRINK - HIGHBALL',3],['NON ALCOHOLIC DRINKS',3],['HOT DRINKS',3]].reduce((y,[t,n])=>{text(t,X+20,y,13,ink,{w:800});band(X+20,y+8,190,n);return y+n*9+30},Y+154)

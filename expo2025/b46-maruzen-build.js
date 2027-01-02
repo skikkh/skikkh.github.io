@@ -124,11 +124,12 @@ export function store(k,C,mobile){
   for(let i=0;i<7;i++){dot(-6.6,4.71-.31*i);dot(-8.36,4.70-.31*i)}for(let i=0;i<8;i++)dot(-6.38+.31*i,4.71)
   // 左と奥の白い仕切り壁。上は波板と、その奥の暗がり。
   // 絵の裏にも同じ白い壁の実体を置く。絵が仕上がる前や、絵を出せない端末でも奥が抜けない。
-  use(K.paint);quad([L,F,front],[L,F,back],[L,3.22,back],[L,3.22,front],shellWhite);quad([L,.92,back],[R,.92,back],[R,3.22,back],[L,3.22,back],shellWhite)
-  card(C.wall,[L+.01,F,-4.7],[L+.01,F,back],[L+.01,3.2+F,back],[L+.01,3.2+F,-4.7]);quad([L+.01,F,front],[L+.01,F,-4.7],[L+.01,2.25,-4.7],[L+.01,2.25,front],shellWhite);card(C.wallShop,[L+.01,2.25,7.4],[L+.01,2.25,-4.7],[L+.01,3.22,-4.7],[L+.01,3.22,7.4])
-  quad([L,F,back+.01],[R,F,back+.01],[R,.92,back+.01],[L,.92,back+.01],shellWhite);card(C.till,[L,.92,back+.01],[-1.4,.92,back+.01],[-1.4,3.22,back+.01],[L,3.22,back+.01])
+  use(K.wallWhite);quad([L,F,front],[L,F,back],[L,3.22,back],[L,3.22,front],shellWhite);quad([L,.92,back],[R,.92,back],[R,3.22,back],[L,3.22,back],shellWhite)
+  use(K.paint);card(C.wall,[L+.01,F,-4.7],[L+.01,F,back],[L+.01,3.2+F,back],[L+.01,3.2+F,-4.7]);use(K.wallWhite);quad([L+.01,F,front],[L+.01,F,-4.7],[L+.01,2.25,-4.7],[L+.01,2.25,front],shellWhite);use(K.paint);card(C.wallShop,[L+.01,2.25,7.4],[L+.01,2.25,-4.7],[L+.01,3.22,-4.7],[L+.01,3.22,7.4])
+  use(K.wallWhite);quad([L,F,back+.01],[R,F,back+.01],[R,.92,back+.01],[L,.92,back+.01],shellWhite);use(K.paint);card(C.till,[L,.92,back+.01],[-1.4,.92,back+.01],[-1.4,3.22,back+.01],[L,3.22,back+.01])
   // 印刷面の届かない端は、同じ白い壁で閉じる。
-  quad([-1.4,.92,back+.01],[R,.92,back+.01],[R,3.22,back+.01],[-1.4,3.22,back+.01],shellWhite);quad([L+.01,2.25,front],[L+.01,2.25,7.4],[L+.01,3.22,7.4],[L+.01,3.22,front],shellWhite)
+  use(K.wallWhite);quad([-1.4,.92,back+.01],[R,.92,back+.01],[R,3.22,back+.01],[-1.4,3.22,back+.01],shellWhite);quad([L+.01,2.25,front],[L+.01,2.25,7.4],[L+.01,3.22,7.4],[L+.01,3.22,front],shellWhite)
+  use(K.paint)
   box(L-.1,L+.01,3.22,3.26,back,front,0xd9dadb);box(L,R,3.22,3.26,back-.08,back+.01,0xd9dadb);box(L+.01,L+.025,F,.09,back,front,0xc7c9cb);box(L,R,F,.09,back+.01,back+.025,0xc7c9cb)
   // 避難口の表示と、扉の周り。床の赤い線は東客10 から。
   use(K.paint,{glow:.32});card(C.escape,[L+.05,2.87,-8.06],[L+.05,2.87,-8.33],[L+.05,3.13,-8.33],[L+.05,3.13,-8.06]);use(K.paint);box(L+.01,L+.045,2.86,3.14,-8.34,-8.05,0xdfe3e0);for(const v of [-7.28,-9.08])box(L+.01,L+.05,2.1,2.17,v-.07,v+.07,0xe9eaea)
@@ -178,9 +179,9 @@ export function store(k,C,mobile){
  function cashier(){
   // 壁の幅いっぱいの白い台。客側に青い小さな台が15。
   const [a,b]=counter,r=-2.58,h=.95
-  use(K.paint,{gloss:.10});box(L,r,F,h-.03,b-.05,b-.02,0xe9eaeb);box(L,r,h-.03,h,a,b,0xf2f3f3);box(r-.03,r,F,h-.03,a+.04,b-.02,0xe4e6e7);use(K.paint);box(L,r,.30,.32,a+.1,b-.05,0xd6d8d9)
+  use(K.tillBase,{gloss:.10});box(L,r,F,h-.03,b-.05,b-.02,0xe9eaeb);use(K.tillTop,{gloss:.10});box(L,r,h-.03,h,a,b,0xf2f3f3);use(K.tillBase,{gloss:.10});box(r-.03,r,F,h-.03,a+.04,b-.02,0xe4e6e7);use(K.paint);box(L,r,.30,.32,a+.1,b-.05,0xd6d8d9)
   tills.forEach((u,i)=>{
-   const [p,q,c,d]=desks[i];use(K.paint,{gloss:.06});box(p+.015,q-.015,F,.66,c,d-.02,0x1a51a4);use(K.paint,{gloss:.14});box(p-.01,q+.01,.66,.69,c,d,0xf1f2f2)
+   const [p,q,c,d]=desks[i];use(K.deskBase,{gloss:.06});box(p+.015,q-.015,F,.66,c,d-.02,0x1a51a4);use(K.deskTop,{gloss:.14});box(p-.01,q+.01,.66,.69,c,d,0xf1f2f2)
    // 台の間の支え、登録機、客側へ向く画面、白い仕切り。
    use(K.paint);box(u+.51,u+.53,F,h-.03,a+.06,b-.05,0xdcdee0);box(u+.40,u+.42,h,h+.34,a+.06,b-.10,0xeceeef);use(K.iron,{gloss:.2});box(u-.46,u+.02,h,h+.13,a+.10,a+.42,0x26282b);use(K.iron);within(u-.22,h+.13,a+.24,0,()=>{box(-.12,.12,0,.02,-.09,.09,black);beam([0,.02,0],[0,.13,-.03],.05,.05,black);quad([-.17,.09,.08],[.17,.09,.08],[.17,.30,-.05],[-.17,.30,-.05],0x1e2023);quad([.17,.09,.065],[-.17,.09,.065],[-.17,.30,-.065],[.17,.30,-.065],0x2b2e32)})
    box(u+.12,u+.30,h,h+.15,a+.12,a+.34,0x2a2c30);use(K.paint);card(C.number[14-i],[u-.17,h+.02,b-.12],[u+.17,h+.02,b-.12],[u+.17,h+.29,b-.12],[u-.17,h+.29,b-.12]);quad([u+.17,h+.02,b-.125],[u-.17,h+.02,b-.125],[u-.17,h+.29,b-.125],[u+.17,h+.29,b-.125],0xe3e5e6)

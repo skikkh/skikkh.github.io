@@ -38,13 +38,16 @@ export function canadaName(ring,light){
    float w=clamp(length(fwidth(p))*.44,.02,1.);
    float dotLight=1.-smoothstep(.36-w,.36+w,length(fract(p)-.5));
    float flux=mix(.28+1.02*dotLight,.70,smoothstep(.16,.67,w));
-   vec3 edge=vec3(.44,.276,.21)*(.46+.52*max(0.,dot(n,sun))-.21*on);
+   vec3 edge=vec3(.50,.045,.062)*(.46+.52*max(0.,dot(n,sun))-.21*on);
    // 文字の表面に近い小口だけに暖色の反射。背面は発光しない。
    edge+=vec3(.21,.123,.044)*on*pow(clamp(U.y,0.,1.),4.)*(1.-abs(dot(n,v)));
    // 明るい面と小口の境の細い見切り。発光面を側面に広げない。
    float lip19=smoothstep(.984,.995,U.y)*(1.-U.x);
-   edge+=lip19*vec3(.16,.136,.105)*(.63+.37*max(0.,dot(n,sun)));
-   vec3 front=mix(vec3(.775,.76,.72)*(.82+.22*abs(dot(v,n))),vec3(1.48,1.23,.84)*flux,on);
+   edge+=lip19*vec3(.16,.035,.04)*(.63+.37*max(0.,dot(n,sun)));
+   // 昼は濃い赤の板に、消えた白い電球が並ぶ（歩行動画 LGA2JUZCGQ4 の20〜26秒）。電球の下に薄い影。
+   float bulb19=mix(dotLight,.41,smoothstep(.16,.67,w));
+   vec3 unlit=mix(vec3(.60,.036,.056),vec3(.97,.87,.83),bulb19)*(.70+.40*max(0.,dot(n,sun)));
+   vec3 front=mix(unlit*(.86+.18*abs(dot(v,n))),vec3(1.48,1.23,.84)*flux,on);
    gl_FragColor=vec4(haze(mix(edge,front,U.x),P),1.);
  }`
  const name=new T.Mesh(geo,mat)

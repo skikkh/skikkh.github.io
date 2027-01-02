@@ -1,5 +1,6 @@
 // 月化粧とうなぎパイの天幕で使う形と塗り。近づいたときだけ p02-sweets.js から読む。
 // 座標は天幕の左前柱の芯が原点。x は右（東）、y は上、d は奥（北）、単位 m。
+import {pen} from './outline-share.js'
 const tau=Math.PI*2
 export const gothic='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
 export const round='"Hiragino Maru Gothic ProN","Zen Maru Gothic","Noto Sans JP",sans-serif'
@@ -11,7 +12,7 @@ export const latin='"Avenir Next","Gill Sans",Arial,sans-serif'
 export function printPage(T,mobile,list,side=2048){
  const canvas=document.createElement('canvas'),k=mobile?.5:1,cells={}
  canvas.width=canvas.height=side*k
- const c=canvas.getContext('2d');c.scale(k,k)
+ const c=pen(canvas.getContext('2d'));c.scale(k,k)
  let x=4,y=4,line=0
  for(const [name,w,h,draw] of [...list].sort((a,b)=>b[2]-a[2]||b[1]-a[1])){
   if(x+w+4>side){x=4;y+=line+6;line=0}

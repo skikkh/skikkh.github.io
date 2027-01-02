@@ -35,8 +35,7 @@ export function flipRows(bytes,w,h){
 }
 
 // 最後に映った水面、反射、影、明るさ、ショーの位置を使う。時刻やシミュレーションは更新しない。
-// 中央線は地上のカメラを残したまま別シーンを描いている。シャッター時だけ
-// 同じ乗車状態と車窓、反射、時刻を高解像度で描き、同フレームで表示を戻す。
+// 階段の写真は会場と改札の両方を合成する。乗車時は同じ車窓・反射・時刻で中央線だけを撮る。
 function trainPhoto(world,gl,ctx,w,h){
   const r=world.chuo.renderer,canvas=r.domElement
   const ow=canvas.width,oh=canvas.height,prior=r.getRenderTarget()
@@ -58,7 +57,7 @@ function trainPhoto(world,gl,ctx,w,h){
 }
 
 function paint(world,gl,ctx,w,h,expand){
-  if(world.chuo?.active)return trainPhoto(world,gl,ctx,w,h)
+  if(world.chuo?.active&&!world.chuo.joined)return trainPhoto(world,gl,ctx,w,h)
   const {renderer:r,camera,scene,post,shows,sumitomoHall}=world
   const {cam,grade,shadow,volume,bloomPass,present,temporal,water,pixelHeight,rest}=post.photo
   const u=grade.material.uniforms,old=r.getRenderTarget(),face=r.getActiveCubeFace(),mip=r.getActiveMipmapLevel()
@@ -141,6 +140,7 @@ function paint(world,gl,ctx,w,h,expand){
     pass(volume,fog)
     if(gl){
       pass(grade,output)
+      if(world.chuo?.joined)world.chuo.render(true)
       // 合成済み。等倍の読戻し領域を確保する前に、出力以外の撮影用描画先を手放す。
       releaseTargets(output)
       // 等倍の書き込みができないときは、高価な画素の読戻しに進まない。
@@ -164,6 +164,7 @@ function paint(world,gl,ctx,w,h,expand){
       r.setSize(w,h,false)
       pass(grade,null)
       ctx.drawImage(canvas,0,0)
+      if(world.chuo?.joined)trainPhoto(world,gl,ctx,w,h)
     }
   }finally{
     for(const [item,value] of saved)item.value=value
@@ -237,7 +238,7 @@ function submit(device,draw){
 }
 
 export async function capturePhoto(world,{mobile,lite,limit,signal}){
-  const {post}=world,r=world.chuo?.active?world.chuo.renderer:world.renderer
+  const {post}=world,r=world.chuo?.active&&!world.chuo.joined?world.chuo.renderer:world.renderer
   const gl=r.isWebGLRenderer?r.getContext():null
   const gpu=!gl&&r.device
   if(encoding||!gl&&!gpu||signal.aborted||gl?.isContextLost()||!post.photo)throw Error('撮影の準備中です')

@@ -1,6 +1,7 @@
 // 1階の三店（M-101 醗酵食堂 Hasshoku、M-102 MARE、M-104 felissimore）と広場の席の平面、床判定。
 // 店の仕切りは協会の1階平面（2024.05.13）。家具の列は店内写真の間隔から割り付けた近似。
 import {F1,P1,P2,P3,P4,P5,Y,walls,doors,doorSide,inside,gap,body,toWorld,toPlan} from './water-east-visit-plan.js'
+import {lawnHeight,shoreAxis} from './south-quay.js'
 const on=(a,b,u)=>[u,a[1]+(b[1]-a[1])*(u-a[0])/(b[0]-a[0])]
 // 壁に沿う s（m）と外へ出る距離 o から図面座標へ。s と o は会場の実寸。
 export function beside(name,s,o){
@@ -59,6 +60,7 @@ const quay=(()=>{const w=walls.A,[ax,az]=toWorld(...w.a),[bx,bz]=toWorld(...w.b)
 export function yardHeight(x,z,ground){
  const [s,o]=quay(x,z)
  if(s<shore.left-.6||s>shore.right||o>shore.out||s>0&&o<-.1)return ground(x,z)
+ if(o>shore.green||s<shore.drain&&o>shore.turf)return lawnHeight(...shoreAxis(x,z))
  if(o<shore.edge)return s>shore.left&&o>shore.strip?Math.max(ground(x,z),shore.slab*Math.min(1,(o-shore.strip)/.3)):ground(x,z)
  return shore.slab+(shore.y-shore.slab)*Math.min(1,(o-shore.edge)/(shore.lift-shore.edge))
 }

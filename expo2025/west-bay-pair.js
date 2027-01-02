@@ -50,6 +50,8 @@ export function westPair(id,[l,h,b,t],box,metal,pieces){
 }
 // 既存の地形判定が外れる端部でも、幅の中で前列だけに歩行余白を加える。
 export function westPairBlocked(x,z){
+ // 門2棟の通れない線は ext-arena-east.js が持つ。
+ return false
  let u,v
  if(Math.abs(x+683.02544814)<5&&Math.abs(z+420.26703688)<3){
   const a=x+683.02544814,d=z+420.26703688

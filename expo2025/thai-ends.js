@@ -52,6 +52,19 @@ export function thaiEnds(meshes,light){
  const size=meshes.length
  edgeFrames(meshes,light,'3-7-0','C12 両妻のガラス枠',7,faces)
  if(meshes.length===size)return
+ const mat=meshes[size].material
+ const end='if(any(isnan(result))'
+ mat.fragmentShader=mat.fragmentShader.replace(end,`
+   if(col.r>.80&&U.x<.5){
+     result=mix(result,vec3(2.12,1.84,1.34),power);
+   }else if(U.x>.5&&P.z< -270.){
+     // 夕暮れの正面に透ける暖色。既存の空の反射と枠は維持する。
+     result+=power*vec3(.183,.129,.071)*(.42+.58*abs(dot(view,n)));
+   }
+   if(any(isnan(result))`)
+}
+// 区域D。鏡に映る景色と切文字の式。窓枠は元の面の番号を使うので先に付け、こちらは鏡の関数が足された後に呼ぶ。
+export function thaiWall(meshes){
  // 会期散策230.58秒。妻側の三段の切文字。壁面は発光させない。
  const wall=meshes.find(m=>m.userData.label==='3-7-0')?.material
  const stop='if(any(isnan(result))'
@@ -69,7 +82,26 @@ export function thaiEnds(meshes,light){
        vec2 lineThai=1.-smoothstep(vec2(0.),vec2(.013,.0065)+aaThai*.64,gapThai);
        lineThai*=min(vec2(1.),vec2(.022,.011)/aaThai);
        float railThai=max(lineThai.x,lineThai.y);
-       result=mix(result,vec3(.009,.015,.025)+.065*result,power);
+       // 昼は鏡の板。板ごとのわずかな傾きで空と向かいの棟（黒と赤の壁）と床が切れ切れに映る（歩行動画 UNreDSyWEkE の6〜28秒、660-1）。
+       vec2 tiltThai=fract(sin(vec2(dot(floor(cellThai),vec2(127.1,311.7)),dot(floor(cellThai),vec2(269.5,183.3))))*43758.5)-.5;
+       vec3 rayThai=normalize(reflect(-view,${wall.fragmentShader.includes('vec3 thaiWarp(')?'thaiWarp(n,cellThai,tiltThai)':'normalize(n+vec3(0.,tiltThai.y*.018,tiltThai.x*.022))'}));
+       vec3 mirrorThai=${wall.fragmentShader.includes('vec3 thaiSeen(')?'thaiSeen(P,rayThai)':'atmosphere(vec3(rayThai.x,max(rayThai.y,.015),rayThai.z))*.80'};
+       float reachThai=rayThai.x>.02?(5.6-P.x)/rayThai.x:1e4;
+       vec3 hitThai=P+rayThai*reachThai;
+       if(rayThai.x>.02&&hitThai.y<9.2&&hitThai.y>0.&&hitThai.z>-300.&&hitThai.z< -190.){
+         // 向かいのトルコ館。赤い縦材は約0.3m間隔で、離れると一つの赤い面に溶ける。
+         float finThai=fract(hitThai.z*3.3),softThai=clamp(fwidth(hitThai.z*3.3)*1.4,.02,1.);
+         float bandThai=mix(smoothstep(.45-.2*softThai,.45+.2*softThai,finThai),.55,smoothstep(.35,.9,softThai));
+         mirrorThai=mix(vec3(.050,.054,.062),vec3(.42,.040,.045),bandThai*step(1.1,hitThai.y))*(.75+.25*smoothstep(0.,6.,hitThai.y));
+       }${wall.fragmentShader.includes('vec3 thaiSeen(')?'':`else if(rayThai.y<0.&&(rayThai.x<=.02||hitThai.y<=0.)){
+         mirrorThai=vec3(.43,.42,.41);
+       }`}
+       mirrorThai=mix(mirrorThai,vec3(.33,.37,.42),.10);
+       mirrorThai*=1.-.52*railThai;
+       ${wall.fragmentShader.includes('vec3 thaiGable(')?`mirrorThai=thaiGable(P,rayThai,mirrorThai,power);
+       mirrorThai=mix(mirrorThai,vec3(.50,.51,.50)*mix(1.,.035,power),.30*thaiLace(vec2(dThai,P.y)));
+       result=mirrorThai;`:`result=mix(mirrorThai*mix(1.,.30,after),result,power);`}
+       result=mix(result,vec3(.009,.015,.025)+${wall.fragmentShader.includes('vec3 thaiGable(')?'1.':'.065'}*result,power);
        result=mix(result,result*mix(.48,1.,power)+vec3(.122,.138,.156)*power,railThai);
      }
    }
@@ -84,16 +116,6 @@ export function thaiEnds(meshes,light){
    if(any(isnan(result))`)
   wall.needsUpdate=true
  }
- const mat=meshes[size].material
- const end='if(any(isnan(result))'
- mat.fragmentShader=mat.fragmentShader.replace(end,`
-   if(col.r>.80&&U.x<.5){
-     result=mix(result,vec3(2.12,1.84,1.34),power);
-   }else if(U.x>.5&&P.z< -270.){
-     // 夕暮れの正面に透ける暖色。既存の空の反射と枠は維持する。
-     result+=power*vec3(.183,.129,.071)*(.42+.58*abs(dot(view,n)));
-   }
-   if(any(isnan(result))`)
 }
 
 import * as T from './lib/three.module.min.js'

@@ -1,211 +1,35 @@
 import {feastCase} from './feast-case.js'
 import {counterSigns,counterLocation} from './feast-displays.js'
+import {utageWall,wallWhite,utageShapes,utageBanner} from './ext-c-feast.js'
+import {UTAGE,BUBBLE,sailAt,utageBackdrop,utageGoodsArt,utageForm} from './ext-c-utage-art.js'
 import {firstPrint} from './panel-print.js'
 import * as T from './lib/three.module.min.js'
 import {ornament} from './ornament.js'
 import {parts,axis,V,forward,attach,brushed,panes,sheet,meshBatch,studs,guiding} from './join.js'
 const pi=Math.PI,tau=pi*2,cos=Math.cos,sin=Math.sin
-const iron=0x393538,silver=0xb3b4b4,snow=0xf1efee,skin=0xfff3dd
+const iron=0x393538,silver=0xb3b4b4,snow=0xf1efee
 const floor=.472
-// 立面の局所計測座標から、既存の両側壁と敷居の座標へ平行移動。
-const dx=-.34,dy=.174,dz=-.403
-function adjust(mesh){mesh.position.set(dx,dy,dz);return mesh}
 const ramp=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)))
-function mix(a,b,t){return a.map((v,i)=>v+(b[i]-v)*Math.min(1,Math.max(0,t)))}
-function fish(O){
-  const {bead,cord,fin,grid,color}=O
-  const ink=0x162039
-  function eye(x,y,z,r,gold=false){
-    bead(x,y,z,r,r,.071,ink,0,19)
-    bead(x-.004,y,z+.038,.779*r,.792*r,.059,gold?0xc78029:0xdce5df,0,18)
-    bead(x-.009,y+.004,z+.081,.529*r,.548*r,.039,0x0f1119,0,17)
-    bead(x-.029,y+.039,z+.119,r*.171,r*.168,.013,snow)
-  }
-  // マグロは上下の顎の間が開き、奥に向かって背びれと尾が壁に近づく。
-  const dorsal=color(0x17478c),belly=color(0xdccfd0),glint=color(0x77bbd2)
-  const top=(t,k)=>{
-    const theta=t*tau,v=sin(theta)
-    const r=.574*Math.max(.001,Math.pow(Math.sin(Math.PI*(k*.797+.091)),.516))
-    return [12.886+2.027*k+.104*(1-v*v)*Math.pow(1-k,3),8.546+.18*cos(k*pi-.988)+r*v*(1.128+.254*k),.539-.107*k+r*.863*cos(theta)]
-  }
-  grid(36,36,top,(u,t)=>{
-    const a=sin(tau*u)+.128*sin(t*pi*2.4)
-    return a<0?mix(belly,glint,ramp(a,-.074,.086)):mix(glint,dorsal,ramp(a,-.071,.52))
-  },true)
-  fin([[13.777,9.227],[14.054,9.673],[14.564,10.09],[14.388,9.622],[14.624,9.115]],.604,.192,0x22417c,.171)
-  fin([[14.014,8.187],[14.744,8.213],[15.972,8.171],[15.811,8.339],[14.834,8.771]],.617,.201,0x152e69,.062)
-  fin([[14.619,8.773],[14.764,9.048],[15.516,9.288],[15.136,9.12],[14.807,8.61]],.514,.099,0x364b7c,.045)
-  fin([[13.142,8.368],[13.878,8.351],[14.342,8.248],[13.786,7.97],[13.159,8.043],[12.933,8.224]],.772,.331,0xd9d2ca,.077)
-  fin([[12.811,8.568],[13.13,8.614],[13.575,8.458],[13.058,8.244],[12.911,8.281]],.83,.246566,0x711d29,.082)
-  cord([[12.866,8.553,.849],[13.224,8.508,.962],[13.526,8.459,1.047]],.031,0xead2b2)
-  cord([[12.98,8.25,.807],[13.361,8.314,.921],[13.554,8.429,1.026]],.026,0xbca297)
-  for(let t=0;t<2;t++)cord([[13.747+t*.104,9.155,.899],[13.953+t*.105,8.88,1.027],[14.024+t*.105,8.427,1.019],[13.89+t*.109,8.117,.833]],.014,0x273760)
-  for(let j=0;j<4;j++)cord([[14.112,8.341+j*.035,.884],[14.82,8.342+j*.041,.782],[15.75-j*.118,8.303+j*.052,.644]],.011,0x607aa5)
-  eye(13.524,8.862,.993,.124,true)
-  // 丸みの強いふぐ
-  bead(5.117,8.562,.518,.654,.554,.354,(t,l)=>mix(color(0xf6e7ca),color(0x787870),ramp(l,.57,.757)),.176,28)
-  fin([[4.613,8.319],[4.335,8.404],[4.408,8.717],[4.699,8.561]],.571,.144,0x957852,.074)
-  fin([[5.536,8.356],[5.847,8.417],[5.993,8.764],[5.562,8.601]],.49,.113,0x72594c,.146)
-  for(let i=0;i<10;i++){
-    const x=4.78+.632*((i*.618)%1),y=8.881+.067*sin(i*7)
-    bead(x,y,.761,.026,.027,.015,0x463736,0,7)
-  }
-  eye(4.845,8.703,.802,.079)
-  eye(5.358,8.762,.806,.079)
-  bead(5.071,8.593,.861,.086,.064,.045,0x9f6756)
-  bead(5.071,8.593,.906,.044,.033,.022,0x321e21)
-}
-function cargo(S,O){
-  const {bead,grid,cord,fin,color}=O
-  // 帆の両端が落ちる。中央は風を受けた凸面。
-  const sail=(u,v)=>{
-    const l=8.07+.294*(1-v),r=10.92+1.087*v*v+.215*sin(v*2.911)
-    return [l+(r-l)*u,8.402+(2.095+.229*sin(pi*u)-.263*u*u)*v+.117*cos(pi*u),.513+.413*sin(pi*(.809*u+.082))*sin(pi*(v*.658+.081))]
-  }
-  grid(44,24,sail,(u,v)=>[.974-.181*u,.962-.15*u,.951-.11*u])
-  cord([[8.118,10.646,.565],[9.731,10.814,.817],[12.019,10.258,.583]],.056,0x977142)
-  // 帆の文字は表面の曲がりに追従。板から離さずに陰影を受ける。
-  const mark=S.print('宴',V(0,0,0),forward,1,1,.011,S.light.material(5,null,[.631,.041,.124]))
-  const attr=mark.geometry.attributes.position
-  const molded=mark.geometry.clone()
-  const target=molded.attributes.position
-  for(let i=0;i<attr.count;i++){
-    const [x,y,z]=sail(.511+attr.getX(i)*.689,.373+attr.getY(i)*.56)
-    target.setXYZ(i,x+dx,y+dy,z+attr.getZ(i)*.62+.011+dz)
-  }
-  molded.computeVertexNormals();molded.computeBoundingSphere();mark.geometry=molded
-  const oak=color(0x79462c)
-  // 大漁船の舷側。板ごとに反りと木口をずらす。
-  const hull=(u,v)=>{
-    const b=Math.pow(Math.max(.0001,sin(pi*u)),.54)
-    return [6.21+5.354*u,8.092-1.34*u-(.753+1.13*v)*b-.082*sin(2*pi*u),.527+(.378+.136*cos(pi*u)-.154*v*v)*b+.614*(1-u)**3]
-  }
-  grid(46,26,hull,(u,v)=>mix(oak,[.823,.533,.313],.338+.137*sin(pi*9*v)+.084*sin(u*26+v*76)))
-  for(let j=0;j<8;j++)cord(Array.from({length:13},(_,i)=>hull(i/12,j/7)),j===0?.112:.021,j===0?0xb48862:0x4b281c,27,6)
-  fin([[6.209,8.432],[6.608,8.622],[7.832,6.496],[8.981,5.601],[8.416,5.288],[7.082,6.531]],.918,.425,0x4a2c21,.066)
-  for(let i=0;i<3;i++)cord([[6.1+.079*i,8.652,1.157],[6.544+.071*i,7.354,1.089],[7.561+.058*i,5.712,.971],[8.856+.063*i,5.112,.744]],.051,i===1?0xab8d63:0x5c463b,25,8)
-  const rope=0xcda264
-  for(let j=0;j<3;j++){
-    const x=6.104+j*.224
-    cord([[x,7.846,1.245],[x+.041,7.005,1.371],[x-.316+j*.07,6.291,1.363],[x-.862+j*.247,5.936-.141*j,1.157]],v=>v>.79?.091+.044*(v-.79)/.21:.086,rope,52,9,.842,.088)
-    cord([[5.98,7.83-.153*j,1.187],[6.286,7.961-.153*j,1.415],[6.903,8.184-.147*j,1.284]],.107,j%2===0?rope:0x98714b,41,9,1,.116)
-  }
-  // 竹籠、葉、根菜、柑橘
-  bead(8.779,8.028,.876,.881,.912,.292,0xdfbc6b,-.03,22)
-  for(let k=-4;k<=4;k++){
-    const h=Math.sqrt(1-(k*.2)**2)*.78
-    cord([[8.779-h,8.02+k*.155,.953],[8.779,8.064+k*.158,1.183-.006*k*k],[8.779+h,8.088+k*.157,.951]],.024,0xb98236,14,5)
-    cord([[8.787+k*.159,8.028-h,.946],[8.835+k*.157,8.014,1.185-.006*k*k],[8.853+k*.153,8.029+h,.947]],.018,0xebc96c,14,5)
-  }
-  for(let [x,y,z,h,a]of [[7.75,8.482,.827,.615,-.25],[8.067,8.52,.902,.592,.521],[9.86,8.091,.829,.977,.185],[10.373,7.906,.808,1.111,-.459],[10.76,7.732,.847,.927,-.808],[11.134,7.467,.749,.643,-1.042]]){
-    const b=(d,q)=>[x-sin(a)*d+cos(a)*q,y+cos(a)*d+sin(a)*q]
-    fin([b(-.31,0),b(.056,.15),b(h*.712,.201),b(h,0),b(.34,-.213)],z,.083,a>0?0x406a3c:0x689343,.091)
-    cord([[x,y,z+.092],[...b(h*.451,.02),z+.112],[...b(h,.008),z+.012]],t=>.023-.017*t,0x9ebe56,8,5)
-  }
-  for(const [x,y,z,r,k]of [[7.056,7.888,1.088,.255,0xc52720],[7.455,7.764,.969,.336,0x8aa844],[9.536,7.576,1.032,.397,0x689843],[10.078,7.739,1.028,.313,0xf3ab27],[10.531,7.549,.93,.37,0xe1ce90],[10.514,7.004,.873,.319,0xbb5433],[11.084,7.376,.816,.253,0xe8d57f],[9.891,7.081,.981,.216,0xb12520],[10.162,6.667,.784,.351,0x5c923f]]){
-    bead(x,y,z,r,.936*r,r*.482,k,-.059,16)
-    bead(x-.023,y+r*.884,z+.084,.051,.077,.039,0x355e2e,.243,8)
-  }
-  const shell=0xd44522,coral=0xe05728
-  for(let side of [-1,1])for(let i=0;i<4;i++){
-    const x=9.201+.31*side,y=6.706-i*.094+.281*(1-side)*.424
-    cord([[x,y,1.204],[x+side*(.644+.012*i),y+.023-.077*i,1.169],[x+side*(1.068-.031*i),y-.272-.074*i,1.036]],u=>.074-.058*u,coral,9)
-  }
-  for(let x of [8.214,9.956]){
-    const a=x<9?1:-1
-    bead(x,7.052,1.218,.329,.151,.106,shell,-.639*a,15)
-    for(let j=0;j<2;j++)cord([[x,7.084,1.257],[x-.28*a,7.318+.113*j,1.243],[x-.427*a+.216*a*j,7.562,1.197]],t=>.089-.077*t,shell,13)
-  }
-  bead(9.116,6.791,1.228,.533,.396,.179,coral,-.352,22)
-  for(let i=-3;i<=3;i++)bead(9.107+i*.115,6.965-i*.04,1.373,.037,.029,.029,0xffac67,0,8)
-}
-function waves(O){
-  const {bead,cord,color}=O
-  const deep=color(0x163667),blue=color(0x457abb),foam=color(0xe2fcff)
-  const line=(p,r,c,flip=false)=>{
-    const fiber=(t,h)=>mix(c,foam,.161+.759*(.5+.5*cos(tau*t))*(.33+.67*(flip?h:1-h)))
-    cord(p,t=>r*Math.pow(Math.max(.011,sin(pi*t)),.397),fiber,38,12,1.08)
-    bead(...p[0],r*.38,r*.378,r*.312,foam)
-  }
-  line([[5.522,5.186,.534],[5.31,5.423,.577],[5.498,5.681,.646],[6.144,5.572,.73],[7.711,5.107,.811],[9.01,5.03,.62]],.194,deep)
-  line([[6.078,5.769,.874],[6.116,6.037,.901],[6.747,6.038,.993],[7.808,5.345,.921],[8.659,5.014,.83]],.158,blue)
-  line([[9.071,5.428,1.101],[8.891,5.551,1.12],[8.644,5.393,1.096],[8.767,5.031,1.075],[9.596,4.99,1.042],[10.164,5.215,.841],[11.382,5.67,.783],[11.467,5.273,.712],[11.205,5.336,.704]],.218,blue)
-  line([[11.101,5.883,.991],[11.019,6.084,1.086],[10.518,6.031,1.118],[9.558,5.063,1.039],[9.147,4.984,1.105]],.207,blue)
-  line([[12.238,5.811,.696],[12.495,6.063,.681],[12.13,6.103,.667],[11.133,5.75,.594],[10.498,5.67,.54]],.159,blue,true)
-  for(let [x,y,z,r]of [[2.37,7.397,.581,.122],[3.92,7.169,.593,.103],[4.531,9.444,.605,.089],[5.983,9.371,.673,.114],[12.219,6.427,.566,.114],[13.356,6.531,.621,.098],[14.187,8.037,.589,.11],[15.04,6.871,.585,.117],[15.578,9.013,.561,.079],[16.419,8.474,.555,.087],[11.603,6.296,.69,.061],[4.815,5.75,.578,.075]]){
-    bead(x,y,z,r,r,r,foam)
-    bead(x-.02,y+.048,z+.065,r*.337,r*.336,r*.312,snow,0,8)
-  }
-}
 function mural(S){
-  // 壁面印刷部分の色だけをパスで描く。魚・船・波・帆はこの面に含めない。
-  function makePrint(){
-    const canvas=document.createElement('canvas')
-    canvas.width=2048;canvas.height=720
-    const ctx=canvas.getContext('2d')
-    ctx.scale(2048/1900,720/665)
-    const grad=(y0,y1,...colors)=>{
-      const g=ctx.createLinearGradient(0,y0,0,y1)
-      colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g
-    }
-    const paint=(color,d)=>{ctx.fillStyle=color;ctx.fill(new Path2D(d))}
-    ctx.fillStyle=grad(0,656,'#086ea1','#85dfed','#e9f9fb','#4fbad0','#83cfcf','#f1de9c')
-    ctx.fillRect(0,0,1900,666)
-    paint(grad(0,493,'#d3371d','#af1127','#801234'),'M0 0H418 Q230 160 215 329 L364 111L493 0 H755Q530 83 427 395L278 422L0 352Z M1121 0 L1900 0V326L1583 405Q1452 324 1340 196L1442 293L1346 57 L1564 293L1398 0Z')
-    ctx.save()
-    ctx.clip(new Path2D('M0 0H418 Q230 160 215 329L455 0H755L432 410H0Z M1121 0H1900V320L1573 400L1376 211Z'))
-    ctx.strokeStyle='rgba(250,202,109,.37)'
-    ctx.lineWidth=1.76
-    for(let j=0;j<6;j++)for(let i=0;i<22;i++){
-      const x=(i+j%2*.5)*93.53,y=80.99*j
-      ctx.beginPath()
-      for(let k=0;k<6;k++){
-        const f=pi*(k/3+1/6)
-        const a=x+54*cos(f),b=y+54*sin(f)
-        ctx.moveTo(x,y);ctx.lineTo(a,b)
-        ctx.lineTo(x+54*cos(f+pi/3),y+54*sin(f+pi/3));ctx.lineTo(x,y)
-        ctx.lineTo(x+26.9*cos(f+.5236),y+26.9*sin(f+.5236));ctx.lineTo(a,b)
-      }
-      ctx.stroke()
-    }
-    ctx.restore()
-    paint('#bae8ea','M0 308 Q170 328 223 367Q183 299 350 372 T734 366 L1324 370 Q1437 281 1571 318 Q1608 383 1714 369 L1900 317 V502H0Z')
-    paint('#388cc0','M0 356Q137 441 309 388T810 413Q1086 298 1449 419 Q1627 411 1900 335 L1900 383 Q1660 500 1422 427Q1216 412 1107 509L501 500Q222 387 86 424L0 403Z')
-    paint('#154279','M0 406Q220 483 453 447L730 512 L948 477Q1165 387 1345 424T1702 450Q1592 511 1331 478Q1202 506 1043 481L838 551Q608 533 453 472Q149 564 0 449Z')
-    paint('#92dff0','M0 475 Q286 540 361 488Q474 428 581 530L839 574 Q672 539 425 516Q246 563 0 491Z')
-    for(const [x,y,r,s]of [[70,411,.91,1],[296,439,.56,-1],[1388,469,1.22,1],[1603,458,.81,1],[1787,405,.466,-1],[704,488,.86,1]]){
-      ctx.save();ctx.translate(x,y);ctx.scale(r*s,r)
-      paint(grad(-112,85,'#f4ffff','#58b4df','#123970'),'M-118 47 Q45 96 52 -25 C59 -121 -41 -109 -24 -44 Q-18 -24 7 -37 Q-15 -41 -3 -56 Q22 -73 27 -37 Q47 67 -118 47Z')
-      ctx.restore()
-    }
-    for(let i=0;i<84;i++){
-      const x=i*789.424%1890,y=534+i*45.333%109
-      ctx.fillStyle=i%2?'#eee0b3':'#f5fff6'
-      ctx.fillRect(x,y,3.2,3.2)
-    }
-    return canvas
-  }
-  const tex=new T.CanvasTexture(null)
-  tex.anisotropy=8
-  const mat=S.light.material(10,tex,[1,1,1])
-  firstPrint(mat,tex,makePrint)
-  const m=attach(S,'大漁旗・布地の地紋',new T.PlaneGeometry(18.956,6.683),mat)
-  m.position.set(9.478,7.2795,.018)
-  const o=ornament(S,'大漁船・立体造形',brushed(S,[1,1,1],'gloss=.423;','result+=base*vec3(.245,.193,.166)*power;',10,true))
-  cargo(S,o)
-  waves(o)
-  fish(o)
-  adjust(o.end())
-  // 壁から出る取付金物、板の天端、平場のフラッドライト
-  const {box,metal,lens,beam}=S
-  metal(9.478,10.643,-.055,18.978,.049,.219,silver)
-  box(9.478,10.442,-.111,18.966,.33,.191,0xbdb3a6)
-  for(const x of [2.35,4.041,7.772,12.363,15.945,17.18]){
-    metal(x,10.718,.298,.028,.027,.853,iron)
-    metal(x,10.708,.696,.319,.097,.072,iron,0,.319)
-    lens(x,10.649,.673,.287,.021,.078,snow,0,.319)
-    beam(x,10.244,.986,.192,[2.132,1.874,1.796],7.82,1.073,[0,-.823,-.238])
-  }
+  // 壁の面の印刷と、手前へ出る立体。位置は写真3種類を壁の面へ重ねた図から（ext-c-utage-art.js）。
+  const print=(name,geo,make)=>{const tex=new T.CanvasTexture(null);tex.anisotropy=8;const mat=S.light.material(10,tex,[1,1,1]);firstPrint(mat,tex,make);return attach(S,name,geo,mat)}
+  print('宴の壁画',new T.PlaneGeometry(UTAGE.w,UTAGE.top-UTAGE.low),utageBackdrop).position.set(UTAGE.w/2,(UTAGE.top+UTAGE.low)/2,.018)
+  print('宝船と魚の立体',utageForm(),utageGoodsArt).position.set(0,0,.02)
+  // 帆の筆文字は輪郭の形。帆の曲がりに沿わせる。
+  const word=new T.ShapeGeometry(utageShapes(T),9),at=word.attributes.position
+  for(let i=0;i<at.count;i++){const [x,y,z]=sailAt(.13+.76*at.getX(i)/545,.93-.73*at.getY(i)/301);at.setXYZ(i,x,y,z+.035)}
+  for(let i=0;i<word.index.count;i+=3){const k=word.index.getX(i);word.index.setX(i,word.index.getX(i+1));word.index.setX(i+1,k)}
+  word.computeVertexNormals();word.computeBoundingSphere()
+  attach(S,'帆の筆文字',word,S.light.material(10,null,[.72,.055,.065]))
+  const O=ornament(S,'帆の桁と泡',brushed(S,[1,1,1],'gloss=.42;','',10,true))
+  O.cord(Array.from({length:9},(_,i)=>{const [x,y,z]=sailAt(i/8,1);return [x,y+.02,z-.02]}),.05,0xe9e2d2,28,8)
+  O.cord([[7.68,10.5,.42],[7.86,10.6,.46]],.12,0xc79a55,3,10);O.cord([[10.98,10.6,.44],[11.55,10.43,.44]],.13,0xc79a55,4,12);O.bead(11.56,10.43,.44,.03,.125,.125,0xe0bd7c,0,12)
+  O.cord([[9.62,11.0,.6],[9.66,11.14,.6]],.12,0xd8b377,3,10)
+  for(const [x,y,q]of BUBBLE){O.bead(x,y,.30,q,q,q,(u,v)=>v>.62?[.97,.98,1]:v>.3?[.62,.76,.93]:[.42,.60,.86],0,14);O.cord([[x,y,.02],[x,y,.28]],.012,0x8fa6c4,2,5)}
+  O.end()
+  // 壁の天端の見切り。写真では灯りの器具も金物も見えない。
+  S.metal(9.478,10.66,-.02,18.99,.085,.17,0xd9d4c6)
+  for(const x of [2.35,4.041,7.772,12.363,15.945,17.18])S.beam(x,10.244,.986,.192,[2.132,1.874,1.796],7.82,1.073,[0,-.823,-.238])
 }
 // 実測では中央から右半分に4段、左は階段に平行な勾配路。
 export function feastGround(x,z){
@@ -265,8 +89,8 @@ function dais(S,block){
 function awnings(S,block){
   const {box,metal,pipe}=S
   const tarp=ornament(S,'仮設天幕・庇のたわみ',S.light.material(14,null,[1,1,1],true))
-  // 食見本と出口札のある写真では、白テントは入口側だけ。
-  for(let x of [6.589]){
+  // 白テントは2張りが並ぶ（2025年6月20日の来場者の写真と、360度実写531）。
+  for(let x of [6.42,10.46]){
     for(let sign of [-1,1])for(let dir of [-1,1]){
       const px=x+1.928*sign,pz=2.465+1.123*dir
       block(px,pz,px,pz,.197)
@@ -321,9 +145,10 @@ function room(S){
     draw(x,h,z,w,t,l,col,yaw)
   }
   paint(10.194,.451,-1.659,17.461,.046,3.47,0xb0a58f)
-  paint(10.194,4.913,-1.659,17.461,.116,3.47,0x363337)
-  run(291,190,.45,17.72,.048,23.58,0xb5ab99)
-  run(291,190,4.91,17.72,.114,23.58,0x2b292c)
+  paint(10.194,4.913,-1.77,17.461,.116,3.24,0x363337)
+  // 右前の角が正面の壁より0.25m前へ出ていたので、奥へ寄せる。
+  run(294.6,190,.45,17.72,.048,23.1,0xb5ab99)
+  run(294.6,190,4.91,17.72,.114,23.1,0x2b292c)
   run(290,190,.478,2.147,.005,14.571,0x4b889e)
   run(466,197,2.648,7.598,4.36,.064,0x59432b)
   for(const u of [187,381]){
@@ -348,21 +173,22 @@ function room(S){
 }
 function hall(S,block,panels){
   const {box,metal,lens,beam,print,pipe}=S
-  const wall=0xd8d2c6,red=0xae111f
+  const wall=wallWhite,red=0xc41420,clad=utageWall(S)
   const glass=panes(S,[.192,.219,.25],.142)
-  box(9.476,3.992,-.088,18.961,.188,.174,wall)
-  box(9.476,2.989,-.088,18.961,.264,.174,wall)
-  box(9.475,.216,-.135,18.96,.457,.211,wall)
-  const first=4.468,pitch=2.074,opening=1.63
-  for(let j=0;j<6;j++){
-    const x=first+j*pitch
-    for(const s of [-1,1])metal(x+opening*.5+s*.821,3.497,-.067,.06,.791,.099,iron)
-    for(const h of [3.113,3.868])metal(x+opening*.5,h,-.069,1.685,.061,.099,iron)
-    glass(x+.815,3.483,-.077,1.603,.722,.032,snow)
-    if(j)box(x-(pitch-opening)*.5,3.51,-.137,pitch-opening,.796,.271,wall)
-  }
-  for(const [a,b]of [[0,first],[first+pitch*5+opening,18.955]])box((a+b)*.5,3.493,-.13,b-a,.794,.258,wall)
-  for(const [a,b]of [[0,3.38],[4.677,6.137],[6.248,6.406],[12.501,12.738],[16.652,18.962]])box((a+b)*.5,1.606,-.14,b-a,2.487,.28,wall)
+  clad(9.476,3.922,-.088,18.961,.056,.174,wall)
+  clad(9.476,2.989,-.088,18.961,.264,.174,wall)
+  clad(9.475,.216,-.135,18.96,.457,.211,wall)
+  // 上の窓は2枚ずつの組。間は0.24mと0.53mが交互（360度実写531と報道写真の正面から）。
+  const upper=[[4.56,6.2],[6.72,8.4],[8.64,10.32],[10.54,12.2],[12.73,14.4],[14.65,16.35]]
+  upper.forEach(([a,b],j)=>{
+    const x=(a+b)/2,w=b-a
+    for(const s of [-1,1])metal(x+s*(w/2-.03),3.53,-.067,.06,.82,.099,iron)
+    for(const h of [3.15,3.92])metal(x,h,-.069,w,.061,.099,iron)
+    glass(x,3.53,-.077,w-.06,.76,.032,snow)
+    if(j){const p=upper[j-1][1];clad((p+a)/2,3.51,-.137,a-p,.796,.271,wall)}
+  })
+  for(const [a,b]of [[0,4.56],[16.35,18.955]])clad((a+b)*.5,3.493,-.13,b-a,.794,.258,wall)
+  for(const [a,b]of [[0,3.38],[4.677,6.137],[6.248,6.406],[12.501,12.738],[16.652,18.962]])clad((a+b)*.5,1.606,-.14,b-a,2.487,.28,wall)
   for(const [a,b,n]of [[3.371,4.696,1],[6.119,12.516,6],[12.724,16.651,4]]){
     for(let j=0;j<n;j++){
       const w=(b-a)/n,x=a+(j+.5)*w
@@ -378,17 +204,19 @@ function hall(S,block,panels){
       for(let h of [1.195,1.752])metal(px,h,-.019,.022,.035,.103,alloy)
     }
   }
-  glass.add()
+  glass.add();clad.add()
   // 庇、天井、店頭と柱の液晶
   metal(10.127,2.951,.387,13.718,.087,1.137,0x858082)
   for(let j=0;j<13;j++)metal(3.544+1.105*j,2.894,.382,.029,.032,1.093,iron)
   room(S)
   block(0,.055,18.956,.055,.231)
-  for(let x of [17.841]){
+  let flag
+  for(let x of [2.12,17.841]){
     box(x,1.668,.208,1.32,2.017,.035,red)
     for(let y of [.709,2.619])pipe(x,y,.211,.041,1.438,.041,silver,0,0,pi/2)
-    print('宴',V(x,1.572,.232),forward,.86,.616,.008,panels)
-    print('U T A G E',V(x,2.071,.238),forward,.83,.103,.008,panels)
+    if(!flag){const tex=new T.CanvasTexture(null);tex.anisotropy=8;flag=S.light.material(10,tex,[1,1,1]);firstPrint(flag,tex,utageBanner)}
+    attach(S,'赤い幕',new T.PlaneGeometry(1.32,2.31),flag).position.set(x,1.76,.229)
+    for(const q of [-1,1]){pipe(x+q*.70,1.55,.19,.034,2.62,.034,silver);box(x+q*.70,.56,.19,.24,.18,.24,0xc9c5ba)}
     block(x-.62,.219,x+.62,.219)
   }
   const redFin=ornament(S,'軒先の紅い暖簾',S.light.material(5,null,[1,1,1],true))

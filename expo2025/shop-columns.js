@@ -1,3 +1,4 @@
+import {pen2d,outline} from './ext-l-ink.js'
 // 共有の印刷面に埋め込まれた柱。両側の文字は個別に正立させ、側面・脚・無地の裏を維持。
 // 未来食堂は4月19日、P25は4月29日と公式のChowa-07の同じ柱を照合。
 import * as T from './lib/three.module.min.js'
@@ -8,7 +9,7 @@ const jp='"Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif'
 function art(w,h,width){
  const canvas=document.createElement('canvas')
  canvas.width=width;canvas.height=Math.round(width*h/w)
- const c=canvas.getContext('2d')
+ const c=pen2d(canvas)
  c.scale(canvas.width/w,canvas.height/h);c.textBaseline='middle'
  function box(x,y,w,h,color,r=0){
   c.fillStyle=color
@@ -93,6 +94,8 @@ function rest(ratio,mobile){
  letters('Group Rest area',0,0,52,465,'#46413e',600,latin);c.restore()
  // 4月29日には団体の「団体」と英語の先頭が白い紙の下に隠れる。元の版を先に組む。
  box(70,208,290,211,'#dedfe7',2);box(70,207,288,209,'#f1f1f9',2)
+ // 紙の下の字は輪郭なので、紙も同じ層に塗って隠す。
+ outline(c,'M70 207H358V416H70Z','#f1f1f9')
  for(const x of [77,327])box(x,209,22,11,'#f6f6fb')
  letters('一般開放中',145,264,35,139,'#242427',600)
  letters('ご自由にご利用ください',109,314,21,208,'#29282b',500)

@@ -1,5 +1,7 @@
 // 2階フードコートと1階共用通路の印刷面。文言は2025年4月18日の来場写真（GIGAZINE 15〜22）で読めたものだけを描く。
 // 料理は写真を貼らず、器と具の図形で描き起こす。読めない細字は行の濃淡に留める。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {shopCells} from './water-east-visit-shop-print.js'
 const jp='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif',serif='"Hiragino Mincho ProN","Yu Mincho",serif',brush='"Hiragino Mincho ProN","HGS行書体","Yu Mincho",serif',latin='Arial,"Helvetica Neue","Hiragino Sans",sans-serif',tau=Math.PI*2
@@ -13,7 +15,7 @@ const tall=(c,s,x,y,size,f,o={})=>Array.from(s).forEach((t,i)=>text(c,t,x,y+i*si
 const oval=(c,x,y,a,b,f,r=0)=>{c.beginPath();c.ellipse(x,y,a,b,r,0,tau);c.fillStyle=f;c.fill()}
 function round(c,x,y,w,h,r,f,s,l=2){c.beginPath();c.roundRect(x,y,w,h,r);if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=l;c.stroke()}}
 let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647
-const lines=(c,x,y,w,n,f='rgba(40,34,30,.5)',h=2,gap=5)=>{for(let i=0;i<n;i++)fill(c,x,y+i*gap,w*(.62+.38*rnd()),h,f)}
+const lines=(c,x,y,w,n,f='rgba(40,34,30,.5)',h=2,gap=5)=>{for(let i=0;i<n;i++)rnd()/* 読めない行。文字に見せかけないため描かない（未確認） */}
 // 料理の絵。kind ごとに器と主な具だけを描く。
 export function dish(c,x,y,r,kind){
  c.save();c.translate(x,y);c.scale(r/50,r/50)
@@ -95,7 +97,7 @@ const menus={
 }
 export function atlas(mobile){
  const W=4096,H=5120,k=mobile?.375:.75,canvas=document.createElement('canvas');canvas.width=W*k;canvas.height=H*k
- const c=canvas.getContext('2d'),cells={};c.scale(k,k)
+ const c=pen(canvas.getContext('2d'),letters),cells={};c.scale(k,k)
  const list=[],cell=(name,w,h,draw)=>list.push({name,w,h,draw})
  for(const [n,m]of Object.entries(menus))cell(n,...m.size,m.draw)
  // --- 店の看板。4月18日の並び

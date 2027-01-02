@@ -14,7 +14,7 @@ export const rockMask={
   },
   vertical(p,i,j,k){
     const a=[i,j,k].map(n=>[...vertex(p,n),p.getY(n)])
-    if(a.every(([u,v,h])=>u>=-2.804&&u<=-1.171&&v>-.275&&v<1.922&&h>.16))return true
+    if(a.every(([u,v,h])=>u>=-2.804&&u<=-1.171&&v>-.275&&v<1.922&&(h>.16||Math.abs(h-.003)<1e-4)))return true
     return a.every(([,v,h])=>v>1.88&&v<1.92&&h<.21)
   }
 }
@@ -43,6 +43,19 @@ function oldCounter(scene){
   for(const index of new Set(faces.map(f=>f[0])))index.needsUpdate=true
   return true
 }
+// 南の庭側の壁と戸の下端は、元の形では18cm浮いている。同じ高さの点だけを地面へ下ろす。
+// 詳しい形は近づいてから届くので、届いたときに1度だけ直す。
+export function lowerSouthWall(mesh){
+  if(!mesh.geometry?.index||mesh.userData.southWallDown)return 0
+  const p=mesh.geometry.attributes.position;let n=0
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i);if(y<.178||y>.19)continue
+    const [u,v]=vertex(p,i);if(v<1.765||v>1.905||u<-2.06||u>2.80)continue
+    p.setY(i,.003);n++
+  }
+  if(n){p.needsUpdate=true;mesh.userData.southWallDown=true}
+  return n
+}
 export function rockDetails(kit,scene){
   const {strip,slab,pipe,collide}=kit
   const {pottery,urinals}=ceramicFixtures(kit,([x,z])=>at(x,z),(x,y,z)=>[x,y,z])
@@ -50,8 +63,13 @@ export function rockDetails(kit,scene){
   const wall=(x,z,u,v,a,b,d,col,stop=true)=>strip(at(x,z),at(u,v),a,b,d,col,'普通',stop)
   const panel=(x,z,u,v,y,h,col)=>slab([[x,z],[u,z],[u,v],[x,v]].map(([a,b])=>at(a,b)),y,h,col)
   // 内側の短い白い間仕切と外壁を分ける。
-  wall(-2.971,1.865,-2.043,1.865,0,.187,.062,black)
-  wall(-1.201,1.865,2.969,1.865,0,.187,.062,black)
+  // 外壁と戸は地面まで続く。足元の帯は実物に無いので、面の下端を lowerSouthWall で下ろして、ここでは当たりだけを残す。
+  collide(at(-2.971,1.865),at(-2.043,1.865),.062);collide(at(-1.201,1.865),at(2.969,1.865),.062)
+  // 戸4枚のくぼみの内側。左右と上の暗い枠（TOTOの納入事例2581と、協会の実写884番）。
+  for(const [l,r]of [[-.999,-.184],[-.008,.806],[.982,1.796],[1.972,2.787]]){
+    for(const u of [l+.004,r-.004])strip(at(u,1.777),at(u,1.893),.004,2.201,.007,0x16191b)
+    strip(at(l,1.835),at(r,1.835),2.194,2.201,.116,0x16191b)
+  }
   wall(-2.891,-1.795,-2.891,1.797,0,2.221,.13,white)
   wall(-2.921,-1.797,-1.085,-1.797,0,2.221,.132,white)
   wall(-1.134,-1.82,-1.134,1.849,0,2.221,.126,white)

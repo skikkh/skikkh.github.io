@@ -80,10 +80,9 @@ export function bedGrass(t,rows,cells,key,ground,blocked){
        1.85*(x-69.83)+2.41*(z+51.97)<0)continue
     if(blocked(x,z))continue
     const y=ground(x,z)-.009
-    if(kind===2){
-      // 芝の島。短い葉を敷き詰める。
-      out.push(x,y,z,Math.min(.12+.2*clear*.5,.21)*(.86+.28*e),top*(.62+.5*f)+.009,tau*u,.93+.22*e,.88+.2*v,0)
-    }else if(kind===1){
+    // 短い芝の升は ext-common-s-turf.js の層が覆う。丈のある株は間を空けて立てる。
+    if(kind!==1&&(kind===2||top<.26||e>.3+2.3*Math.max(0,top-.3)))continue
+    if(kind===1){
       const r=Math.min(.21+.2*clear*.5,.25+.3*top)*(.86+.3*e)
       out.push(x,y,z,r,top*(.78+.34*f)+.009,tau*u,.71+.27*e,.9+.2*v,1)
     }else{
@@ -93,6 +92,24 @@ export function bedGrass(t,rows,cells,key,ground,blocked){
       out.push(x,y,z,r,h+.009,tau*u,.83+.31*e,.91+.27*v,0)
     }
   }
+  // 西水盤の対岸。採取済みの株に続けて補う草にも同じ石と水の境界を用いる。
+  // 別区画と周囲の植込みは候補順、位置、高さを保つ。
+  if(t.bankLimit&&t.z===-120&&(t.x===-24||t.x===-16)){
+    let cursor=0
+    for(let j=0;j<out.length;j+=9){
+      const x=out[j],z=out[j+2]
+      if(x>=-16.8&&x<=-12.6&&z>=-119.4&&z<=-113.6){
+        const fitted=t.bankLimit(out.slice(j,j+9))
+        if(!fitted.length)continue
+        out[j+3]=fitted[3]
+        out[j+4]=fitted[4]
+      }
+      for(let k=0;k<9;k++)out[cursor++]=out[j+k]
+    }
+    out.length=cursor
+  }
+  // 静けさの森の北の石垣。後から足す草も石の上には生やさない
+  if(t.wallLimit){const fitted=t.wallLimit(out);out.length=0;for(const q of fitted)out.push(q)}
   if(!out.length)return rows
   // 新しい草の丈の半分に満たない従来の葉束は中に隠れる。描画数を増やさないよう省く。専用の区画は残す。
   const keep=[]

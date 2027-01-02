@@ -1,3 +1,12 @@
+import {discLampTree} from './ext-common-q-disc-lamp.js'
+import {sixLampTree} from './ext-common-q-six-lamp.js'
+import {armLampTree} from './ext-common-q-arm-lamp.js'
+import {mastTree} from './ext-common-q-mast.js'
+import {speakerPoleTree} from './ext-common-q-speaker-pole.js'
+import {cellTowerTree} from './ext-common-q-cell-tower.js'
+import {lowSpeakerTree} from './ext-common-q-low-speaker.js'
+import {gearTree} from './ext-common-q-shore-cabinet.js'
+import {coolNonTree} from './ext-cool-spot.js'
 import {pavilionBamboo} from './pavilion-bamboo.js'
 import {atMonaco} from './monaco-palms.js'
 import {bambooSeats} from './reed-positions.js'
@@ -30,7 +39,8 @@ export function avenueNonTree(x,z){
   if(x===468.658&&z===-80.002)return true
   // 東ゲート108-3。連絡板の端と周辺図の背面に沿う反射。奥の5株は残す。
   if((x===504.628&&z===-134.019)||(x===505.541&&z===-131.925))return true
-  if(pavilionBamboo(x,z))return true
+  if(discLampTree(x,z)||sixLampTree(x,z)||armLampTree(x,z)||mastTree(x,z)||speakerPoleTree(x,z)||cellTowerTree(x,z)||lowSpeakerTree(x,z)||gearTree(x,z))return true
+  if(pavilionBamboo(x,z)||coolNonTree(x,z))return true
   // X01。会場点群に直径約27cmの円柱が続き、同じ場所に骨組みがある。
   if((x===17.1&&z===-34.6) ||
     (x===21.0&&z===-48.1) ||
@@ -151,9 +161,9 @@ export function avenuePaving(cells,key){
     if(!t?.interior)continue
     for(let i=0;i<t.interior.length;i++){
       if(!t.data[4*i]||t.data[4*i+2])continue
-      const x=t.x+(i%40)/5+100.63,z=t.z+Math.floor(i/40)/5-36.92
-      const u=.972776*x+.231748*z,v=.972776*z-.231748*x
-      if((u/6.5)**2+(v/4.51)**2<1)t.interior[i]=2
+      const x=t.x+(i%40)/5+100.17,z=t.z+Math.floor(i/40)/5-36.897
+      const u=.985703*x+.168489*z,v=.985703*z-.168489*x
+      if((u/6.527)**2+(v/4.505)**2<1)t.interior[i]=2
     }
   }
 

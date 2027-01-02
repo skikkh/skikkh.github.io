@@ -1,6 +1,7 @@
 // ポルトガル館の入口。会期の Chowa-12/13 と 06OC95992B、93B から、窓口・間仕切り・吊り綱を立体化。
 // 綱は入口前とテラス上の実測域だけ。上側の固定端は既存の受け材に合わせ、径3種と微風の振れ幅は推定。
 import * as T from './lib/three.module.min.js'
+import {ropeHouse,markRopes,innerRopes} from './ext-h-portugal.js'
 const ox=221.682404,oz=157.840469,c=.666623,s=.745395
 // 元の三角形番号と枚数。後続の窓と隣の館の索引は詰めない。
 // 各綱は間口、奥行（30m基準）、下端、吊り元をmm単位、最後に径区分。
@@ -253,8 +254,8 @@ export function portugalFront(meshes,light){
  // 入口側だけ、点群の下部断面に残った軸の差と半径をmmで記録。
  const tips={"3":[-4,-12,36],"4":[-9,-16,38],"10":[6,-15,40],"13":[3,-17,37],"16":[16,-25,32],"17":[9,-6,31],"20":[9,-15,35],"24":[2,-13,35],"26":[10,-23,28],"27":[11,8,27],"31":[-13,25,25],"35":[12,-5,36],"37":[-15,26,32],"39":[5,14,27],"42":[-3,20,27],"43":[7,-16,27],"47":[-17,-23,41],"48":[16,-6,58],"50":[16,4,29],"55":[5,11,29],"64":[14,-9,42],"69":[-15,-9,31],"87":[2,-14,31],"88":[5,20,34],"89":[-3,-29,26],"93":[-7,-15,28],"101":[16,0,37],"108":[12,-7,41],"116":[12,-2,39],"131":[-22,-6,30],"160":[-15,22,42],"196":[-5,27,39],"216":[5,-21,49],"218":[19,17,44],"225":[12,-9,36],"241":[20,-8,31],"249":[-12,-8,30],"250":[-11,-16,35],"257":[4,10,32],"261":[3,20,31],"289":[-10,-14,33],"301":[-14,-4,41],"306":[-25,-1,32]}
  const rings=[],ends=[]
- function strand(x,z,y,h,r,tip){
-  const value=.493+.083*Math.cos(32*x+16*z)
+ function strand(x,z,y,h,r,tip,shade=1){
+  const value=(.493+.083*Math.cos(32*x+16*z))*shade
   const col=[value*.926,value,value*1.087]
   const u=x+(tip?tip[0]*.001:0),v=z+(tip?tip[1]*.001:0),radius=tip?tip[2]*.001:r
   const steps=tip?[[x,z,h+.027,r,0],[x,z,3.24,r,(h-3.24)/(h-y)],[u,v,y,radius,1]]:[[x,z,h+.027,r,0],[x,z,y,r,1]]
@@ -283,6 +284,8 @@ export function portugalFront(meshes,light){
   const v=packed.charCodeAt(j)|(packed.charCodeAt(j+1)<<8)|(packed.charCodeAt(j+2)<<16)|(packed.charCodeAt(j+3)<<24)
   strand((v&2047)*.01-4,(v>>>11&1023)*.01+23,(v>>>21&511)*.01+5.75,11.927,radii[v>>>30])
  }
+ // 屋根の下の奥の綱。広場側の実写 33-3・33-4 では、前列の下に暗い綱の束が見える。
+ for(const [x,z,y,h]of innerRopes(light.mobile?.8:.42))strand(x,z,y,11.9,.036,null,.30+.16*h)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(P,3))
  g.setAttribute('color',new T.Float32BufferAttribute(C,3))
@@ -351,7 +354,9 @@ export function portugalFront(meshes,light){
      float grazing=1.-abs(dot(n,view));
      float hilight=pow(max(0.,dot(halfRay,normalize(vec3(-.822,.519,.231)))),62.);
      float spot=pow(max(0.,dot(halfRay,normalize(vec3(-.237,.947,-.208)))),146.);
-     vec3 rose=mix(vec3(.956,.221,.043),vec3(.912,.101,.337),smoothstep(-.78,-.08,U.y));
+     vec3 rose=mix(vec3(.70,.66,.10),vec3(.86,.215,.40),smoothstep(-.86,-.70,U.y));
+     // 33-3・33-4。頂の片側に紫、下の端に黄緑。
+     rose=mix(rose,vec3(.40,.13,.52),smoothstep(.90,.93,U.y+.05*n.x));
      vec3 lampRose=mix(vec3(.945,.483,.264),vec3(.984,.431,.508),smoothstep(-.667,-.154,U.y));
      lampRose=mix(lampRose,vec3(.988,.460,.552),smoothstep(-.187,.491,U.y));
      result=mix(rose*(1.13-.48*grazing),lampRose*(1.-.217*grazing),power)
@@ -365,4 +370,6 @@ export function portugalFront(meshes,light){
  }
  index.needsUpdate=true
  meshes.push(m)
+ markRopes(base)
+ for(const o of meshes)ropeHouse(o.material)
 }

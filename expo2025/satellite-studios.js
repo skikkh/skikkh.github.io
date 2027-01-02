@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // サテライトスタジオ東（P81）・西（S73）。2025年8月20日の来場写真、公式VR Chowa-31・40〜42と Shinpo-34・41、
 // 竣工写真と平面図、木材提供元の現地写真で照合。(u,v)は各棟の壁に沿う座標、単位m。放送局の室内は窓から見える範囲だけ。
 import * as T from './lib/three.module.min.js'
@@ -104,21 +105,21 @@ export function materials(c){
  // 四辺がつながるように端の図形は反対側にも描く
  const tile=(w,h,x,y,m,f)=>{for(const a of [0,x<m?w:x>w-m?-w:null])for(const b of [0,y<m?h:y>h-m?-h:null])if(a!==null&&b!==null){c.save();c.translate(x+a,y+b);f();c.restore()}}
  const tone=(list,k)=>list[Math.floor(k*list.length)%list.length]
- cell(grain.chips,'#7d5f42',(w,h)=>{
-  const hue=['#c79b69','#d6ae7c','#b88a5c','#a3774d','#dfbd90','#8e6845','#cda271','#94714f']
+ cell(grain.chips,'#6f5c4b',(w,h)=>{
+  const hue=['#b39a80','#c2aa8f','#a58a70','#917760','#cbb69c','#7f6752','#b89f85','#87705c']
   for(let i=0;i<1500;i++){const x=r()*w,y=r()*h,a=r()*Math.PI,l=7+r()*15,b=3+r()*6,f=tone(hue,r())
    tile(w,h,x,y,24,()=>{c.rotate(a);c.fillStyle='rgba(46,31,20,.5)';c.fillRect(-l/2+1,-b/2+2,l,b);c.fillStyle=f;c.fillRect(-l/2,-b/2,l,b);c.fillStyle='rgba(255,236,204,.22)';c.fillRect(-l/2,-b/2,l,1.3)})}
  })
  // 一段の苫。上端は上の段に隠れる。房の先は束ごとに長さを変えて抜く。
  cell(grain.straw,null,(w,h)=>{
-  c.fillStyle='#84683f';c.fillRect(-4,-4,w+8,h*.47)
-  const hue=['#a88b5a','#bfa06a','#8a6d45','#cfb27c','#967a4c','#735a35','#b59660','#c8aa72','#9f8a63','#5f4a2e']
+  c.fillStyle='#7a634c';c.fillRect(-4,-4,w+8,h*.47)
+  const hue=['#9c8268','#aa9075','#846b55','#b39a80','#8d745c','#715a47','#a0866b','#ad937a','#967f6b','#634e3d']
   c.lineCap='round'
   const reach=x=>{const g=x/w*Math.PI*2;return .74+.10*Math.sin(g*3+.8)+.07*Math.sin(g*7+2.1)+.05*Math.sin(g*13)}
-  for(let i=0;i<2300;i++){
+  for(let i=0;i<3600;i++){
    const x=r()*w,top=-30+r()*h*.5,e=Math.min(h-3,h*(reach(x)*(.72+.34*r()))),d=(r()-.5)*44+18*Math.sin(x/w*Math.PI*10)
    if(e<top+30)continue
-   c.strokeStyle=tone(hue,r());c.lineWidth=1.1+r()*r()*3
+   c.strokeStyle=tone(hue,r());c.lineWidth=.9+r()*r()*2.2
    for(const o of [0,w,-w]){if(Math.abs(x+o-w/2)>w/2+50)continue;c.beginPath();c.moveTo(x+o,top);c.quadraticCurveTo(x+o+d*.2,(top+e)/2,x+o+d,e);c.stroke()}
   }
  })
@@ -138,7 +139,7 @@ export function materials(c){
 }
 // 印刷と素材で共用する材質。白い紙や床に金物の艶を加えない。東の柱列の床と幹は、夜の柱頭灯の光を受ける。
 function printed(light,tex,extra=''){
- const mat=light.material(10,tex,[1,1,1],true)
+ const mat=follow(light.material(10,tex,[1,1,1],true),tex)
  if(mat.fragmentShader)mat.fragmentShader=mat.fragmentShader.replace('metal*(kind==10?1.56:.87)','metal*0.').replace('  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',extra+'\n  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);')
  return mat
 }
@@ -149,7 +150,7 @@ function lazy(meshes,w,h,draw){
   mesh.onBeforeRender=(_r,_s,_c,_g,m)=>{
    if(m!==mesh.material||tex.image)return
    const paper=document.createElement('canvas');paper.width=w;paper.height=h
-   draw(paper.getContext('2d'));tex.image=paper;tex.anisotropy=8;fixedPrint(tex);tex.needsUpdate=true
+   draw(record(paper));tex.image=paper;tex.anisotropy=8;fixedPrint(tex);tex.needsUpdate=true
   }
   mesh.userData.paint=[w,h,draw]
  }

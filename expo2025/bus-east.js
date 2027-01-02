@@ -234,16 +234,24 @@ export function eastShuttle(section,light,cones){
   const F=kit(S,light,lights)
   const walk=pavement(S,light,'交通路・駅と乗車口の間',false,lights)
   const walkY=.009
-  walk.area([...fence.slice(0,21),[105.07,80.86],[105.22,158.35],[78.5,158.35]],0x999897,walkY)
+  // 建物側の端は、2025年の空中写真で濃い舗装が終わる線。その間の縁石と濃い舗装は approach-paving.js が塗る。
+  const rim=q=>107.55-(q-80.86)*.00475
+  // 色は広場の細かい粒の舗装（lighting.js の walkFine）と同じ値。空中写真でも施工写真でも、駅の両側に色の差はない。
+  walk.area([...fence.slice(0,21),[rim(80.86),80.86],[rim(158.46),158.46],[78.5,158.34]],0x8289a1,walkY)
   walk.add()
   screen(S,F);placards(F);waiting(S,F,cones,light);tents(S,F,light)
   // 駅外周の明色の蓋と目地。既存の駅床を持ち上げない。
   for(let i=0;i<73;i++){
-   const q=84.83+i
-   F.box(105.36,q,.015,.324,.992,.021,0xb8bcbd)
-   for(const x of [105.22,105.50])F.fine(x,q,.027,.019,.982,.004,0x707678)
-   for(const u of [-.4,.4])F.fine(105.46,q+u,.028,.039,.026,.005,0x494d54)
+   const q=84.83+i,x0=rim(q)+.17
+   F.box(x0,q,.015,.324,.992,.021,0xb8bcbd)
+   for(const x of [x0-.14,x0+.14])F.fine(x,q,.027,.019,.982,.004,0x707678)
+   for(const u of [-.4,.4])F.fine(x0+.10,q+u,.028,.039,.026,.005,0x494d54)
   }
-  tactile(F,[105.88,158.91],[102.29,158.91],[3.43],walkY)
+  // 駅の西側から来る列の折れ（tactile.js）に、乗車口からの枝を突き合わせる。
+  tactile(F,[105.88,159.43],[103.11,159.43],[2.62],walkY)
+  // 背面の列は歩く面の上を通る。舗装の高さに置く tactile.js の線は隠れるので、ここで敷く。
+  tactile(F,[103.11,159.42],[85.28,159.35],[.15,17.68],walkY)
+  tactile(F,[102.96,158.47],[102.96,159.27],[],walkY)
+  tactile(F,[85.43,159.2],[85.43,158.38],[],walkY)
  })
 }

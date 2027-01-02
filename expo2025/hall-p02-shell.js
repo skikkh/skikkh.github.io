@@ -82,7 +82,7 @@ export function openShell(mesh,toLocal,{GLAZING,ENTRY2,Y2}){
  g.setIndex(new T.BufferAttribute(all,1))
  return {added:append.length/3,...bare}
 }
-const steel=0x44484d,pole=0x3a3d42,cane=[0xb99569,0xa88256,0xc6a57b,0x9d784e,0xb28d60],plank=[0xa8937f,0xb5a28e,0x9b826d,0xbcad9b,0xa28b76,0x8f745f,0xb09b87]
+const steel=0x44484d,pole=0x3a3d42,cane=[0xb99569,0xa88256,0xc6a57b,0x9d784e,0xb28d60],plank=[0xbbbaba,0xc1c0c0,0xb3b0ae,0xc3c2c3,0xb8b8b8,0xafaba8,0xbebcbb]
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
 const dice=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x)}
 // 輪郭を内側(+)・外側(-)へずらす
@@ -183,7 +183,7 @@ export function rooftopWorks(b,fine){
   })
  }
  // 上り切った所の段鼻と、床板の縁。
- b.quad([14.24,crest[0][3],23.12],[14.24,crest[0][3],28.58],[14.24,Y3,28.58],[14.24,Y3,23.12],0x6f5442);b.quad([14.0,Y3+.002,23.2],[14.24,Y3+.002,23.12],[14.24,Y3+.002,28.2],[14.0,Y3+.002,28.2],0x5d5a56)
+ b.quad([14.24,crest[0][3],23.12],[14.24,crest[0][3],28.58],[14.24,Y3,28.58],[14.24,Y3,23.12],0x979490);b.quad([14.0,Y3+.002,23.2],[14.24,Y3+.002,23.12],[14.24,Y3+.002,28.2],[14.0,Y3+.002,28.2],0x5d5a56)
  for(const line of [brink,deckside]){const l=line.map(([u,v])=>[u,v]);b.strip(l,Y3-.12,Y3+.012,0,0,0x3a3b3e)}
  // 植え枡。黒い側板と、放射状に板を並べた木の笠木。
  for(const pot of [oval,arc]){
@@ -191,12 +191,12 @@ export function rooftopWorks(b,fine){
   const o=inset(pot,-.05),m=inset(pot,.3),n=pot.length
   for(let i=0;i<n;i++){const k=(i+1)%n,parts=fine?Math.max(1,Math.round(Math.hypot(o[k][0]-o[i][0],o[k][1]-o[i][1])/.32)):1
    for(let q=0;q<parts;q++){const f=q/parts,g=(q+1)/parts,at=(r,t)=>{const p=mix(r[i],r[k],t);return [p[0],CAP,p[1]]};b.quad(at(o,f),at(o,g),at(m,g),at(m,f),plank[Math.floor(dice(i*11+q)*7)])}
-   b.quad([o[i][0],CAP-.035,o[i][1]],[o[k][0],CAP-.035,o[k][1]],[o[k][0],CAP,o[k][1]],[o[i][0],CAP,o[i][1]],0x8c7058)}
+   b.quad([o[i][0],CAP-.035,o[i][1]],[o[k][0],CAP-.035,o[k][1]],[o[k][0],CAP,o[k][1]],[o[i][0],CAP,o[i][1]],0xa29f9b)}
  }
  // 天窓。南が高い片流れの硝子と細い桟。まわりは縦格子の柵。
  const high=v=>Y3+.6+.3*(v-9.89)/4.85,lid=skylight.map(([u,v])=>[u,high(v),v])
  lid.forEach((p,i)=>{const q=lid[(i+1)%lid.length];b.quad([p[0],Y3,p[2]],[q[0],Y3,q[2]],q,p,0x4c5054);b.beam(p,q,.09,.07,0x73787c)})
- b.poly(skylight,[],0,0x5f7078,0,(u,v)=>[u,high(v)-.01,v])
+ b.poly(skylight,[],0,0xdadadb,0,(u,v)=>[u,high(v)-.01,v])
  for(const u of [26.38,27.52,28.83,30.09,31.3]){const h=hits(skylight,u+.001);b.beam([u,high(h[0]),h[0]],[u,high(h[1]),h[1]],.06,.05,0x8a8f93)}
  b.beam([24.5,high(12.33),12.33],[33.17,high(12.33),12.33],.06,.05,0x8a8f93)
  const fence=closed(inset(skylight,-.38)),bar=fine?.13:.3
@@ -206,7 +206,7 @@ export function rooftopWorks(b,fine){
  // 一段高い舞台。
  b.slab(pu,pv,qu,qv,Y3-.02,Y3+ph-.035,0x2b2d30)
  for(let u=pu-.03,n=0;u<qu+.02;u+=wide,n++)for(let k=0;k<4;k++){const w=Math.min(qu+.03,u+wide),l=(qv-pv+.06)/4,v=pv-.03+k*l;b.quad([u,Y3+ph,v],[w,Y3+ph,v],[w,Y3+ph,v+l],[u,Y3+ph,v+l],plank[Math.floor(dice(n*7+k+300)*7)])}
- b.strip([[pu-.03,pv-.03],[qu+.03,pv-.03],[qu+.03,qv+.03],[pu-.03,qv+.03],[pu-.03,pv-.03]],Y3+ph-.035,Y3+ph,0,0,0x8c7058)
+ b.strip([[pu-.03,pv-.03],[qu+.03,pv-.03],[qu+.03,qv+.03],[pu-.03,qv+.03],[pu-.03,pv-.03]],Y3+ph-.035,Y3+ph,0,0,0xa29f9b)
  // 長い机
  const [a,c,d,e]=BENCH;b.slab(a,c,d,e,Y3+.7,Y3+.74,0xa88a6c);for(let i=0;i<5;i++){const v=c+.2+i*(e-c-.4)/4;for(const u of [a+.08,d-.08])b.box(u,Y3,v,.05,.7,.05,steel)}
 }

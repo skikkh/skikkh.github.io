@@ -2,6 +2,7 @@
 // 六角形の対辺方向は周囲の壁と入口窓から決定。座標は会場モデルに合わせた近似値。
 import {belgiumLeaves} from './belgium-leaves.js'
 import * as T from './lib/three.module.min.js'
+import {record,within} from './ext-l-ink.js'
 import {air,vert,varying} from './light.js'
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const O=V(-257.44,0,-105.80),tau=Math.PI*2,theta=.291,c30=Math.cos(Math.PI/6)
@@ -89,7 +90,7 @@ function parts(){
 function lettering(){
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=256
- const ctx=canvas.getContext('2d')
+ const ctx=record(canvas)
  ctx.fillStyle='#e8e6d9';ctx.font='600 60px sans-serif'
  ctx.fillText('展示室',8,83)
  ctx.font='600 59px sans-serif'
@@ -304,6 +305,7 @@ export function belgiumHeart(meshes,light){
     gl_FragColor=vec4(haze(outRGB,P),1.);
  `,false,'uniform sampler2D lettering;uniform vec3 edgeLight[2];\n')
  mat.uniforms.lettering={value:lettering()}
+ within(mat,'lettering',mat.uniforms.lettering.value.image)
  const glass=material(`
     vec3 n=normalize(cross(dFdx(P),dFdy(P)));
     vec3 ray=reflect(-view,n);

@@ -60,7 +60,10 @@ void main(){
   float alpha=.45+.23*side+.108*hem+.056*yarn+.16*sat(exposure);
   alpha+=.235*smoothstep(9.,24.,p.x);
   float lattice=max(seam((p.x-2.53)/1.0,.012),seam((p.y-1.55),.018));
-  result*=1.-.24*lattice;
+  float dayK=1.-max(after,night);
+  // 昼の織地はほとんど透けず、奥の骨組みは天端の約1.1mだけに見える（リング上の実写 750・751番、来場者の動画）。夜の透け方は前のまま。
+  result*=1.-mix(.24,.07,dayK)*lattice;
+  alpha=mix(alpha,mix(.97,.68,1.-smoothstep(1.,1.12,h)),dayK);
   gl_FragColor=vec4(haze(result,P),sat(alpha));
 }`
 // 観測された架構・曲面・奥の開口・屋上面を、同一測量座標で仕上げ分ける。
@@ -78,7 +81,8 @@ void main(){
   if(d>14.09)base=vec3(.58,.606,.63);
   if(h>9.48&&n.y>.96&&d>14.1){
     float ridge=seam(p.x/.304,.042);
-    base=vec3(.77,.744,.69)*(.924+.14*ridge-.12*seam(d/3.,.003));
+    // 大阪市の2025年の空中写真と、リング上の実写 751-3・752-0 では白い折板。
+    base=vec3(.84,.87,.89)*(.95+.09*ridge-.10*seam(d/3.,.003));
   }
   bool top=h>10.4&&h<10.43&&d<14.12&&abs(n.y)>.9;
   if(top)base=vec3(.43,.526,.565)+vec3(.18*rim);
@@ -93,6 +97,8 @@ void main(){
   if(panes)base=vec3(.116,.145,.149)+vec3(.14,.159,.177)*rim;
   if(d>12.85&&d<14.14&&h<2.73&&p.x>11.6&&p.x<20.95&&!recess)base=vec3(.89,.87,.817);
   float ambient=.41+.49*smoothstep(8.3,11.54,h)+.11*cover;
+  // 屋上は空に開いた面で、館内の弱い環境光は当てない。
+  if(h>9.48&&n.y>.96&&d>14.1)ambient=.78;
   float ao=.60+.40*smoothstep(.0,.54,h);
   float diffuse=.68+.32*n.y+.33*sat(dot(n,sun));
   vec3 day=base*(ambient*diffuse+vec3(.056,.068,.089));
@@ -185,7 +191,7 @@ export async function seasons(scene,light,letters,low,mobile){
   let picture,texture
   const textile=wrap(null)
   const panel=add('正面の発光盤',face,media,{side:T.FrontSide},{textile})
-  add('白い織地',cloth,gauze,{transparent:true,depthWrite:false,side:T.FrontSide})
+  add('白い織地',cloth,gauze,{transparent:true,depthWrite:true,side:T.FrontSide})
   add('架構・内壁・屋上',shell,body)
   add('庇下の床',new T.PlaneGeometry(width,14.108).rotateX(-Math.PI/2).translate(width*.5,.017,-7.054),paving)
   removeOriginal(low,52)
@@ -306,11 +312,14 @@ function details(group,letters,light){
   // 上部の淡青色屋根と屋上の方形部。段差が読めない部分は目地相当の厚みに限定。
   for(let j=0;j<=24;j++)edge(1.171+j*24.68/24,10.432,-8.425,.038,.034,11.365,silver)
   for(let j=0;j<=11;j++)edge(13.511,10.43,-2.742-j*11.365/11,24.68,.032,.035,silver)
+  // 天窓は白い円いドーム（リング上の実写 751番）。数と位置は大阪市の空中写真と一致
+  const dome=batch(group,finish,new T.SphereGeometry(.5,20,6,0,Math.PI*2,0,Math.PI/2))
   for(const x of [6.84,9.8,12.8,15.82]){
     for(let j=0;j<(x===9.8?17:3);j++){
       const z=-63.64+3.016*j
       edge(x,9.511,z,1.376,.045,1.376,0x888985)
-      edge(x,9.54,z,1.302,.018,1.302,j===16?0x86817c:0xe2e2d9)
+      if(j===16)edge(x,9.54,z,1.302,.018,1.302,0x86817c)
+      else dome(x,9.533,z,1.29,.76,1.29,0xe2e2d9)
     }
   }
   // 実測の5つの凹部の縁・見付けと下枠
@@ -340,5 +349,5 @@ function details(group,letters,light){
     edge(x,.394,1.53,1.029,.147,.947,0x24262a,0,.573)
     edge(x,.393,1.242,.962,.531,.048,body)
   }
-  edge.add();strips.add();tube.add()
+  edge.add();strips.add();tube.add();dome.add()
 }

@@ -2,17 +2,33 @@
 import {kit,K,downlights,rows,spots} from './b44-nori-kit.js'
 import * as D from './b44-nori-print.js'
 import * as P from './b44-nori-plan.js'
-const {bay,left,right,wall,door,leaf,counter,ledge,pole,back,ceiling,tables,tableH,chairs,heading,F}=P
+const {bay,left,right,wall,door,leaf,counter,ledge,pole,back,ceiling,tables,tableH,chairs,F}=P
 const C={wall:0xe5e1da,ceil:0xe4ded4,floor:0xb4ab9d,cloth:0x8c1f42,panel:0xb4bcc6,slab:0xd9d8d4,seam:0xcfd1d1,metal:0x827d78,black:0x1e1e20,wood:0xdcc6a1,steel:0xa3a7a9,red:0xb52a30,white:0xecebe7,line:0xc4283a}
 const seats={黒:0x25262a,朱:0x9f4a35,黄緑:0x9f9c2d,生成:0xbfb59f}
 const {sin,cos,PI,abs}=Math
+// 同じ分割数で隣接頂点から法線を求める。座面は表、のれんは通路側を向ける。
+function curved(m,n,k,point,color,material,side,uv){
+ const stride=n+1,grid=[]
+ for(let j=0;j<=k;j++)for(let i=0;i<=n;i++)grid.push(point(i/n,j/k))
+ const index=(u,v)=>Math.round(v*k)*stride+Math.round(u*n)
+ function normal(u,v){
+  const p=index(u,v),i=p%stride
+  // 背の上端は角の丸みで最終段が短くなるため、2段分で傾きを取る。
+  const lower=side===1&&p>=k*stride?2:1
+  const l=grid[i?p-1:p],r=grid[i<n?p+1:p],b=grid[p>=stride?p-lower*stride:p],t=grid[p<k*stride?p+stride:p]
+  const x=r[0]-l[0],y=r[1]-l[1],z=r[2]-l[2],a=t[0]-b[0],h=t[1]-b[1],q=t[2]-b[2]
+  const X=y*q-z*h,Y=z*a-x*q,Z=x*h-y*a,f=side/Math.hypot(X,Y,Z)
+  return [X*f,Y*f,Z*f]
+ }
+ return m.sheet(n,k,(u,v)=>grid[index(u,v)],color,material,normal,null,uv)
+}
 // 面の外形を細かく割った、向きの付いた椅子1脚。背は座から立ち上がる一枚の殻。
 function chair(m,[a,q,t,k],light){
- const [x,,,y]=heading(t),turn=t,at=(u,v)=>turn===0?[a+u,q+v]:turn===2?[a-u,q-v]:turn===1?[a-v,q+u]:[a+v,q-u]
+ const turn=t,at=(u,v)=>turn===0?[a+u,q+v]:turn===2?[a-u,q-v]:turn===1?[a-v,q+u]:[a+v,q-u]
  const col=seats[k],put=(u,h,v)=>{const p=at(u,v);return [p[0],F+h,p[1]]}
  // [奥行, 高さ, 半幅]。座と背の境がくびれ、背の上で広がる。
  const n=light?3:5,rise=[[.22,.425,.155],[.12,.428,.20],[-.05,.436,.212],[-.150,.468,.165],[-.192,.555,.168],[-.214,.66,.218],[-.232,.755,.236],[-.238,.80,.185]].filter((_,i)=>!light||i!==1),k7=rise.length-1
- m.sheet(n,k7,(u,w)=>{const s=u*2-1,[v,h,half]=rise[Math.round(w*k7)];return put(s*half,h+(h<.45?.022*s*s:0)-(h>.78?.028*s*s:0),v+(h>.46?.048*s*s:0))},col,K.shell,(u,w)=>w>.55?[...((p,o)=>[p[0]-o[0],.12,p[1]-o[1]])(at(0,1),at(0,0))]:[0,1,0])
+ curved(m,n,k7,(u,w)=>{const s=u*2-1,[v,h,half]=rise[Math.round(w*k7)];return put(s*half,h+(h<.45?.022*s*s:0)-(h>.78?.028*s*s:0),v+(h>.46?.048*s*s:0))},col,K.shell,1)
  for(const [u,v]of[[-.19,.18],[.19,.18],[-.20,-.20],[.20,-.20]])m.limb(put(u*.62,.42,v*.55),put(u,0,v),.009,.008,C.black,K.metal,3)
 }
 function table(m,[l,r,f,b,n,along],light){
@@ -26,9 +42,15 @@ function table(m,[l,r,f,b,n,along],light){
 // 縦に割れたのれん。上の帯はつながり、下は1枚ごとに裾がわずかに開く。
 // dyed は文字を染めた範囲 [最初の枚数目, 枚数, 印刷] の一覧で、文字も布と一緒に揺れて割れる。
 function curtain(m,a0,n,step,y0,y1,slit,q,sway,seed,dyed){
+ // 切れ込みの起点に頂点列を合わせ、上の帯は隣の布と奥行きも連続させる。
+ const cut=(slit-y0)/(y1-y0),height=v=>v<=.6?cut*v/.6:cut+(1-cut)*(v-.6)/.4
  for(let i=0;i<n;i++){
-  const l=a0+i*step,wave=u=>sway*sin(u*2*PI+i*1.7+seed),d=dyed.find(([f,c])=>i>=f&&i<f+c),nu=m.mobile?4:6
-  const o=m.sheet(nu,5,(u,v)=>{const y=y0+(y1-y0)*v,o=y<slit?(slit-y)/(slit-y0):0,g=.010*o*(1+.6*sin(i*2.3+seed));return [l+g+(step-2*g)*u,y+(v===0?.008*sin(u*PI+i):0),q+wave(u)*(1-.8*v)]},C.cloth,d?K.dyed:K.cloth,u=>[.55*cos(u*2*PI+i*1.7+seed),0,-1],null,(u,v)=>d?[(i-d[0]+u)/d[1],v]:[u,v])
+  const l=a0+i*step,d=dyed.find(([f,c])=>i>=f&&i<f+c),nu=m.mobile?4:6
+  const o=curved(m,nu,5,(u,v)=>{
+   const h=height(v),open=Math.max(0,1-v/.6),g=.010*open*(1+.6*sin(i*2.3+seed))
+   const phase=2*PI*u,wave=sway*((1-open)*sin(phase)+open*sin(phase+seed+i*1.7))
+   return [l+g+(step-2*g)*u,y0+(y1-y0)*h+(v===0?.008*sin(u*PI+i):0),q+wave*(1-.8*h)]
+  },C.cloth,d?K.dyed:K.cloth,-1,(u,v)=>[d?(i-d[0]+u)/d[1]:u,height(v)])
   if(d)m.ink(o,(nu+1)*6,d[2])
  }
  m.box(a0,a0+n*step,y1-.03,y1-.005,q+.012,q+.032,C.white,K.metal)
@@ -73,7 +95,8 @@ export function buildRoom({light,mobile}){
  {const [l,r,f,b,y]=P.exitLamp;box(l,r,y,ceiling-.003,f,b,C.white,E.shell,'');board(41.61,41.81,y+.02,y+.22,b+.003,print(120,120,D.exit),E.print,1)}
  // ---- 会計台と左の低い台 ----
  box(counter.l,counter.r,.06,1,counter.q0,counter.q1,C.panel,E.paint,'tb');box(counter.l+.01,counter.r,F,.06,counter.q0+.03,counter.q1,0x6f6f6e,E.paint,'tb');box(counter.l-.02,counter.r,1,counter.h,counter.q0-.03,counter.q1+.02,C.slab,E.shell,'')
- for(let k=-3;k<15;k++){const a=counter.joint+counter.step*k;if(a>counter.l+.05&&a<counter.r-.05)box(a-.011,a+.011,.06,1,counter.q0-.005,counter.q0,C.seam,E.metal,'tbk')}
+ // 正面の縦材はパネル下端で止めず、奥まった巾木の前を床まで通す。
+ for(let k=-3;k<15;k++){const a=counter.joint+counter.step*k;if(a>counter.l+.05&&a<counter.r-.05)box(a-.011,a+.011,F,1,counter.q0-.005,counter.q0+.03,C.seam,E.metal,'tbk')}
  box(ledge.l,ledge.r,F,.975,ledge.q0+.03,ledge.q1,0xc6c7c5,E.paint,'tbr');box(ledge.l,ledge.r-.02,.975,ledge.h,ledge.q0+.02,ledge.q1,C.white,E.shell,'br')
  const front=counter.q0-.008,take=print(330,436,D.takeout),kare=print(340,456,D.curry)
  board(40.16,40.59,.63,.92,front,print(240,162,D.laver));board(40.66,41.10,.62,.97,front,print(240,190,D.special));board(41.80,42.12,.60,.985,front,take);board(42.21,42.61,.86,.992,front-.004,print(260,88,D.pickup));board(42.72,43.03,.60,.985,front,kare);board(43.28,43.58,.60,.985,front,take)

@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 import {printCoverage} from './fine-pattern.js'
 import {fixedPrint} from './static-memory.js'
 // 主催番号は暫定。資料85照合.tsv参照。表示面は共通処理から渡す。
@@ -40,7 +41,7 @@ const library=new WeakMap()
 function stampMaterial(light){
   const stamp=document.createElement('canvas')
   stamp.width=248;stamp.height=216
-  const ctx=stamp.getContext('2d')
+  const ctx=record(stamp)
   ctx.fillStyle='#263444';ctx.font='italic 900 38px sans-serif'
   ctx.fillText('KEIRIN',48,38,164)
   ctx.strokeStyle='#216cb3';ctx.lineWidth=9
@@ -50,7 +51,7 @@ function stampMaterial(light){
   const mark=new T.CanvasTexture(stamp)
   mark.anisotropy=4
   fixedPrint(mark)
-  const print=printCoverage(light.material(10,mark,[1.61,1.58,1.79]),true)
+  const print=printCoverage(follow(light.material(10,mark,[1.61,1.58,1.79]),mark),true)
   // 印刷と筐体の間隔は2mm。位置や傾きは変えず深度の丸めだけを補う。
   print.polygonOffset=true
   print.polygonOffsetUnits=-1

@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 import {skySide} from './sky-imprint.js'
 import {mapBadges} from './map-badges.js'
 // 協会の会場記録 RL-mid24〜26、Inochi-01・31・32・35 と会期点群の四面を照合。
@@ -14,7 +15,7 @@ function plate(w,h,frame){
   const [x,y,a,b,scale]=frame||[0,0,w,h,1]
   page.width=Math.round(a*scale)
   page.height=Math.round(b*scale)
-  const c=page.getContext('2d')
+  const c=pen2d(page)
   // 拡大面は原図の座標で直接組版。縮小版の画像を引き伸ばさない。
   if(frame){
     c.scale(page.width/a,page.height/b)
@@ -951,7 +952,7 @@ export function hikariDirectory(nav,frame){
 }
 
 // 東ゲート内・公式108-3、108-4。全体図と東側拡大図で別の縮尺、両面とも現在地は東ゲート内。
-// 地図は施設外形から再作図。小さい掲示類の読めない本文は枠と行の位置だけを残す。
+// 地図は施設外形から再作図。小さい掲示類の読めない本文は枠だけにする（未確認）。
 export function statuePage(nav,kind,ratio=1){
   const side=kind==='案内記号'
   const [page,c]=plate((side?448:896)*ratio,1024*ratio)
@@ -973,9 +974,6 @@ export function entryPage(nav,width,frame){
   }
   if(frame)return page
   const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
-  const rules=(x,y,w,h,step,color)=>{
-    for(let i=0;i<h;i+=step)box(x,y+i,w*(i%5===0?.78:.97),step*.29,color)
-  }
   // 移動式の縦看板2枚、左の3枚の掲示と右の赤い下帯。
   c.save()
   c.translate(1880,1030);c.rotate(Math.PI/2);c.scale(246/287,1);c.translate(-2254,-491)
@@ -983,21 +981,17 @@ export function entryPage(nav,width,frame){
   for(const [x,y,w,h] of [[52,23,187,107],[76,148,137,163],[76,327,137,164]]){
     box(2247+x,484+y,w+14,h+14,'#23252c')
     box(2254+x,491+y,w,h,'#f5f4f2')
-    rules(2267+x,503+y,w-24,h-25,9,'#b0abad')
   }
   c.restore()
   box(0,1030,780,248,'#54505b')
   c.save()
   c.translate(780,1030)
   c.rotate(Math.PI/2)
-  box(22,17,204,11,'#c5c3cb')
   for(let i=0;i<24;i++){
     const y=52+i*24.5
-    for(const [x,w] of [[14,59],[92,88],[200,32]])box(x,y,w,6,'#d0cace')
     box(8,y+14,229,1.8,'#95959d')
   }
   box(0,653,248,127,'#be3336')
-  rules(27,675,207,85,17,'#eee3d9')
   c.restore()
   return page
 }
@@ -1219,4 +1213,182 @@ export function skyPage(c,reverse,harmony=false){
   table(c,points.slice(0,per),567,42,103,873,1)
   table(c,points.slice(per,per*2),674,42,103,836,1)
   table(c,points.slice(per*2),781,42,103,659,1)
+}
+
+// 大屋根リングの下の会場地図の板7台（16、13、58、56、39番の柱のそばの横長の5台、27、49番の柱のそばの正方形の2台）。
+// 協会の360度実写 547〜550、553・554・556・557、524〜526、609〜616、627〜630、645〜648 を、板の面ごとに真正面へ直して読んだ。
+// 地図は、面に向かった時の奥が上。縮尺と現在地は、棟の外形を実写に重ねて合わせた。
+// 施設の番号と棟の形は会場台帳。帯の中の番号の範囲、黒い丸の中の印、下の凡例、2次元の符号は読めないので空ける。
+// site: 板の中心、正面の向き（X,Z）。dial: 地図だけを回す角度
+function besideMap(c,nav,{x,z,n:[nx,nz],box:[l,t,w,h],dot:[u,v],k,tag,sea,areas}){
+  const co=k*nz,si=k*nx,tx=u-co*x+si*z,ty=v-si*x-co*z,at=(i,j)=>[tx+co*i-si*j,ty+si*i+co*j]
+  c.save();c.beginPath();c.rect(l,t,w,h);c.clip()
+  c.fillStyle='#d3d8e6';c.fillRect(l,t,w,h)
+  for(const [q,...p]of areas||[]){if(p.length===3){mark(c,...p,q);continue}c.beginPath();for(let j=0;j<p.length;j+=2)c.lineTo(p[j],p[j+1]);c.closePath();c.fillStyle=q;c.fill()}
+  c.save();c.transform(co,si,-si,co,tx,ty)
+  c.beginPath();for(const [i,j]of [[-652,12],[359,307],[129,639],[-393,598]])c.lineTo(i,j)
+  c.closePath();c.fillStyle='#bcd3ea';c.fill()
+  mark(c,0,0,320,'#e9e6e6')
+  // リングの内側の海。岸の線は、写真の地図の水色の端から（中心から約204m）
+  if(sea){const f=Math.atan2(-nx,nz),g=Math.acos(sea/308);c.beginPath();c.arc(0,0,308,f-g,f+g);c.closePath();c.fillStyle='#bcd3ea';c.fill()}
+  // 区域の色は、棟の外形のまわりへ広げる
+  c.lineJoin='round'
+  for(const [zone,...parts]of outlines){
+    if(!light[zone])continue
+    c.beginPath()
+    for(const p of parts){c.moveTo(p[0]/2,p[1]/2);for(let j=2;j<p.length;j+=2)c.lineTo(p[j]/2,p[j+1]/2);c.closePath()}
+    c.strokeStyle=c.fillStyle=light[zone];c.lineWidth=22;c.stroke();c.fill()
+  }
+  const park=nav?.park
+  if(park?.texture?.image?.data){
+    const {origin:[ox,oz],span:[sw,sd],scale:q,pools}=park.plan,{data,width}=park.texture.image
+    for(let j=0;j<sd;j+=2)for(let i=0;i<sw;i+=2){
+      const [a,b]=at(ox+i,oz+j);if(a<l-5||a>l+w+5||b<t-5||b>t+h+5)continue
+      const o=4*(Math.round(i*q)+Math.round(j*q)*width);if(data[o+2]<79)continue
+      c.fillStyle=data[o+1]>113?'#f4f1de':data[o]>67?'#9fc182':'#d5e5bc';c.fillRect(ox+i,oz+j,2.4,2.4)
+    }
+    c.fillStyle='#9fc8da';for(const [,edge]of pools||[]){c.beginPath();for(const [i,j]of edge)c.lineTo(i,j);c.closePath();c.fill()}
+  }
+  c.beginPath();c.arc(0,0,322.5,0,Math.PI*2);c.strokeStyle='#f6f4f3';c.lineWidth=31;c.stroke()
+  // 棟は淡い面と細い線
+  for(const [zone,...parts]of outlines){
+    c.beginPath()
+    for(const p of parts){c.moveTo(p[0]/2,p[1]/2);for(let j=2;j<p.length;j+=2)c.lineTo(p[j]/2,p[j+1]/2);c.closePath()}
+    c.fillStyle='#ffffff8c';c.fill('evenodd');c.strokeStyle='#5f6673';c.lineWidth=.7;c.stroke()
+  }
+  c.restore()
+  // 隣り合う番号が重なる時は、上下へ1段ずつよける
+  const put=[]
+  for(const [code,,i,j]of catalog){
+    const [a,b]=at(i,j);if(a<l+12||a>l+w-12||b<t+9||b>t+h-9||Math.hypot(a-u,b-v)<18)continue
+    const y=[0,9,-9,18,-18,27,-27].map(d=>b+d).find(q=>put.every(([m,o])=>Math.abs(m-a)>21||Math.abs(o-q)>8.5));if(y===undefined)continue
+    put.push([a,y]);text(c,code,a,y,9.2,'center','#3a3f4c')
+  }
+  if(tag){
+    // 赤い札は点の横。文面は会場の全体図の札と同じ
+    line(c,u,v,tag[0],tag[1],3.4,'#fff');line(c,u,v,tag[0],tag[1],2.4,'#d82022')
+    c.fillStyle='#d82022';c.fillRect(tag[0]-39,tag[1]-21,78,42)
+    text(c,'あなたは',tag[0],tag[1]-10,9.25,'center','#fff');text(c,'ここにいます',tag[0],tag[1]+1.5,9.25,'center','#fff');text(c,'You Are Here',tag[0],tag[1]+13,6.34,'center','#fff')
+    mark(c,u,v,8.4,'#fff');mark(c,u,v,7.4,'#d82022')
+  }
+  c.restore()
+  if(tag===undefined)here(c,u,v,80)
+}
+// 会場全体の中の位置を示す小さい図。字は無い
+function littleMap(c,x,z,[nx,nz],u,v,k){c.save();c.translate(u,v);c.transform(k*nz,k*nx,-k*nx,k*nz,0,0);buildings(c,true);mark(c,x,z,34,'#fff');mark(c,x,z,24,'#c42546');c.restore()}
+const ARROW=(c,x,y,s)=>{line(c,x,y,x+s*46,y,4.4,ink);for(const d of [-15,15])line(c,x,y,x+s*16,y+d,4.4,ink)}
+// 行き先。letters は [字, x], bars は [字, 色, x, 幅]
+function goal(c,y,letters,bars,dots){
+  for(const [id,x]of letters){mark(c,x,y,26,tones[id]);text(c,id,x,y+1.5,31,'center','#fff',40)}
+  for(const [id,x,w]of bars){pill(c,x,y+72,w,54,tones[id]);text(c,id,x-w/2+27,y+73.5,30,'center','#fff',40)}
+  for(const x of dots)mark(c,x,y+142,20,ink)
+}
+export const besideBoards=[
+  {x:-268.166,z:-182.426,w:1.762,d:.918,t:.578,tag:[172,352]},
+  {x:-289.30,z:-146.702,w:1.762,d:.918,t:3.634,tag:[148,357]},
+  {x:-117.69,z:-298.338,w:.92,d:.92,t:2.8087},
+  {x:317.242,z:-67.704,w:1.762,d:.918,t:2.9276},
+  {x:315.702,z:-112.752,w:1.762,d:.918,t:-.372},
+  {x:95.578,z:-309.834,w:1.762,d:.918,t:1.824},
+  {x:230.55,z:-228.05,w:.92,d:.92,t:.7},
+  // 広場の箱2台。map は広い面の地図の、上の方位（度）、幅、箱の点、赤い札、小さい図。tag は裏の全体図の赤い札
+  {x:-228.131,z:56.396,w:1.762,d:.918,t:4.346,faces:[0,2],map:[106.3,548,[272,790],[238,826],[818,905]],tag:[259,444],sea:204},
+  {x:-655.8,z:-456.3,w:1.9,d:.89,t:3.7298,tall:2.13,mid:1.395,map:[33.7,562,[251,523],[258,565],[804,905]],tag:[76,222],
+    // 写真の地図の色分け。緑地、アリーナの丸い広場、西ゲートの外の区画、海
+    areas:[['#dcebc2',59,88,204,88,204,365,350,365,350,530,204,530,204,440,59,440],['#dcebc2',65,560,285,560,285,805,65,805],['#c4cbdc',369,300,562,300,562,690,369,690],['#bcd3ea',285,820,562,820,562,1024,285,1024],['#bcd3ea',0,930,165,1024,0,1024],['#c8e299',184,645,97]]},
+  // 西の広場の箱。広い面の地図だけが実写933（26m先）に写る。地図の幅と箱の点は、写真のリングの弧に合わせた。赤い札と小さい図は写真で見えず、裏の面も写らないので置かない
+  {x:-388.698,z:-184.650,w:1.762,d:.918,t:-1.168,faces:[0],map:[113.1,585,[502,694],null,null]}]
+// コモンズ-Dの前の箱は協会の360度実写870（VRの方位69度）、風の広場の箱は300（328度）。棟の外形を重ねて向きと縮尺（どちらも同じ）を合わせた。
+// 右の欄の館の一覧、2次元の符号、凡例は読めないので空ける。
+// 裏は会場の全体図（874の方位123度、301の50度）。風の広場の箱の赤い札の位置は斜めで読めず、推測。
+// 横の面は丸に i。ミャクミャクは型を公式資料と照らせていないので付けず、コモンズ-Dの前の箱の i は箱の側が描いている。
+function boxPage(c,nav,{x,z,map:[up,w,dot,tag,mini],tag:all,sea,areas},face){
+  if(face===2){parkPlan(c,null,true,false,false,false,false,false,false,false,{x,z,tag:all,app:false});return}
+  if(face){mark(c,224,152,84,ink);mark(c,224,152,75,paper);text(c,'i',224,157,118,'center',ink);return}
+  const a=up*Math.PI/180,n=[-Math.sin(a),Math.cos(a)]
+  besideMap(c,nav,{x,z,n,box:[0,0,w,1024],dot,k:1.44,tag,sea,areas})
+  if(mini)littleMap(c,x,z,n,...mini,.085)
+}
+// 58、56、39番の柱の板。near は広い面、sides は短い面（1と3）の [現在地の点, 赤い札, 縮尺]。left と right は両端の欄の [丸の字, 帯の字, 黒い丸の数, 白抜きの丸の数]
+const eastSides=[
+  {near:[[482,540],[424,540],1.5],left:['F','P',1,0],right:['','E',0,2],sides:{1:[[255,459],[250,500],1.5],3:[[215,452],[200,405],1.5]}},
+  {near:[[300,600],[316,645],1.5],left:['','E',0,2],right:['F','',1,0],sides:{1:[[180,440],[111,436],1.5],3:[[250,459],[250,500],1.5]}},
+  {near:[[455,535],[395,540],1.5],left:['F','C',3,0],right:null,sides:{1:[[170,670],[229,668],.95],3:[[272,112],[200,112],1]}}]
+function eastPage(c,nav,s,q,face,n){
+  const side=q.sides[face],[dot,tag,k]=side||q.near,W=side?448:896
+  besideMap(c,nav,{x:s.x,z:s.z,n,box:side?[0,0,W,808]:[222,0,449,1024],dot,k,tag})
+  if(side){line(c,0,809,W,809,1.4,'#b6b8c2');return}
+  for(const [cell,x,d]of [[q.left,36,1],[q.right,860,-1]]){
+    if(!cell)continue
+    const [id,bar,black,white]=cell,wide=id?88:26
+    ARROW(c,x-22*d,244,d)
+    if(id){mark(c,x,306,23,tones[id]);text(c,id,x,307.5,27,'center','#fff',40)}
+    if(bar){const b=x+wide*d;pill(c,b,306,102,50,tones[bar]);text(c,bar,b-28,307.5,28,'center','#fff',40)}
+    for(let i=0;i<black;i++)mark(c,x-6*d+i*42*d,369,18,ink)
+    for(let i=0;i<white;i++){mark(c,x+i*44*d,369,18,ink);mark(c,x+i*44*d,369,15,paper)}
+  }
+}
+// 面 k: 0 正面、1 向かって右の面、2 裏、3 左の面。向きは whiteTower と同じ
+export function besidePage(nav,id,face,ratio=1){
+  const s=besideBoards[id],a=-(s.t+Math.PI)+face*Math.PI/2,n=[Math.sin(a),Math.cos(a)],square=s.w<1,W=square||face%2?448:896
+  const [page,c]=plate(W,1024,[0,0,W,1024,ratio])
+  if(s.map){boxPage(c,nav,s,face);return page}
+  if(id>2&&!square){
+    if(face===2)parkPlan(c,null,true,false,false,false,false,false,false,false,{x:s.x,z:s.z,tag:id===5?[500,160]:[612,212],app:false})
+    else eastPage(c,nav,s,eastSides[id-3],face,n)
+    return page
+  }
+  if(id===6){
+    // 49番の柱。面0は627と629、面2は628で、上下の段が両方読めた
+    if(face%2===0){
+      const back=face===2,q=back?0:96,open=(x,y)=>{mark(c,x,y,20,ink);mark(c,x,y,17,paper)}
+      c.save();c.scale(.911,.911)
+      ARROW(c,39,80,1);goal(c,145,back?[['W',60],['S',122],['L',185]]:[['E',60],['P',122],['F',185],['X',248]],[back?['C',92,118]:['C',78,94]],[50,94]);open(139,287)
+      line(c,35,390+q,455,390+q,1.5,'#b6b8c2')
+      ARROW(c,440,431+q,-1);goal(c,496+q,back?[['X',224],['F',288],['P',351],['E',419]]:[['L',293],['S',356],['W',419]],[back?['C',400,94]:['C',386,118]],[381,425]);open(331,638+q)
+      c.restore()
+    }else{
+      besideMap(c,nav,{x:s.x,z:s.z,n,box:[0,0,W,808],dot:face===1?[166,362]:[263,516],k:1.4,tag:face===1?[147,402]:[249,554]})
+      line(c,0,809,W,809,1.4,'#b6b8c2')
+    }
+    return page
+  }
+  if(square){
+    if(face%2===0){
+      // 上は左向き、下は右向き。面0の上の段は柱に隠れて読めないので空ける
+      const back=face===2
+      c.save();c.scale(.911,.911)
+      line(c,35,423,455,423,1.5,'#b6b8c2')
+      if(back){ARROW(c,39,80,1);goal(c,145,[['E',60],['F',122],['P',185]],[['W',92,114],['C',217,118]],[55,101,147])}
+      ARROW(c,440,462,-1)
+      goal(c,527,back?[['L',293],['X',355],['S',417]]:[['P',297],['F',358],['E',417]],[['C',262,115],['W',386,115]],back?[240,286,333,377]:[335,378,422])
+      c.restore()
+      return page
+    }
+    const far=face===1,q=far?-.1745:0,m=[n[0]*Math.cos(q)-n[1]*Math.sin(q),n[0]*Math.sin(q)+n[1]*Math.cos(q)]
+    besideMap(c,nav,{x:s.x,z:s.z,n:m,box:[0,0,W,800],dot:far?[274,500]:[100,133],k:1.4})
+    line(c,0,801,W,801,1.4,'#b6b8c2')
+    if(far)littleMap(c,s.x,s.z,m,372,908,.105)
+    return page
+  }
+  if(face===2){parkPlan(c,null,true,false,false,false,false,false,false,false,{x:s.x,z:s.z,tag:s.tag,app:false});return page}
+  if(face===0){
+    const one=id===0
+    besideMap(c,nav,{x:s.x,z:s.z,n,box:one?[217,0,440,1024]:[226,0,453,1024],dot:one?[506,522]:[455,535],k:1.5,tag:one?[566,517]:[395,540]})
+    // 右左の欄は、板2台で鏡のように入れ替わる
+    const L=one?[36,1]:[860,-1],R=one?[846,-1]:[50,1],to=([x,s],d)=>x+s*d
+    ARROW(c,to(L,-22),244,L[1]);mark(c,to(L,0),306,23,tones.F);text(c,'F',to(L,0),307.5,27,'center','#fff',40)
+    for(const [id,x,y]of [['C',to(L,88),306],['S',to(L,27),369]]){pill(c,x,y,102,50,tones[id]);text(c,id,x-28,y+1.5,28,'center','#fff',40)}
+    mark(c,to(L,-6),437,18,ink)
+    ARROW(c,to(R,0),244,R[1]);mark(c,to(R,-18+36),306,26,tones.L);text(c,'L',to(R,18),307.5,29,'center','#fff',40)
+    pill(c,to(R,112),306,108,52,tones.W);text(c,'W',to(R,112)-30,307.5,28,'center','#fff',40)
+    pill(c,to(R,88),369,100,40,ink);pill(c,to(R,88),369,92,32,paper);mark(c,to(R,14),369,19,ink)
+    littleMap(c,s.x,s.z,n,90,918,.075)
+    return page
+  }
+  // 短い面。地図の下は凡例（読めないので空ける）と小さい全体図
+  const down=(id===0)===(face===1)
+  besideMap(c,nav,{x:s.x,z:s.z,n,box:[0,0,448,832],dot:down?[187,542]:[187,389],k:1.5,tag:down?[258,539]:[118,391]})
+  littleMap(c,s.x,s.z,n,344,918,.085)
+  return page
 }

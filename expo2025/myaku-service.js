@@ -109,7 +109,7 @@ export function myakuService(meshes,light){
   }
  }
  const body=J.length
- // 5月23日 5208秒、東側から見た掲示。上の二段と下の図を別枠とし、本文は行別に濃淡を保つ。
+ // 5月23日 5208秒、東側から見た掲示。上の二段と下の図を別枠とし、本文は読めないため描かない（未確認）。
  function notice(){
   const quad=(depth,color,x0,y0,x1,y1,x2,y2,x3,y3)=>{
    const k=P.length/3
@@ -119,30 +119,6 @@ export function myakuService(meshes,light){
   const draw=(z,col,x,y,w,h)=>quad(z,col,x,y,x+w,y,x+w,y+h,x,y+h)
   draw(0,0xf2eee8,0,0,100,70)
   draw(0,0xf2efeb,0,72,100,68)
-  const ink=[0,0xb0aca9,0x716e6c,0x39363a]
-  const levels='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
-  for(const [x,y,w,seq] of [
-   [7,5,80,'05554lpkEk0k0kkkF4004FkAkgkkkk4ppl44kkkkkkll0klGq'],
-   [7,11,84,'005lll5lllpFFGFl50ll5l5lp4lkll4l1lllllkklllllFFFlll'],
-   [7,17,56,'gklllll000kllFFFFFFFpFpllllllllBl0'],
-   [7,23,83,'AkgkkEAkkgkVkEkkEkkkg00AAgEkkkkEkkkkkkkkEUEEEEUUEEk'],
-   [7,28,15,'FllFkl000'],
-   [7,40,83,'FFkAk000kk1l0AAkEkkk0kkAAg00gBgAAkgggg0gkkkkgglGFgg'],
-   [7,46,84,'lllFk00000lBkFBklkkkAZVFVFFFZZFl00AEEkkFVVVEEZZVAkk'],
-   [7,52,26,'kkkFAkkgFkgAAAg0'],
-   [12,57,38,'FFFFFFkkp0kkA.ZEkEEZZZF'],
-   [12,63,69,'FFVZFZ.VZVFVk00kFkkkkFBkkkFFAEZZZVFVZZVBkk']
-  ]){
-   for(let row=0;row<3;row++){
-    const tone=i=>levels.indexOf(seq[i])>>(4-2*row)&3
-    for(let i=0;i<seq.length;){
-     let j=i+1
-     while(j<seq.length&&tone(j)===tone(i))j++
-     if(tone(i))draw(1,ink[tone(i)],x+w*i/seq.length,y-1.84+row*1.22,w*(j-i)/seq.length-.07,1.21)
-     i=j
-    }
-   }
-  }
   // 図の外周と色分け。縮尺と凡例の語句は断定しない。
   draw(1,0x334846,3,74,20,7)
   draw(2,0xbdc2b5,4,76,16,3)

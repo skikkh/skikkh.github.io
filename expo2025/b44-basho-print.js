@@ -1,7 +1,7 @@
 // 芭蕉堂の献立・掲示・布・石の肌。印刷面は1枚（2048角、携帯は半分）。
 // 文字は会期中の写真で読めたものだけを描く。店内献立＝2025-10-04、持ち帰り献立＝2025-10-09、案内札＝2025-08-14。
 // 読めない札・額・小さな説明は、濃淡と形だけに留める。
-import {fill,words,shape,dot,curve,jp} from './convenience-kit.js?v=171a'
+import {fill,words,shape,dot,curve,jp} from './convenience-kit.js?v=0dacb4685f'
 const ink='#231f1e',pale='#cfdccf',green='#2c6b48',W='#f4f1ea'
 let seed=1
 const random=()=>{seed=seed*16807%2147483647;return seed/2147483647}
@@ -126,7 +126,7 @@ function mat(c,w,h){fill(c,0,0,w,h,'#d9c280');for(let i=0;i<w;i+=4)fill(c,i,0,2,
 function blind(c,w,h){
  fill(c,0,0,w,h,'#6f4524');for(let y=0;y<h;y+=5)fill(c,0,y,w,2.4,y%10?'#8c5a30':'#573418')
  for(let x=w/8;x<w;x+=w/8)fill(c,x,0,2,h,'#4a2c14')
- for(let r=0;r<4;r++)for(let i=0;i<22;i++){if(random()<.12||r===3&&i>13)continue;const x=12+i*(w-24)/22,y=14+r*h*.2;fill(c,x,y,(w-24)/22*.62,h*.15,random()<.8?'#e6ddca':'#c9a26a');fill(c,x+3.4,y+6,2,h*.09,'#6b5a48')}
+ for(let r=0;r<4;r++)for(let i=0;i<22;i++){if(random()<.12||r===3&&i>13)continue;const x=12+i*(w-24)/22,y=14+r*h*.2;fill(c,x,y,(w-24)/22*.62,h*.15,random()<.8?'#e6ddca':'#c9a26a')}/* 読めない行。文字に見せかけないため描かない（未確認） */
 }
 const strokes=(c,w,h,n,color)=>{for(let i=0;i<n;i++){const x=w*(.1+.8*i/n),z=w/n;for(let k=0;k<4;k++)curve(c,[[x+random()*z*.6,h*(.2+.16*k)],[x+random()*z*.8,h*(.25+.16*k),x+random()*z*.7,h*(.32+.14*k)]],color,2+random()*3)}}
 export function print(cell){
@@ -143,7 +143,7 @@ export function print(cell){
  // 店内献立の右端に続く料理の写真。品の形だけ。
  small('dish',300,420,0.82,(c,w,h)=>{fill(c,0,0,w,h,'#2f7a52');fill(c,7,7,w-14,h-14,'#efe9da');for(let j=0;j<4;j++)for(let i=0;i<2;i++){const x=80+i*140,y=60+j*100,k=['#6f8f3a','#8a3b2c','#e7d7b4','#4a2f20','#d8a03a','#c7cf9a','#a8622f','#d9c3a2'][j*2+i];fill(c,x-62,y-40,124,80,'#8f6a46');dot(c,x,y,46,28,'#f6f1e6');dot(c,x,y-4,34,19,k)}})
  // 窓ぎわの三角の幕。字は読めないので紋の位置の色だけ。
- cell('pennant',200,340,(c,w,h)=>{fill(c,0,0,w,h,'#ddc48c');fill(c,14,14,w-28,8,'#b48a45');dot(c,w/2,h*.33,w*.27,w*.27,'#c4a15a');dot(c,w/2,h*.33,w*.2,w*.2,'#e8d7a8');fill(c,w*.2,h*.55,w*.6,9,'#a9843f');fill(c,w*.28,h*.61,w*.44,7,'#a9843f')})
+ cell('pennant',200,340,(c,w,h)=>{fill(c,0,0,w,h,'#ddc48c');fill(c,14,14,w-28,8,'#b48a45');dot(c,w/2,h*.33,w*.27,w*.27,'#c4a15a');dot(c,w/2,h*.33,w*.2,w*.2,'#e8d7a8');/* 読めない行。描かない（未確認） */})
  cell('mango',200,330,(c,w,h)=>{fill(c,0,0,w,h,'#2f7fc4');fill(c,5,5,w-10,h-10,'#7db7dc');words(c,'マンゴかき氷',w/2,38,29,'#d8332d',{align:'center',weight:900,max:180,line:'#fff',width:4});words(c,'Mango Shaved Ice',w/2,58,17,'#d8332d',{align:'center',weight:700,max:170});dot(c,w/2,140,52,58,'#e8a52c');dot(c,w/2-14,112,28,22,'#f4cf6a');dot(c,w/2+20,164,20,15,'#f6ecd8');dot(c,w/2,216,40,26,'#dfe9f0');[...'トロピカルかき氷'].forEach((s,i)=>words(c,s,22,88+i*25,22,'#1f4f9a',{align:'center',weight:700,line:'#fff',width:3}));words(c,'氷',w/2,300,70,'#d8332d',{align:'center',weight:900,line:'#fff',width:4})})
  cell('ice',200,300,(c,w,h)=>{flag(c,0,0,w,h);c.strokeStyle='#2459a8';c.lineWidth=12;c.strokeRect(6,6,w-12,h-12)})
  cell('ame',200,300,(c,w,h)=>{fill(c,0,0,w,h,'#2a6aa8');fill(c,12,12,w-24,h-24,'#f1efe6');[...'冷やし'].forEach((s,i)=>words(c,s,w*.68,86+i*78,72,'#cf2a2a',{align:'center',weight:900}));[...'あめ'].forEach((s,i)=>words(c,s,w*.31,140+i*92,78,'#cf2a2a',{align:'center',weight:900}))})
@@ -164,10 +164,10 @@ export function print(cell){
  cell('gaku',150,218,(c,w,h)=>{fill(c,0,0,w,h,'#8a6636');fill(c,5,5,w-10,h-10,'#cba76a');[['笑',.31,46],['来',.475,34],['美',.62,38],['餅',.81,50]].forEach(([t,y,z])=>words(c,t,w*.38,h*y+z*.36,z,'#241c14',{align:'center',weight:900}));c.fillStyle='#b8402c';c.beginPath();c.arc(w*.2,h*.5,7,0,7);c.fill()})
  cell('notice',330,100,(c,w,h)=>{fill(c,0,0,w,h,'#c5232b');fill(c,4,4,w-8,h-8,'#d02f33');for(const [i,s]of ['お持ち帰り商品のみのお客様は','店内でのお召し上がりはご遠慮ください','Please refrain from eating takeaway items in the store.'].entries())words(c,s,12,31+i*27,[20,17,13][i],'#fff',{weight:700,max:270});fill(c,298,22,16,34,'#2b3a30');dot(c,306,17,9,9,'#ecc9a4');fill(c,299,56,14,26,'#b8923f')})
  // 銀縁の書。読み取れないので筆の濃淡だけ。
- cell('writing',330,94,(c,w,h)=>{fill(c,0,0,w,h,'#b9b9b6');fill(c,6,6,w-12,h-12,'#efeae0');strokes(c,w,h,8,'#2a2725')})
+ cell('writing',330,94,(c,w,h)=>{fill(c,0,0,w,h,'#b9b9b6');fill(c,6,6,w-12,h-12,'#efeae0');strokes(c,w,h,8,'rgba(0,0,0,0)')/* 読めない行。文字に見せかけないため描かない（未確認） */})
  cell('hemp',160,130,(c,w,h)=>{fill(c,0,0,w,h,'#2d4a74');c.save();for(let y=-1;y<5;y++)for(let x=-1;x<6;x++){const a=x*32+(y%2?16:0),b=y*28;for(let i=0;i<6;i++){const t=i*Math.PI/3;curve(c,[[a,b],[a+18*Math.cos(t),b+18*Math.sin(t)]],'#dfe4e6',1.6)}}c.restore()})
- cell('red',120,100,(c,w,h)=>{fill(c,0,0,w,h,'#c4574a');for(let i=0;i<5;i++)fill(c,12,14+i*16,w*(.5+.3*random()),5,'#f0ddd0')})
- cell('frame',100,90,(c,w,h)=>{fill(c,0,0,w,h,'#5a4527');fill(c,5,5,w-10,h-10,'#d9cf8e');fill(c,14,14,w-28,h-28,'#cbbf76');for(let i=0;i<4;i++)fill(c,24,24+i*11,w-48,3,'#8c8048')})
+ cell('red',120,100,(c,w,h)=>{fill(c,0,0,w,h,'#c4574a');for(let i=0;i<5;i++)random()/* 読めない行。文字に見せかけないため描かない（未確認） */})
+ cell('frame',100,90,(c,w,h)=>{fill(c,0,0,w,h,'#5a4527');fill(c,5,5,w-10,h-10,'#d9cf8e');fill(c,14,14,w-28,h-28,'#cbbf76')/* 読めない行。文字に見せかけないため描かない（未確認） */})
  cell('safe',110,64,(c,w,h)=>{fill(c,0,0,w,h,'#f0ece6');words(c,'消火器',w/2,42,32,'#c3202a',{align:'center',weight:900,max:100})})
  cell('gift',220,150,(c,w,h)=>{fill(c,0,0,w,h,'#262122');fill(c,0,0,w,34,'#c9a24a');dot(c,60,92,34,34,'#e8dccb');dot(c,60,92,26,26,'#c0392b');words(c,'これやねん',150,76,22,'#fff',{align:'center',weight:900,max:120});words(c,'大阪みやげ',150,106,22,'#ffe08a',{align:'center',weight:900,max:120})})
  cell('omiyage',220,64,(c,w,h)=>{fill(c,0,0,w,h,'#f4efe4');words(c,'おみやげ',70,44,28,'#b5262a',{align:'center',weight:900,max:120});words(c,'souvenir',168,42,22,'#333',{align:'center',weight:700,max:90})})

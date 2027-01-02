@@ -15,7 +15,7 @@ export const wallTree=(x,z)=>(x===-600.888&&z===-454.449)||(x===-603.059&&z===-4
   (x===-14.759&&z===-380.434)||(x===9.589&&z===-372.783)||poleCluster(x,z)||(x===130.935&&z===45.057)||(x===128.775&&z===51.471)||x< -292&&x> -292.2&&stems.some(([a,b])=>a===x&&b===z)
 const origin=-220.4,plane=z=>-292.1-.008*(z+214)
 
-function surface(light){
+export function surface(light){
   return new T.ShaderMaterial({
     uniforms:light.uniforms,side:T.DoubleSide,vertexColors:true,
     vertexShader:`
@@ -205,13 +205,16 @@ export async function greenwall(scene,light,nav,mobile){
   let detail=null
   const wall=new T.Mesh(base.g,surface(light))
   wall.name='緑壁・06OC95871E'
-  scene.add(wall)
+  // 描くのは ext-c-dome-green.js の壁（南の面と北の端まで続く）。ここは通れない範囲だけを受け持つ。
   const blocked=nav.blocked
   nav.blocked=(x,z)=>{
     if(z>=origin&&z<origin+11.7&&x> -292.8&&x<=plane(z)+bounds[Math.floor((z-origin)*10)])return true
+    // 測量の届かない南の面と東の面の両端、出入口の前の斜路。
+    if(x> -292.8&&x<=plane(z)+.15&&z> -227.9&&z< -204.3||x> -292.8&&x< -290.65&&z> -209.4&&z< -203.4||x> -297.7&&x< -291.9&&z> -204.8&&z< -204.25)return true
     return blocked(x,z)
   }
   return p=>{
+    if(!wall.parent)return
     const d=Math.hypot(p.x+292.08,Math.max(0,Math.abs(p.z+214.55)-5.85),Math.max(0,p.y-3.1))
     const far=mobile?16:24
     if(d>far){

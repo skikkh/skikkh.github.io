@@ -72,7 +72,17 @@ function coffer(b,[a0,a1,q0,q1],mobile){
 export const PARASOLS=[[8.75,2.40,.36,1],[9.05,1.76,.36,1],[9.85,2.02,.50,0],[10.62,1.78,.36,1],[10.72,2.47,.36,1],
  [11.47,2.44,.34,1],[11.84,2.02,.48,0],[12.70,2.41,.36,1],[12.72,1.80,.36,1],[13.41,2.47,.36,1],[13.85,1.95,.50,0],[14.62,1.72,.38,2],[14.86,2.41,.36,1],[15.36,1.76,.35,1],
  [16.06,2.41,.50,0],[16.58,1.74,.37,1],[16.91,2.36,.36,1],[17.57,1.87,.50,0],[18.22,2.46,.35,1],[18.39,1.75,.36,1],[19.05,2.41,.37,1],[19.52,1.95,.47,0],[20.41,2.33,.34,1],[20.39,1.73,.35,1],[21.33,2.37,.50,0],[21.91,1.74,.36,1],[22.53,2.04,.36,1]]
-function umbrellas(b,mobile){for(const [q,y,r,g] of PARASOLS){const o=g===0?.13:.02;b.parasol(R-o,[y,q],r,-1,M(0xeee7da,S.umbrella,[.10,.42,.18][g]),mobile?20:36);if(!mobile)b.ball([R-o-.17*r/.45,y,q],.022,M(0xd8d0c0),6)}}
+function umbrellas(b,mobile){
+ // 開幕日公式写真「全長10m以上の和傘アート」。大傘の外周に分割を多く配分する。
+ // 分割数は描画用。実物の骨数を示すものではない。
+ const cap=M(0xd8d0c0)
+ for(const [q,y,r,g] of PARASOLS){
+  const a=R-(g===0?.13:.02),large=r>.4
+  const n=mobile?(large?24:18):(large?48:32)
+  b.parasol(a,[y,q],r,-1,M(0xeee7da,S.umbrella,[.10,.42,.18][g]),n)
+  if(!mobile)b.ball([a-.17*r/.45,y,q],.022,cap,6)
+ }
+}
 // 仕切り。下はうねのある板、上は割竹の格子と木の手すり。
 function fences(b,mobile){
  const step=mobile?.16:.098
@@ -153,15 +163,21 @@ function wing(b,P,at,mobile){
  for(let i=0,n=mobile?70:170;i<n;i++){const e=6.283*rand(),h=.95+.95*rand(),w=.10+.40*Math.sqrt(rand())*(1.25-abs(h-1.4)),o=[pa+cos(e)*w,h,max(W.front+.05,pq+sin(e)*w*.8)],t=6.283*rand(),s=.035+.03*rand()
   b.quad([[o[0]-cos(t)*s,o[1],o[2]-sin(t)*s],[o[0]+sin(t)*s*.4,o[1]+.012,o[2]-cos(t)*s*.4],[o[0]+cos(t)*s,o[1]-.02,o[2]+sin(t)*s],[o[0]-sin(t)*s*.4,o[1]+.012,o[2]+cos(t)*s*.4]],[.3*cos(t),.9,.3*sin(t)],[[0,0],[.05,0],[.05,.05],[0,.05]],leaf)}
 }
-function spot(b,a,y,q,tilt,mobile){b.tube([a,y,q],[a,y-.07,q],.012,black,4);b.tube([a,y-.05,q],[a+tilt*.16,y-.20,q],.036,black,mobile?6:9)}
+function spot(b,a,y,q,tilt,mobile,lens){
+ const dx=tilt*.16,x=a+dx,h=y-.20
+ b.tube([a,y,q],[a,y-.07,q],.012,black,4)
+ b.tube([a,y-.05,q],[x,h,q],.036,black,mobile?6:9)
+ // 傘側の黒い筒の内側に見える白い発光面。筒の軸に沿って端面から離す。
+ if(lens)b.tube([x+dx*.01,h-.0015,q],[x+dx*.015,h-.00225,q],.027,lens,8,.0005)
+}
 // 天井の黒い照明レール、空調、感知器。
 function fittings(b,mobile){
- const rail=(a,q0,q1,tilt,step)=>{b.box(a-.017,a+.017,TOP-.045,TOP-.015,q0,q1,black,{cell:4});for(let q=q0+.4,i=0;q<q1;q+=i++%2?step:.22)spot(b,a,TOP-.04,q,tilt,mobile)}
- rail(-8.95,5.2,13.0,-.6,1.55);rail(2.85,1.2,22.9,.6,mobile?2.8:1.5)
+ const down=M([1,.88,.68],S.glow,1.5)
+ const rail=(a,q0,q1,tilt,step,lens)=>{b.box(a-.017,a+.017,TOP-.045,TOP-.015,q0,q1,black,{cell:4});for(let q=q0+.4,i=0;q<q1;q+=i++%2?step:.22)spot(b,a,TOP-.04,q,tilt,mobile,lens)}
+ rail(-8.95,5.2,13.0,-.6,1.55);rail(2.85,1.2,22.9,.6,mobile?2.8:1.5,mobile?null:down)
  for(const [a,q] of [[-3.55,3.0],[-3.55,8.5],[1.9,14.6],[-9.2,17]]){b.box(a-.47,a+.47,TOP-.035,TOP-.002,q-.47,q+.47,M(0x3b3c3f),{cell:2,skip:'Y'});b.box(a-.29,a+.29,TOP-.055,TOP-.035,q-.29,q+.29,M(0x232426),{cell:2,skip:'Y'});for(const s of [-1,1])b.box(a-.33,a+.33,TOP-.043,TOP-.034,q+s*.385-.03,q+s*.385+.03,M(0x111214),{cell:2,skip:'Y'})}
  for(const a of WASH)b.lathe([a,(a<L?2.92:TOP)-.06,B-.22],[[0,0],[.045,0],[.045,.06]],black,mobile?6:9)
  for(const [a,q] of [[-3.5,1.4],[-3.5,14.9],[1.9,8.6],[-9.2,14.8]])b.lathe([a,TOP-.045,q],[[0,0],[.05,.008],[.055,.045]],M(0xe6e4df),mobile?6:10)
- const down=M([1,.88,.68],S.glow,1.5)
  for(const [a,q] of [[-6.1,1.2],[-4.9,2.6],[-2.6,1.6],[.1,1.2],[-1.0,2.7],[1.9,2.2],[-3.55,4.7],[-3.55,10.8],[-3.55,13.0],[-3.55,18.2],[-3.55,21.5],[-6.1,21.7],[-6.1,8.6],[-6.1,15.0],[1.9,5.2],[1.9,11.2],[1.9,17.6],[1.9,21.2]])b.lathe([a,TOP-.008,q],[[0,0],[.042,0],[.05,.006]],down,mobile?6:10)
 }
 // 並べる椅子と卓。椅子は背に細い丸棒の並ぶ木製、卓は黒い一本脚。

@@ -11,16 +11,35 @@ const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]
 function crafted(){
  const m=maker(),{rod,mesh,P}=m,bend=[]
  const put=(i,v)=>{const n=unit(v);bend[4*i]=n[0]*127;bend[4*i+1]=n[1]*127;bend[4*i+2]=n[2]*127;bend[4*i+3]=127}
+ // 平らな木部だけ bend の負の w で長手方向を渡す。法線と陰の UV は変えない。
+ const grain=(j,axis)=>{
+  const [x,y,z]=unit(axis).map(v=>Math.round(127*v))
+  for(let i=j;i<P.length/3;i++){
+   bend[4*i]=x;bend[4*i+1]=y;bend[4*i+2]=z;bend[4*i+3]=-127
+  }
+ }
+ m.timber=(a,b,width,height,col)=>{
+  const j=P.length/3
+  m.beam(a,b,width,height,col,8)
+  grain(j,sub(b,a))
+ }
+ m.counter=(x0,x1,y0,y1,z0,z1,col)=>{
+  const j=P.length/3
+  m.box(x0,x1,y0,y1,z0,z1,col,8)
+  grain(j,x1-x0>y1-y0?[1,0,0]:[0,1,0])
+ }
  m.rod=(a,b,r,col=0x17181a,k=0,n=6,cap=true,R=r)=>{
   const j=P.length/3;rod(a,b,r,col,k,n,cap,R)
   const e=sub(b,a),l=Math.hypot(...e),rise=e.map(x=>x/l*(r-R)/l),from=r>=R?[a,0]:[b,1]
   for(let i=0;i<n;i++){const o=(j+2*i+from[1])*3,v=add(unit([P[o]-from[0][0],P[o+1]-from[0][1],-P[o+2]-from[0][2]]),rise);put(j+2*i,v);put(j+2*i+1,v)}
  }
  // 行ごとの点の並びから、縁を共有する一枚の布を作る。向きは隣の点との差から求める。
- m.sheet=(rows,col,k)=>{
+ m.sheet=(rows,col,k,folds)=>{
   const j=P.length/3,c=rows[0].length
   rows.forEach((row,a)=>row.forEach((v,b)=>{
    const x=sub(row[Math.min(c-1,b+1)],row[Math.max(0,b-1)]),y=sub(rows[Math.min(rows.length-1,a+1)][b],rows[Math.max(0,a-1)][b]);m.point(v,col,k);put(P.length/3-1,cross(x,y))
+   // 幕の表側への出を格納。補間後も w > .5 なので従来の曲面法線が使える。
+   if(folds)bend[4*(P.length/3-1)+3]=folds[a*c+b]
   }))
   for(let a=1;a<rows.length;a++)for(let b=1;b<c;b++){const q=j+a*c+b,p=q-c,same=(x,y)=>Math.hypot(...sub(x,y))<.0005;if(!same(rows[a-1][b-1],rows[a-1][b]))m.I.push(p-1,p,q);if(!same(rows[a][b-1],rows[a][b]))m.I.push(p-1,q,q-1)}
  }
@@ -81,7 +100,7 @@ function lampAt(m,u,y,w,mobile){// きのこ形。台、軸、丸い笠、笠の
  m.rod([u,y+.122,w],[u,y+.124,w],.108,0xfff1d6,14,n)
 }
 function tableWood(m,[u,w,,,lit,h=.46,t=0],mobile){
- const p=place(u,w,-t),bar=(a,b,x,k)=>m.beam(a,b,x,k,teakwood,8),y=F+.74,n=mobile?0:Math.round(h/.051),g=(2*h-.06)/(n||1)
+ const p=place(u,w,-t),bar=(a,b,x,k)=>m.timber(a,b,x,k,teakwood),y=F+.74,n=mobile?0:Math.round(h/.051),g=(2*h-.06)/(n||1)
  for(const a of [-1,1])for(const b of [-1,1])bar(p(a*(h-.035),b*(h-.035),F),p(a*(h-.035),b*(h-.035),y-.03),.07,.07)
  for(const s of [-1,1]){bar(p(-h,s*(h-.012),y-.052),p(h,s*(h-.012),y-.052),.028,.096);bar(p(s*(h-.012),-h,y-.052),p(s*(h-.012),h,y-.052),.028,.096)}
  if(n)for(let i=0;i<n;i++){const b=-h+.03+g*(i+.5);bar(p(-h+.028,b,y-.012),p(h-.028,b,y-.012),g-.0076,.024)}
@@ -89,7 +108,7 @@ function tableWood(m,[u,w,,,lit,h=.46,t=0],mobile){
  if(lit)lampAt(m,u,y,w,mobile)
 }
 function chairWood(m,u,w,q,mobile){
- const p=place(u,w,q),bar=(a,b,x,h,col=teakwood)=>m.beam(a,b,x,h,col,8)
+ const p=place(u,w,q),bar=(a,b,x,h,col=teakwood)=>m.timber(a,b,x,h,col)
  for(const a of [-.2,.2]){
   bar(p(a,.2,F),p(a,.2,F+.43),.036,.036);bar(p(a,-.19,F),p(a,-.21,F+.44),.036,.036);bar(p(a,-.21,F+.44),p(a,-.29,F+.80),.036,.036)
   bar(p(a,-.2,F+.40),p(a,.2,F+.40),.022,.05)
@@ -142,7 +161,13 @@ function umbrella(m,[u,w,deg,r],mobile){
 function curtain(m,u,w,[a,b,most,open],mobile){
  const n=mobile?9:21,rows=[...(open?[[2.70,.84,.05],[2.35,.83,.055],[1.95,.81,.06],[1.6,.62,.058],[1.36,.34,.055],[1.18,.13,.05]]:[[2.70,.52,.05],[2.35,.47,.055],[2.0,.40,.06],[1.6,.27,.058],[1.18,.13,.05]]),[1.08,.12,.05],[.62,.25,.07],[.05,.30,.07]]
  // ひだは4つ。上端の幅から帯の所で寄り、下でまた広がる。
- m.sheet((mobile&&!open?rows.filter((_,i)=>i!==1&&i!==3):rows).map(([y,l,d])=>Array.from({length:n},(_,i)=>{const f=i/(n-1),s=.05+Math.min(l,most)*f,t=d*Math.cos(8*Math.PI*f+.35*Math.sin(y*2.1))*(.80+.20*Math.sin(i*2.3+y));return [u+a*s+b*t,F+y,w+b*s+a*t]})),cloth,9)
+ const folds=[],levels=mobile&&!open?rows.filter((_,i)=>i!==1&&i!==3):rows
+ m.sheet(levels.map(([y,l,d])=>Array.from({length:n},(_,i)=>{
+  const f=i/(n-1),s=.05+Math.min(l,most)*f
+  const wave=Math.cos(8*Math.PI*f+.35*Math.sin(y*2.1)),t=d*wave*(.80+.20*Math.sin(i*2.3+y))
+  folds.push(96+Math.round(30*(b*b-a*a)*wave))
+  return [u+a*s+b*t,F+y,w+b*s+a*t]
+ })),cloth,9,folds)
  m.beam([u+a*.03,F+1.13,w+b*.03],[u+a*.2,F+1.13,w+b*.2],.13,.035,0xd9cbb0,9)
 }
 function shade(m,mobile){
@@ -165,10 +190,10 @@ function kitchenFace(m,g,mobile){
  box(u0,u1,F,F+.86,w,w+.1,char,16)
  for(const [a,b] of [[u0,a0-.06],[a1,b0],[b1,u1]])box(a,b,F+.86,F+2.95,w,w+.1,char,16)
  for(const [a,b] of [[a0-.06,a1],[b0,b1]]){
-  box(a,b,F+.86,sill-.04,w,w+.1,char,16);box(a-.02,b+.02,sill-.04,sill,shelf,w+.3,0xc7a06a,8);box(a-.02,b+.02,sill-.13,sill-.04,shelf+.02,shelf+.05,0xc7a06a,8)
+  box(a,b,F+.86,sill-.04,w,w+.1,char,16);m.counter(a-.02,b+.02,sill-.04,sill,shelf,w+.3,0xc7a06a);m.counter(a-.02,b+.02,sill-.13,sill-.04,shelf+.02,shelf+.05,0xc7a06a)
   box(a,b,head,F+2.95,w-.012,w+.1,ply,1)
  }
- box(a1-.25,a1,sill,head,w-.02,w+.1,ply,1);box(b0-.03,b0+.03,sill,head,w-.02,w+.1,0xc7a06a,8);box(a0-.06,a0,sill,head,w-.02,w+.1,0xc7a06a,8);box(b1-.03,b1+.03,sill,head,w-.02,w+.1,0xc7a06a,8)
+ box(a1-.25,a1,sill,head,w-.02,w+.1,ply,1);m.counter(b0-.03,b0+.03,sill,head,w-.02,w+.1,0xc7a06a);m.counter(a0-.06,a0,sill,head,w-.02,w+.1,0xc7a06a);m.counter(b1-.03,b1+.03,sill,head,w-.02,w+.1,0xc7a06a)
  // 黒い枠。左の引違いは注文の側（左半分）が開き、右は閉じている。
  const frame=(a,b,z)=>{for(const u of [a,b])box(u-.022,u+.022,sill,head,z-.02,z+.02,black,0);for(const y of [sill,head])box(a,b,y-.02,y+.02,z-.02,z+.02,black,0)}
  frame(a2,a1-.25,w+.05);frame(a2+.34,a1-.25,w+.09)

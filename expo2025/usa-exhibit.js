@@ -741,7 +741,7 @@ function goods(){
     const [x,y,w,h]=label(i),[name,ja,price]=tags[i]
     rect(x,y,w,h,'#f4f4f6')
     cube(x+70,y+17,11,'#20242f',1.8);text('USA',x+87,y+22,15,'#20242f','left','900')
-    if(!name){rect(x+42,y+43,92,6,'#a2a4ac');rect(x+58,y+59,60,6,'#a2a4ac');rect(x+55,y+84,66,8,'#85888f');continue}
+    if(!name)continue/* 読めない行。描かない（未確認） */
     text(name,x+w/2,y+46,15,'#20242f','center','bold',160);text(ja,x+w/2,y+64,13,'#20242f','center','bold',150)
     rect(x+22,y+72,w-44,1,'#8d9098');text(price,x+w/2,y+93,18,'#20242f','center','bold',130)
   }

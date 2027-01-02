@@ -2,17 +2,56 @@
 import {queue,cabinet,tables,stools,stool,shades,shadeSize,returns,benches,cloth,spot} from './b27-truck-plan.js'
 import {art} from './b27-truck-print.js'
 const {PI,cos,sin,atan2,hypot,max,min}=Math
-const steel=0xb9bbbc,dark=0x26272a,pine=0xc8954f,oak=0xb98550,board=0x94643c,fabric=0xd9d0c1
+const steel=0xc6c8c8,dome=0xd2d3d2,ring=0x7c7a78,dark=0x26272a,pine=0xc8954f,oak=0xb98550,board=0x94643c,fabric=0xd8d1c6
 export function yard(q,g){
- const {K,at,onCar,box,face,rod,pipe,beam,spin,lathe,slab,timber,stamp,banner,shade,blob}=q
+ const {K,mobile,at,onCar,box,face,rod,pipe,beam,spin,lathe,slab,timber,stamp,banner,shade,blob}=q
  const print={sign:q.print(150,212,art.kEntrance),front:q.print(420,160,art.rFront),side:q.print(200,170,art.rSide)}
- // ---- くくるの列。銀の柱、黒い丸台座、赤い帯。
- function post(a,c,h=.87){lathe(a,c,[[.0,0],[0,.175],[.018,.175],[.032,.05,dark,K.metal],[.034,.031,steel,K.metal],[h-.06,.031,steel,K.metal],[h-.06,.034,dark,K.rubber],[h,.034,dark,K.rubber],[h+.004,0,dark,K.rubber]],dark,K.metal,14);blob(a-.16,a+.16,c-.16,c+.16,.06,.4)}
+ // ---- くくるの列。銀の柱、黒い細い縁のある銀の丸台座、赤い帯（IMG_5223）。台座は中央へ浅く盛り上がる。
+ const plate=[[0,.155],[.013,.155,dark,K.rubber],[.016,.149,dark,K.rubber],[.022,.12,ring,K.plain],[.032,.075,dome,K.metal],[.041,.042,dome,K.metal]]
+ // IMG_5223。銀の浅い皿を黒い薄縁が受ける。切り欠きは幅を保ったまま軸受の直前で終わる。
+ function notched(a,c,way){
+  const w=way*PI/180,n=mobile?16:24,low=p=>[p[0],0,p[2]]
+  const rim=[[0,.155],[.009,.155,dark,K.rubber],[.012,.151,ring,K.metal],
+   [.015,.146,steel,K.steel],[.026,.101,dome,K.metal],[.041,.042,dome,K.metal]]
+  const row=([y,r])=>{
+   const h=Math.asin(.0275/r)
+   return Array.from({length:n+1},(_,i)=>{
+    const t=w+h+(2*PI-2*h)*i/n
+    return [a+r*cos(t),y,c+r*sin(t)]
+   })
+  }
+  let prev=row(rim[0])
+  for(let j=1;j<rim.length;j++){
+   const [y,r,k,s]=rim[j],next=row(rim[j]),dy=y-rim[j-1][0],dr=rim[j-1][1]-r,l=hypot(dy,dr)
+   // 段の境で法線を分け、円周に沿って滑らかに反射させる。
+   const normal=([x,,z],radius)=>[(x-a)*dy/(l*radius),dr/l,(z-c)*dy/(l*radius)]
+   for(let i=0;i<n;i++){
+    const quad=[prev[i],next[i],next[i+1],prev[i+1]]
+    face(quad,k,s,null,quad.map((p,h)=>normal(p,h===1||h===2?r:rim[j-1][1])))
+   }
+   if(j>1){
+    face([low(next[0]),next[0],prev[0],low(prev[0])],dark,K.rubber)
+    face([low(prev[n]),prev[n],next[n],low(next[n])],dark,K.rubber)
+   }
+   prev=next
+  }
+  // 口の奥を弦で閉じ、同じ輪郭で柱の下まで覆う。別分割の円を重ねると隙間ができる。
+  face([low(prev[n]),prev[n],prev[0],low(prev[0])],dark,K.rubber)
+  for(let i=0;i<=n;i++)face([prev[i],[a,.046,c],prev[(i+1)%(n+1)]],steel,K.metal)
+ }
+ function post(a,c,h=.87){
+  const way=queue.notch[[a,c]]
+  if(way!==undefined)notched(a,c,way)
+  const base=way===undefined?[[0,0],...plate,[.044,.031,dome,K.metal]]:[[.041,.0285]]
+  const r=way===undefined?.031:.0285
+  lathe(a,c,[...base,[.0445,r,steel,K.steel],[h-.06,r,steel,K.steel],[h-.06,.034,dark,K.rubber],[h,.034,dark,K.rubber],[h+.004,0,dark,K.rubber]],dark,K.rubber,16)
+  blob(a-.145,a+.145,c-.145,c+.145,.06,.4)
+ }
  // 帯は自重で少しだけたるむ。
- function belt(p,e,k=0xc2202b,y=.835,drop=.03){const n=4,d=hypot(e[0]-p[0],e[1]-p[1]),w=[(e[0]-p[0])/d,(e[1]-p[1])/d],pt=i=>{const t=(.034+(d-.068)*i/n)/d;return [p[0]+(e[0]-p[0])*t,y-drop*4*(i/n)*(1-i/n),p[1]+(e[1]-p[1])*t]};for(let i=0;i<n;i++){const [a,b]=[pt(i),pt(i+1)],l=[a[0],a[1]-.047,a[2]],m=[b[0],b[1]-.047,b[2]];face([l,m,b,a],k,K.cloth);face([m,l,a,b],k,K.cloth)}}
+ function belt(p,e,y=.835,k=0xdf3140,drop=.03){const n=4,d=hypot(e[0]-p[0],e[1]-p[1]),w=[(e[0]-p[0])/d,(e[1]-p[1])/d],pt=i=>{const t=(.034+(d-.068)*i/n)/d;return [p[0]+(e[0]-p[0])*t,y-drop*4*(i/n)*(1-i/n),p[1]+(e[1]-p[1])*t]};for(let i=0;i<n;i++){const [a,b]=[pt(i),pt(i+1)],l=[a[0],a[1]-.047,a[2]],m=[b[0],b[1]-.047,b[2]];face([l,m,b,a],k,K.cloth);face([m,l,a,b],k,K.cloth)}}
  onCar('kukuru',()=>{
-  for(const list of [queue.front,queue.back]){for(const p of list)post(...p);for(let i=1;i<list.length;i++)belt(list[i-1],list[i])}
-  const [a,c]=queue.sign;rod([a,.86,c],[a,.95,c],.009,dark,K.metal,5);box(a-.12,a+.12,.9,1.23,c-.012,c+.012,0x1b1b1c,K.paint);stamp([[a-.108,.912,c+.0135],[a+.108,.912,c+.0135],[a+.108,1.218,c+.0135],[a-.108,1.218,c+.0135]],print.sign,K.print)
+  for(const list of [queue.front,queue.back]){for(const p of list)post(...p,.79);for(let i=1;i<list.length;i++)belt(list[i-1],list[i],.775)} // 帯の6つの画素（赤4、黒2）と柱の頭がそろう高さ
+  const [a,c]=queue.sign;rod([a,.78,c],[a,.95,c],.009,dark,K.metal,5);box(a-.12,a+.12,.9,1.23,c-.012,c+.012,0x1b1b1c,K.paint);stamp([[a-.108,.912,c+.0135],[a+.108,.912,c+.0135],[a+.108,1.218,c+.0135],[a-.108,1.218,c+.0135]],print.sign,K.print)
   // 園路側の黒い折り畳み卓。青い蓋の収納箱が4段と2段、緑の袋。
   box(.4,2.2,.7,.725,-2.44,-1.88,0x1f2022,K.plain);for(const x of [.48,2.12])for(const z of [-2.38,-1.94])rod([x,0,z],[x,.7,z],.013,dark,K.rubber,5);beam([.48,.32,-2.38],[2.12,.32,-2.38],.02,.02,dark)
   for(let i=0;i<4;i++)tub(.46,1.04,.725+i*.255,-2.4,-1.92,i);tub(1.08,1.72,.725,-2.4,-1.92,2);spin([1.96,.76,-2.15],[1,0,.2],[[-.16,0],[-.13,.035],[.1,.045],[.15,0]],0x57b842,K.cloth,8)
@@ -121,15 +160,15 @@ export function yard(q,g){
    const rim=[];for(let i=0;i<8;i++){const t=i*PI/4,k=i%2?Math.SQRT2:1;rim.push([half*k*cos(t),i%2?edge-.06:edge+.03,half*k*sin(t)])}
    const inner=.32,top=rim.map(p=>[p[0]*inner,peak-.02-(1-inner)*0+((p[1]-peak)*inner),p[2]*inner])
    for(let i=0;i<8;i++){
-    const j=(i+1)%8,a=rim[i],b=rim[j],e=top[i],f=top[j],k=i%4<2?fabric:0xd4cbbb
+    const j=(i+1)%8,a=rim[i],b=rim[j],e=top[i],f=top[j],k=i%4<2?fabric:0xd3ccc0
     // 布は骨の間でわずかに下がる。
-    const m=[(a[0]+b[0]+e[0]+f[0])/4,(a[1]+b[1]+e[1]+f[1])/4-.03,(a[2]+b[2]+e[2]+f[2])/4];for(const [v,w] of [[a,b],[b,f],[f,e],[e,a]]){face([w,v,m],k,K.cloth);face([v,w,m].map(p=>[p[0],p[1]-.006,p[2],.32]),0xc9bfae,K.cloth)}
+    const m=[(a[0]+b[0]+e[0]+f[0])/4,(a[1]+b[1]+e[1]+f[1])/4-.03,(a[2]+b[2]+e[2]+f[2])/4];for(const [v,w] of [[a,b],[b,f],[f,e],[e,a]]){face([w,v,m],k,K.cloth);face([v,w,m].map(p=>[p[0],p[1]-.006,p[2],.32]),0xcac3b7,K.cloth)}
     face([b,a,[a[0],a[1]-.05,a[2]],[b[0],b[1]-.05,b[2]]],k,K.cloth);face([a,b,[b[0],b[1]-.05,b[2]],[a[0],a[1]-.05,a[2]]],k,K.cloth)
     // 骨と支え。
     const y=o=>[o[0],o[1]-.03,o[2]];beam([0,peak-.09,0],y(a),.022,.034,dark);const mid=[a[0]*.52,peak-.09+(a[1]-.03-peak+.09)*.52,a[2]*.52];beam([0,hub+.04,0],mid,.018,.026,dark)
    }
    // 通気の布。
-   for(let i=0;i<8;i++){const j=(i+1)%8,t=o=>[o[0]*1.22,o[1]+.05,o[2]*1.22],a=t(top[i]),b=t(top[j]);face([b,a,[0,peak+.1,0]],0xe0d8ca,K.cloth);face([a,b,[0,peak+.08,0]].map(p=>[...p,.3]),0xc9bfae,K.cloth)}
+   for(let i=0;i<8;i++){const j=(i+1)%8,t=o=>[o[0]*1.22,o[1]+.05,o[2]*1.22],a=t(top[i]),b=t(top[j]);face([b,a,[0,peak+.1,0]],0xe0d8ca,K.cloth);face([a,b,[0,peak+.08,0]].map(p=>[...p,.3]),0xcac3b7,K.cloth)}
   })
   at(hu,hv,turn,()=>{
    // 中心の受けと柱。この向きでは柱が c の負の側にある。

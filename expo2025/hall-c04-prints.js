@@ -36,7 +36,7 @@ function unread(c,x,y,w,h,color,seed){c.fillStyle=color/* 読めない行の場�
 function unreadShop(c,x,y,w,h,color,seed){
   const f=dice(seed);let u=0
   c.globalAlpha=.62
-  while(u<w){const l=Math.min(w-u,h*(1.4+4.6*f()));round(c,x+u,y-h*.72,l,h*.62,h*.25,color);u+=l+h*.55}
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   c.globalAlpha=1
 }
 
@@ -395,7 +395,7 @@ export function cinema(mobile){
     black()
     on(0,()=>{const g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#1c2b55');g.addColorStop(.28,'#5b5f8f');g.addColorStop(.5,'#e6a56a');g.addColorStop(1,'#d8a3b8');c.fillStyle=g;c.fillRect(0,0,W,H)
       round(c,300,96,250,410,8,'#2c98a8');rect(c,318,116,98,170,'#0f3142');rect(c,434,116,98,170,'#0f3142');for(let i=0;i<6;i++)rect(c,330+(i%3)*66,320+Math.floor(i/3)*70,44,44,'#7fe3e4')
-      rect(c,760,170,590,180,'#a9743d');rect(c,780,190,300,140,'#e9c58f');c.beginPath();c.arc(842,250,32,0,tau);c.strokeStyle='#fff7dc';c.lineWidth=5;c.stroke();for(let i=0;i<4;i++)rect(c,910,208+i*26,140,9,'#fff1cf');rect(c,1110,200,220,110,'#3a3d52')
+      rect(c,760,170,590,180,'#a9743d');rect(c,780,190,300,140,'#e9c58f');c.beginPath();c.arc(842,250,32,0,tau);c.strokeStyle='#fff7dc';c.lineWidth=5;c.stroke();/* 読めない行。描かない（未確認） */rect(c,1110,200,220,110,'#3a3d52')
       oval(c,520,520,170,26,'#e6d0bd');for(const x of [430,520,612])path(c,[[x,526],[x+(x-520)*.24,600]],'#c9b4a4',8);oval(c,560,72,34,26,'#f0a657');oval(c,640,120,26,20,'#f0a657')})
     on(1,()=>{const g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#d9a7c4');g.addColorStop(.5,'#cfc6de');g.addColorStop(1,'#3fa7dd');c.fillStyle=g;c.fillRect(0,0,W,H)
       skyline(300,64,888,372,'#6d6ea6','#f3a673',['#28233f','#3a2d49','#57384a','#1d2138'],23);rect(c,296,60,896,5,'#fff');rect(c,0,446,W,154,'#8f8fcf')

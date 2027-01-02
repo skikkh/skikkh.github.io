@@ -1,6 +1,8 @@
 import {windPlot as innerBed} from './wind-inner.js'
 import {southBed} from './wind-south.js'
 import {windPlot} from './wind-bed.js'
+import {cityPlot} from './ext-common-s-city-bed.js'
+import {wedgePlot} from './ext-common-s-two-plots.js'
 // UAE 館の正面。協会 RL-in05・06、測量 06OC95992B・06OC95991C、SLA の施工資料。
 // 中心 X,Z、短辺方向・長辺方向の両端（会場の+Xから+Zへ24.5°回した座標）。
 // 中央は案内面の下の敷き材。樹木は南北のみ。縁は床と同じ高さ。
@@ -89,6 +91,8 @@ export function fitGravel(cells,key){
  innerBed(cells,key)
  frontVerge(cells,key)
  windPlot(cells,key)
+ cityPlot(cells,key)
+ wedgePlot(cells,key)
  for(const [x,z,left,right,top,bottom] of beds){
    for(let v=Math.floor(z*5)-28;v<=Math.ceil(z*5)+28;v++)
    for(let u=Math.floor(x*5)-28;u<=Math.ceil(x*5)+28;u++){
@@ -105,7 +109,8 @@ export function fitGravel(cells,key){
 }
 
 // デーツの種を敷いた表層。色と細粒は実写を基にした近似。形状の参照画像は使わない。
-export function dateGravel(T,scene,light){
+import {courtPlants,courtGravel,courtRocks,rock} from './ext-e-ireland-court.js'
+export function dateGravel(T,scene,light,cells,key,ground){
  const p=[],uv=[],ix=[],color=[]
  for(const [x,z,left,right,top,bottom] of beds){
    // 陰影の変化する幹の近くと端だけを分割。中央の案内面の下は4×4頂点。
@@ -197,14 +202,14 @@ export function dateGravel(T,scene,light){
  const m=new T.Mesh(g,mat)
  m.name='UAE館前・デーツの種の敷き材'
  scene.add(m)
- irishGarden(T,scene,mat)
+ irishGarden(T,scene,mat,cells,key,ground)
  entryRims(T,scene,light)
  hallGrass(T,scene,mat)
 }
 
 // アイルランド館の外構。明るい粒状の地表のうち測量色から読み取れる内側だけ。
 // z、左右x。植生と高くなった地表は既存のものを残す。粒径と厚みは描画近似。
-function irishGarden(T,scene,mat){
+function irishGarden(T,scene,mat,cells,key,ground){
  const bands=[
    [-133.2,269.1,270.25],
    [-132.5,268.75,270.56],
@@ -278,32 +283,23 @@ function irishGarden(T,scene,mat){
      pos.push(x,rise,z)
      uv.push(gap,d)
      const weight=clip((d+3.43)*1.1)*clip(u+6.42)*clip(7.62-u)
-     color.push(.652+.072*weight,.597+.006*weight,.538+.049*weight)
+     color.push(.652+.013*weight,.597-.042*weight,.538-.043*weight)
      if(i&&j)ix.push(p-n-2,p-1,p,p-n-2,p,p-n-1)
    }
  }
- // 輪に向かって左手の長い石と、右奥の短い石。下部は砂利の内側で閉じる。
- function stone(contour,low,center,height){
-   const k=pos.length/3,m=contour.length
-   function point(u,d,y,shade){
-     pos.push(269.12+.623277*u+.782*d,y,-115.48+.623277*d-.782*u)
-     uv.push(-1,d)
-     color.push(.676*shade,.618*shade,.596*shade)
-   }
-   for(const [u,d,y,a,b]of contour)point(u,d,low,.68)
-   for(const [u,d,y,a,b]of contour)point(u,d,y*.69+low*.31,.91)
-   for(const [u,d,y,a,b]of contour)point(a,b,y,1)
-   point(center[0],center[1],height,1)
-   for(let i=0;i<m;i++){
-     const a=k+i,b=k+(i+1)%m
-     for(const s of [0,m])ix.push(a+s,b+s,b+s+m,a+s,b+s+m,a+s+m)
-     ix.push(a+2*m,b+2*m,k+3*m)
-     if(i&&i+1<m)ix.push(k,b,a)
-   }
+ // 輪の左手の長い石と、右奥の短い石。測った外形のまま、角の多い自然石として描く。
+ const spot=(u,d)=>[.623277*u+.782*d,.623277*d-.782*u]
+ for(const [center,height,seed,list] of [
+  [[-4.481,-.179],.448,5171,[[-5.169,-.312],[-5.024,-.587],[-4.715,-.796],[-4.405,-.714],[-4.037,-.623],[-3.924,-.362],[-3.927,.003],[-4.167,.322],[-4.501,.489],[-4.744,.475],[-5.071,.136],[-5.169,-.064]]],
+  [[3.095,-1.4],.517,9203,[[2.612,-1.311],[2.7,-1.622],[2.882,-1.828],[3.208,-1.881],[3.51,-1.736],[3.706,-1.467],[3.633,-1.247],[3.25,-1.112],[2.936,-1.071],[2.669,-1.124]]]]){
+  const [x,z]=spot(...center)
+  rock(pos,color,uv,ix,269.12+x,-115.48+z,list.map(([u,d])=>spot(u-center[0],d-center[1])).reverse(),height,0,seed)
  }
- // 06OC95893B。左石の中央は縁より約65mm窪む。右の天端は左上がり。
- stone([[-5.169,-.312,.352,-5.031,-.291],[-5.024,-.587,.404,-4.966,-.494],[-4.715,-.796,.426,-4.696,-.634],[-4.405,-.714,.428,-4.409,-.561],[-4.037,-.623,.436,-4.128,-.491],[-3.924,-.362,.408,-4.02,-.32],[-3.927,.003,.383,-4.1,.01],[-4.167,.322,.415,-4.225,.226],[-4.501,.489,.436,-4.451,.313],[-4.744,.475,.448,-4.689,.282],[-5.071,.136,.458,-4.9,.048],[-5.169,-.064,.464,-4.95,-.101]],.001,[-4.481,-.179],.391)
- stone([[2.612,-1.311,.483,2.743,-1.324],[2.7,-1.622,.503,2.827,-1.566],[2.882,-1.828,.485,2.957,-1.71],[3.208,-1.881,.487,3.151,-1.706],[3.51,-1.736,.441,3.43,-1.613],[3.706,-1.467,.418,3.61,-1.44],[3.633,-1.247,.419,3.47,-1.323],[3.25,-1.112,.493,3.17,-1.208],[2.936,-1.071,.504,2.925,-1.156],[2.669,-1.124,.493,2.799,-1.225]],.042,[3.095,-1.4],.517)
+ if(cells){
+  courtPlants(cells,key,ground)
+  const reach=(x,z)=>{for(let i=1;i<bands.length;i++){const [z0,l0,r0]=bands[i-1],[z1,l1,r1]=bands[i];if(z>=z0&&z<=z1){const t=(z-z0)/(z1-z0);return Math.min(x-l0-(l1-l0)*t,r0+(r1-r0)*t-x,bands.at(-1)[0]-z)}}return -1}
+  courtGravel(pos,color,uv,ix,ground,reach);courtRocks(pos,color,uv,ix,ground)
+ }
  // 角のある砕石と庭石の割肌。色と粒度を距離に応じて平均化する。植樹床・ホール・UAEの分岐は変えない。
  const start=mat.fragmentShader.indexOf('gloss=.042;')
  const last=mat.fragmentShader.indexOf('}else{',start)
@@ -439,7 +435,7 @@ function entryRims(T,scene,light){
  }
  strip([-152.073,31.429,-152.125,31.402,-152.153,31.358,-152.155,31.3,-152.129,31.127,-152.095,31.007,-152.027,30.904,-151.931,30.824,-151.46,30.53,-150.4,29.95,-149.28,29.07,-148.948,28.841,-148.867,28.798,-148.779,28.775,-148.687,28.773,-148.633,28.777,-148.545,28.797,-148.469,28.842,-148.409,28.908,-148.27,29.11,-147.94,30.04,-147.615,31.114,-147.603,31.189,-147.614,31.263,-147.647,31.331,-147.673,31.369,-147.723,31.426,-147.787,31.464,-147.861,31.48,-148.2,31.51,-148.7,31.47,-151.839,31.47,-151.905,31.467,-151.972,31.457,-152.037,31.441],true)
  strip([-143.48,23.45,-143.15,24.05,-142.52,25.04,-141.85,26.03,-141.734,26.308,-141.691,26.443,-141.674,26.585,-141.682,26.726,-141.73,27.05,-142.03,27.87,-142.225,28.462,-142.285,28.606,-142.37,28.739,-142.474,28.855,-142.86,29.22,-143.67,29.65,-143.909,29.703,-143.988,29.712,-144.066,29.701,-144.139,29.671,-144.181,29.649,-144.247,29.604,-144.301,29.546,-144.342,29.477,-144.69,28.72,-145.54,26.9,-146.45,25.01,-147.2,23.45],false)
- strip([-135.1,18.65,-134.949,18.853,-134.869,18.936,-134.77,18.992,-134.658,19.018,-134.479,19.036,-134.348,19.075,-134.27,19.165,-134.249,19.3,-134.5,26.34,-134.76,29.56,-135.05,31.12,-135.234,31.596,-135.307,31.723,-135.418,31.808,-135.558,31.848,-136.26,31.93,-137.263,31.84,-137.387,31.805,-137.475,31.726,-137.522,31.606,-137.538,31.524,-137.556,31.383,-137.555,31.237,-137.535,31.096,-137.33,30.13,-137.04,28.82,-136.86,28.05,-136.47,26.43,-136.309,25.655,-136.285,25.5,-136.28,25.339,-136.292,25.182,-136.36,24.67,-136.574,24.114,-136.637,23.97,-136.715,23.828,-136.804,23.698,-137.29,23.05,-138.42,22.04,-139.398,21.197,-139.511,21.088,-139.614,20.964,-139.7,20.832,-139.933,20.428,-139.988,20.314,-140.023,20.192,-140.038,20.067,-140.042,19.993,-140.04,19.867,-140.024,19.738,-139.994,19.615,-139.905,19.315,-139.856,19.176,-139.792,19.039,-139.718,18.911,-139.55,18.65],false)
+ // 東の植え床の縁は奥へ高くなるので ext-f-hungary-bed.js で作る。
  const shape=new T.BufferGeometry()
  shape.setAttribute('position',new T.Float32BufferAttribute(p,3))
  shape.setAttribute('color',new T.Float32BufferAttribute(rgb,3))

@@ -5,7 +5,7 @@ import * as T from './lib/three.module.min.js'
 import {site as urban,urbanWay} from './b84-urban-plan.js?v=u1'
 import {air,shade,vert,varying} from './light.js'
 import {dining} from './b84-dining-plan.js?v=230a'
-const version='171a',revised={'b84-urban.js':'u1','convenience-seven.js':'230au'}
+const version='171a',revised={'b84-urban.js':'c8debf5513','convenience-seven.js':'9eee3a0ed2','convenience-family.js':'c2c3eee246','convenience-lawson.js':'23efc49876'}
 const stores={
  // セブン‐イレブン 西ゲート店（J-101）
  W:{key:'44',file:'convenience-seven.js',at:[-639.789285,-227.059773,-.83168084,-.55525398],size:[20.81,12],

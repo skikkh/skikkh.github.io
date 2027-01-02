@@ -8,7 +8,7 @@ export function skyClock(world,nav,message){
   cloud.value=world.light.cloudShape(new URLSearchParams(location.search).get('cloud')||'auto')
   cloud.onchange=()=>{cloud.value=world.light.cloudShape(cloud.value)}
   cloud.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()}
-  let realUntil=0,pendingPlay=false
+  let realUntil=0,pendingPlay=false,held=false,changing=false
   let ticket=0,hour=12,wet=false,magic=false,flowing=false,count=0
   const limit=Number(bar.max),secondsPerHour=38
   const preset=[]
@@ -40,10 +40,11 @@ export function skyClock(world,nav,message){
     const toggle=magic!==m,keepDawn=realUntil>0&&!dawn&&!toggle&&h===hour
     // 空の読込中に天気を続けて選んでも、直前の再生指定を引き継ぐ。
     pendingPlay=keepDawn&&play
-    flowing=false
+    flowing=false;changing=true
     try{
       await world.light.setTime(h,r,m,play)
       if(token!==ticket)return
+      if(h!==hour||play)held=false
       hour=h;wet=r;magic=m;flowing=play&&hour<limit&&!magic
       // 天気だけの変更と同時刻からの再開では、開門演出の終点と未反映の秒数を保つ。
       if(!keepDawn){
@@ -55,7 +56,7 @@ export function skyClock(world,nav,message){
       }
       paint();display()
     }catch(e){if(token===ticket)message('空の読み込みに失敗しました。もう一度お試しください。');console.error(e)}
-    finally{if(token===ticket)pendingPlay=false}
+    finally{if(token===ticket)pendingPlay=changing=false}
   }
   const savedHome=nav.spot
   for(const [h,name] of phases){
@@ -66,7 +67,12 @@ export function skyClock(world,nav,message){
     $('#phases').append(b);preset.push(b)
   }
   function step(dt){
-    if(!flowing||document.body.dataset.act)return
+    if(document.body.dataset.act)return
+    advance(dt)
+    world.shows.daylight(hour,dt,flowing,held||changing,magic)
+  }
+  function advance(dt){
+    if(!flowing)return
     count+=dt
     if(count<.045)return
     hour=Math.min(realUntil||limit,hour+count/(realUntil?3600:secondsPerHour))
@@ -85,7 +91,7 @@ export function skyClock(world,nav,message){
   function display(){
     const showing=document.body.dataset.act
     popup.querySelector('.clock-head strong').textContent=showing?'ショーの夜景':'時刻と天気'
-    if(showing&&showing!=='day'){
+    if(showing&&showing!=='day'&&showing!=='blue'){
       sun.querySelector('svg').replaceWith(icon(magic?'dream':'moon'))
       sun.setAttribute('aria-label','ショーの夜景を選ぶ')
     }
@@ -112,6 +118,7 @@ export function skyClock(world,nav,message){
   $('#rain').onclick=()=>change(hour,true,magic,flowing||pendingPlay)
   run.onclick=()=>{
     if(flowing){
+      held=true
       flowing=false
       paint()
     }else change(hour,wet,false,true)

@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 import {sakurajimaD1} from './sakurajima-sign.js'
 import {inspectionNotices} from './gate-notices.js'
 import {terminalBays} from './bus-terminal.js'
@@ -8,6 +9,7 @@ import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {flagPlazas} from './approach-flags.js'
 import {contacts} from './contacts.js'
+import {eastQueue} from './ext-i-gate-queue.js'
 import {incandescent} from './fixtures.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z),half=Math.PI/2
@@ -15,28 +17,15 @@ const silver=0xbcc1c3,grey=0x94989a,iron=0x323437,white=0xe8e8e5
 const gateData=[[556.63,-147.41,.77591,.63085],[-589.42,-286.10,.83236,.55424]]
 
 // 細い格子は近景だけに分け、外枠と脚は遠景でも残す。
-function queues(S,east){
+function queues(S,east,openWest){
  const {box,pipe,detail,occlude,stop}=S
  const rows=[]
  // 図を長辺3700pxで描画し左上(105,425)から切出し。軒先と両端を基準にする。
  const horizontal=(x1,x2,z)=>rows.push([x1,z,x2,z])
  const vertical=(x,z1,z2)=>rows.push([x,z1,x,z2])
  if(east){
-   for(const x of [604,688,857,1110,1195])vertical(x,1076,1271)
-   for(const x of [764,777,1020,1033,1279])vertical(x,664,1271)
-   vertical(550,596,1259)
-   horizontal(550,1560,596)
-   for(const [z,a,b] of [[664,622,764],[734,550,695],[804,622,764],[942,622,764],
-     [942,849,1020],[664,1098,1279],[734,1033,1196],[804,1098,1279],[942,1098,1279]])horizontal(a,b,z)
-   // 駅に面した列、旗列との間の通路、右奥の折返し
-   horizontal(544,1279,526)
-   horizontal(751,1632,305)
-   vertical(751,305,444);horizontal(751,1065,444)
-   horizontal(796,1139,375);vertical(1139,375,526)
-   vertical(751,457,526);horizontal(751,1065,457)
-   for(const [x,a,b] of [[1208,305,456],[1279,375,526],[1349,305,526],[1419,375,596],
-     [1490,305,526],[1560,375,596],[1632,305,982],[1369,596,915],[1457,664,982],[1543,596,915]])vertical(x,a,b)
-   horizontal(1369,1632,982)
+   // 東は空中写真と測量点群で測った並び（ext-i-gate-queue.js）。
+   eastQueue(S)
  }else{
    for(const x of [208,268,401,472,542,612,675,819,881])vertical(x,1146,1296)
    for(const x of [329,341,734,747])vertical(x,955,1296)
@@ -49,7 +38,10 @@ function queues(S,east){
    horizontal(926,1202,1255);horizontal(1214,1344,1255)
  }
  const [px,py,k]=east?[929,1375,7.07]:[539,1400,6.01]
- for(const [ax,az,bx,bz] of rows){
+ // 会期後半の東→西通行時だけ。函を広場から見て右、黒網の手前にある銀色の二枚。
+ // 最寄りの旗は奥行165.98、黒網は167.11。上下の管と横脚は広場の仮設柵と共用。
+ if(east&&openWest)rows.push([px+71.02*k,py-166.69*k,px+75.50*k,py-166.69*k,true])
+ for(const [ax,az,bx,bz,feet] of rows){
    const a=(px-ax)/k,b=(py-az)/k,c=(px-bx)/k,d=(py-bz)/k
    const across=az===bz
    const length=Math.hypot(a-c,b-d)-.48,n=Math.max(1,Math.round(length/2)),step=length/n
@@ -65,6 +57,7 @@ function queues(S,east){
        const p=pos(side*end,0)
        pipe(p.x,.53,p.z,.033,1.014,.033,silver)
        box(p.x,.012,p.z,across?.039:.493,.024,across?.493:.039,grey)
+       if(feet)stop(p.x,p.z,.039,.493)
        // 弧の中心から90度曲げたコーナー
        let last=pos(side*end,1.037)
        for(let i=1;i<=3;i++){
@@ -88,7 +81,7 @@ function printFace(S,name,x,y,z,w,h,turn,draw){
  function makePrint(){
    const paper=document.createElement('canvas')
    paper.width=768;paper.height=Math.round(768*h/w)
-   const ctx=paper.getContext('2d')
+   const ctx=pen2d(paper)
    ctx.scale(paper.width/768,paper.height/(768*h/w))
    const text=(str,u,v,size,limit,align='center')=>{
      ctx.font='bold '+size+'px "Hiragino Sans",sans-serif'
@@ -346,6 +339,17 @@ function culvert(S,openWest){
  wire(S,-98,-85.8,180.54,180.54,1.92,0x318060,true)
  box(-91.9,.087,180.56,12.2,.174,.186,0xd9dad8)
  box(-49.85,.093,180.52,71.9,.186,.297,0xd4d6d5)
+ // 待機通路の奥、金網と橋台の根元。既設のコーン列・点字と開いた二つの戸は残す。
+ stop(-91.9,180.56,12.2,.186)
+ stop(-49.85,180.52,71.9,.297)
+ if(openWest){
+   // 矢印板の右、旗の間の赤白コーン。掲示の細字は判読できないため印字しない。
+   for(const u of [-73.56,-76.37]){
+     cone(S,u,166.34)
+     pipe(u,.791,166.34,.021,.302,.021,grey)
+     box(u,.927,166.34,.396,.202,.017,white)
+   }
+ }
  // 折返しで映る仮柵とコーン。通過する二つの開口には置かない。
  if(!openWest){
    wire(S,-60.6,-60.6,175.02,177.48,1.02,iron)
@@ -500,7 +504,7 @@ function district(scene,light,east,flags,openWest=false){
    box:part(group,'枠と足元'),pipe:part(group,'鋼管',new T.CylinderGeometry(.5,.5,1,8,1,true)),
    detail:part(near,'可動柵の縦桟'),mesh:east?part(close,'金網と壁の目地'):null,
    led:part(group,'器具',undefined,incandescent(light,[1.,.976,.916],1.29,.89))}
- queues(S,east)
+ queues(S,east,openWest)
  const notices=inspectionNotices(S,east)
  const playFlags=flags(S,east)
  if(east){

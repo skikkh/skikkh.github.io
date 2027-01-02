@@ -3,11 +3,13 @@
 import {plan,deck,door,kappa,shopDoors,stair,kyo,alley,F1,F2,SOFFIT,HEAD,RAIL,SILL} from './market-west-visit-plan.js'
 import {K} from './market-west-visit-kit.js'
 export const names={shell:'一般施設120',baked:'リング側の店舗・うどんからビール醸造所まで',block:'3-3-0'}
-const TRIM=0x727276,TAUPE=0x8d837b,BRONZE=0x8f8078,DARK=0x292a2f,SILVER=0xa9acae,IRON=0x404049,RAILS=0xaab2b7
+const TRIM=0x727276,TAUPE=0x8d837b,BRONZE=0x8f8078,DARK=0x292a2f,SILVER=0xa9acae,IRON=0x5c5350,RAILS=0xaab2b7
 
 // 三角形ごとに平面座標の範囲を渡し、該当する面をつぶす。戻り値はつぶした数。
 export function drop(mesh,toPlan,test){
+  // 壁に上張りした板（userData.clad）があれば、同じ範囲を一緒に切る。
   const g=mesh?.geometry;if(!g)return 0
+  if(mesh.userData.clad)drop(mesh.userData.clad,toPlan,test)
   const p=g.attributes.position,ix=g.index?.array,n=(ix?ix.length:p.count)/3;let count=0
   for(let j=0;j<n;j++){
     const v=[0,1,2].map(k=>{const i=ix?ix[3*j+k]:3*j+k;return toPlan(p.getX(i),p.getY(i),p.getZ(i))})
@@ -72,8 +74,8 @@ function nosings(room){
     for(let j=0;j<count;j++){
       const s=start+(end-start)*j/count,y=y0+(y1-y0)*(j+1)/count
       const edge=(x,h,X,H,col)=>room.quad([x,h,left],[x,h,right],[X,H,right],[X,H,left],col,K.nosing)
-      edge(s+.006,y-.023,s+.006,y-.004,0xbcb8ad)
-      edge(s+.006,y-.004,s,y,0xd9d6ca)
+      edge(s+.006,y-.023,s+.006,y-.004,0xac9784)
+      edge(s+.006,y-.004,s,y,0xbea996)
       edge(s,y-.023,s+.006,y-.023,0x595957)
     }
   }
@@ -133,7 +135,8 @@ export function outside(ext,room,glass,mobile){
   // 2階の上端、右寄りの横長の換気口。方立を基準に位置を近似。
   const ventL=at(17),ventR=at(28),ventW=ventR-ventL
   ext.box((ventL+ventR)/2,-.031,8.72,9.38,ventW,.04,0x17181b)
-  for(let j=0;j<=5;j++)ext.box(ventL+j*ventW/5,-.082,8.72,9.38,.044,.11,0x303138)
+  // 仕切りは下の窓の方立と同じ割り。
+  for(let j=0;j<=11;j++)ext.box(ventL+j*ventW/11,-.082,8.72,9.38,.044,.11,0x303138)
   for(let i=0;i<7;i++){
     const y=8.745+i*.089
     ext.quad([ventL,y,-.13],[ventR,y,-.13],[ventR,y+.066,-.055],[ventL,y+.066,-.055],0x3c3c43)

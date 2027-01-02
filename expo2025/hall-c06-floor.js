@@ -1,9 +1,11 @@
 // C06 の歩ける面。戻り値は床の世界高、障害は false、敷地の外は undefined。
 import {site} from './hall-c06-kit.js'
+import {fence} from './ext-d-wallet-front.js'
 export const deckLevel=.54,turfLevel=.02,riser=.135,tread=.30
 const {F,A,B,R}=site
 const body=.17
-export const front={u:[2.29,4.88],edge:.5},back={u:[-2.44,2.10],edge:10}
+// 正面の階段の上端。来場者の写真3枚の立ち位置から、テントの柱の筋より手前へ約0.55m出る。
+export const front={u:[2.29,4.88],edge:-.55},back={u:[-2.44,2.10],edge:10}
 // 撮影室の扉と、ラウンジ西面の引き違い戸の開いた側。
 export const studioDoor=[2.72,3.66],loungeDoor=[.62,1.40]
 // 西の手すり。前庭側の北西角から、奥の小部屋の西壁へ一直線に延びる（F 座標の u）。
@@ -13,7 +15,7 @@ export const rest={u:[-4.93,4.42],v:[21.10,24.80],door:[-2.86,-2.11],inner:[-4.8
 const toF=(u,v)=>{const p=R.at(u,0,v);return F.inside(p[0],p[2])}
 // 細い柵。[u0,v0,u1,v1]（F 座標）
 export const rails=[
-  [2.23,-.42,2.23,10.02],[4.94,-.42,4.94,.5],[4.94,.5,5.6,.5],
+  [2.23,-1.47,2.23,10.02],[4.94,-1.47,4.94,-.55],[4.94,-.55,5.6,-.55],
   [-5.1,10,-2.5,10],[-5.1,10,west(westEnd),westEnd],[-2.5,9.05,-2.5,10],[2.13,9.05,2.13,10],
   [8.98,20.4,8.12,23.4],[8.12,23.4,4.86,43.12],
   // テントの南東の柱と小部屋の角を結ぶ鎖。
@@ -27,6 +29,8 @@ export function ground(blocks){
   const inBlock=(x,z)=>blocks.some(([f,a,b,c,d])=>{const [u,v]=f.inside(x,z);return u>a-body&&u<b+body&&v>c-body&&v<d+body})
   return (x,z,eye)=>{
     const [u,v]=F.inside(x,z)
+    // 正面と西の白い柵は人工芝の外にある。
+    if(eye<4.6&&[fence.west,fence.front].some(e=>near(u,v,e,.2)))return false
     if(u< -5.95||u>11.3||v< -5.2||v>48.8||eye>4.6)return undefined
     // 撮影室
     const [a,b]=A.inside(x,z)
@@ -56,7 +60,7 @@ export function ground(blocks){
     if(onDeck)height=deckLevel
     else if(u>=front.u[0]-.06&&u<=front.u[1]+.06&&v<front.edge&&v>front.edge-3*tread)height=deckLevel-riser*Math.ceil((front.edge-v)/tread)
     else if(u>=back.u[0]-.06&&u<=back.u[1]+.06&&v<back.edge&&v>back.edge-3*tread)height=deckLevel-riser*Math.ceil((back.edge-v)/tread)
-    else if(v> -4.8&&(v<.5?u<4.94:u<2.23&&v<back.edge)&&u> -5.25)height=turfLevel
+    else if(v> -4.8&&(v<front.edge?u<4.94:u<2.23&&v<back.edge)&&u> -5.25)height=turfLevel
     // 柵は床の外側の縁でも通さない。
     if(rails.some(e=>near(u,v,e,.2)))return false
     if(height===undefined)return undefined

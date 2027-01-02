@@ -309,7 +309,7 @@ function signs(c,W,H){
  cell('exit',(w,h)=>{plate(c,'#0f9a55',0,0,w,h);c.fillStyle='#f4fff7';c.beginPath();c.arc(48,18,7,0,tau);c.fill();c.lineWidth=7;c.strokeStyle='#f4fff7';c.lineCap='round'
   for(const row of [[46,28,40,44],[40,44,52,54,46,66],[40,44,28,52,18,50],[45,30,58,38,68,34],[44,30,32,34,26,42]]){c.beginPath();for(let i=0;i<row.length;i+=2)c.lineTo(row[i],row[i+1]);c.stroke()}
   c.fillRect(80,12,26,50);plate(c,'#0f9a55',85,17,16,45)})
- cell('books',(w,h)=>{for(let i=0;i<6;i++){plate(c,['#1b63ad','#f1efe6','#2f94c4','#e9e3d0','#1a3f78','#d8e4ea'][i],i*w/6,0,w/6-2,h);c.fillStyle=['#fff','#2a5d94','#fff','#b1552f','#fff','#24689a'][i];c.fillRect(i*w/6+10,16,48,7);c.fillRect(i*w/6+10,28,36,4);emblem(c,i*w/6+36,64,12,c.fillStyle)}})
+ cell('books',(w,h)=>{for(let i=0;i<6;i++){plate(c,['#1b63ad','#f1efe6','#2f94c4','#e9e3d0','#1a3f78','#d8e4ea'][i],i*w/6,0,w/6-2,h);c.fillStyle=['#fff','#2a5d94','#fff','#b1552f','#fff','#24689a'][i];/* 読めない行。描かない（未確認） */emblem(c,i*w/6+36,64,12,c.fillStyle)}})
  cell('goods',(w,h)=>{plate(c,'#f2ece0',0,0,w,h);logo(c,18,40,96,'#1b5f97',{accent:true})})
  cell('tiles',(w,h)=>{for(let i=0;i<17;i++){const x=(i%9)*w/9,y=i>8?h/2:0;plate(c,sdg[i],x,y,w/9-1,h/2-1);text(c,String(i+1),x+4,y+20,18,{fill:'#fff',weight:800})}})
  cell('safety',(w,h)=>{plate(c,'#f7f7f3',0,0,w,h);c.fillStyle='#128a52';c.fillRect(38,14,24,64);c.fillRect(18,34,64,24);text(c,'安全第一',50,112,20,{fill:'#20252a',font:JP,weight:700,align:'center'})})

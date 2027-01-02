@@ -1,11 +1,13 @@
 // E41・会場図35。0-11-12 の左隅を原点に、u は駅から見て右、d は駅側。
 // 東口7・東口別撮影、4xUHssxk7QQ の292.50秒と295秒。屋根高さは同じ棟の補正済みの値。
 import * as T from './lib/three.module.min.js'
+import {stationEntry,entry,boards} from './ext-w-e41-entry.js'
 const X=541.90574,Z=-223.96579,C=.7751474,S=.6317805,W=37.4908
 function point(u,d){return [X-C*u+S*d,Z-S*u-C*d]}
 
 // 外装の同じ面を会場座標と駅出口の座標へ変換する。壁画のある東棟、裏のテントには触れない。
-function frontage(project,apron){
+// detail は会場側。外壁の石目、枠、前室、案内板は ext-w-e41-entry.js の立体に任せる。
+function frontage(project,apron,detail=false){
  const p=[],colors=[],index=[]
  function polygon(points,hex){
    const base=p.length/3
@@ -26,26 +28,24 @@ function frontage(project,apron){
    flat(l,r,b,e,a,edge);flat(l,r,t,a,e,edge)
  }
  const wall=0x56555a,trim=0xa2a2a1,shade=0x38373b,ink=0x212226,white=0xeeeef0
- const left=28.04,mid=29.72,right=31.42,top=2.36,base=-.04
- face(0,W,2.96,4.4,0,0x656369)
+ const {left,mid,right,top,ceiling}=entry,base=-.04
+ if(!detail)face(0,W,2.96,4.4,0,0x656369)
  flat(0,W,2.96,-.44,0,0x454448)
  face(0,W,4.36,4.43,.014,0x413f44);flat(0,W,4.43,-.08,.014,0x514f51)
  face(0,W,2.94,2.98,.009,0x343337)
  // 右端は0-11-9の側面がそのまま残る。
  side(0,base,2.96,0,-.44,wall)
- face(0,left,base,2.96,-.44,wall);face(right,W,base,2.96,-.44,wall)
- face(left,right,top,2.96,-.44,wall)
+ if(!detail){face(0,left,base,2.96,-.44,wall);face(right,W,base,2.96,-.44,wall);face(left,right,top,2.96,-.44,wall);face(mid[0],mid[1],0,top,-.44,wall)}
  for(const [l,r] of [[0,left],[right,W]])face(l,r,0,.084,-.434,shade)
- // 駅から見える二つの枠と袖、奥の表示面で止める。便房・通行可能な館内は作らない。
- const rear=-1.74
- for(const [l,r] of [[left,mid-.058],[mid+.058,right]]){
-   face(l,r,.012,top,rear,0x797b7b)
-   side(l,.012,top,-.44,rear,0xa8a9a5);side(r,.012,top,rear,-.44,0x939696)
-   flat(l,r,.012,rear,-.44,0x555559);flat(l,r,top,-.44,rear,shade)
+ // 駅の側から見る時の前室。奥の壁と、男性用、女性用、バリアフリートイレの黒い板まで。便房は作らない。
+ if(!detail){
+   const pale=0xa8a9a5,{men,back,far,turn,women,side:edge}=entry
+   for(const u of [left,right,...mid])side(u,0,top,-.37,-.77,trim)
+   face(left,right,top,top+.045,-.37,trim)
+   flat(25.7,32.95,.012,-.44,far,0x555559);flat(25.7,32.95,ceiling,-.44,far,0x8f8f8c)
+   face(25.7,turn,0,ceiling,men,pale);side(turn,0,ceiling,men,back,pale);face(turn,women,0,ceiling,back,pale)
+   side(women-.1,0,ceiling,back,far,shade);face(women-.1,32.95,0,ceiling,far,pale);side(edge,0,ceiling,-.77,-3.9,pale)
  }
- for(const [l,r] of [[left-.045,left+.018],[mid-.058,mid+.058],[right-.018,right+.045]])
-   face(l,r,0,top,-.427,trim)
- face(left-.045,right+.045,top-.018,top+.045,-.425,trim)
  panel(left-.03,right+.03,2.74,2.79,-.44,-.29,0x333438,ink)
  for(const u of [26.61,31.71,35.19])panel(u-.079,u+.079,1.71,1.87,-.44,-.368,0x2e2e32,ink)
  // 高窓。写真で対の中桟と上下のサッシが読める範囲。
@@ -84,32 +84,17 @@ function frontage(project,apron){
      stroke(x+s*.064*h,y-.102*h,x+s*.064*h,y-.482*h,.072*h,d,k)
    }
  }
- // 黒い板の正面を二つの白い角板の周りで分割し、遠くから見ても奥の黒が白を覆わないようにする。
- const board=27.5,bl=board-.314,br=board+.314,bf=-.395
- side(bl,.43,2.435,-.44,bf,shade);side(br,.43,2.435,bf,-.44,shade)
- flat(bl,br,.43,bf,-.44,shade);flat(bl,br,2.435,-.44,bf,shade)
- face(bl,br,.43,1.64,bf,ink);face(bl,br,2.075,2.119,bf,ink);face(bl,br,2.393,2.435,bf,ink)
- for(const [w,b,t] of [[.223,1.64,2.075],[.199,2.119,2.393]]){
-   face(bl,board-w,b,t,bf,ink);face(board+w,br,b,t,bf,ink)
-   panel(board-w,board+w,b,t,bf,-.385,white,white)
- }
- face(board-.167,board+.167,2.146,2.365,-.378,0x303741)
- person(board-.105,1.858,.342,-.374,ink,true)
- person(board+.105,1.858,.342,-.374,ink,false)
- for(const x of [28.84,30.57]){
-   face(x-.246,x+.246,.91,2.332,rear+.009,ink)
-   // 二連の表示の上段は白い縁まで。内側の細部は判読できない。
-   face(x-.103,x+.103,1.961,2.167,rear+.019,0xc7c8c5)
-   face(x-.088,x+.088,1.976,2.152,rear+.025,ink)
-   face(x-.151,x+.151,1.598,1.912,rear+.019,white)
-   if(x<mid)person(x,1.755,.267,rear+.027,0xc52c45,true)
+ if(!detail)for(const [k,[l,r,b,t,d]] of Object.entries(boards)){
+   if(k==='荷物')continue
+   const m=(l+r)/2,h=t-b,y=t-h*.375
+   face(l,r,b,t,d-.01,ink);face(m-.19,m+.19,y-.17,y+.17,d,white)
+   if(k==='外'){person(m-.095,y,.3,d+.006,ink,true);person(m+.095,y,.3,d+.006,ink,false)}
+   else if(k==='女')person(m,y,.3,d+.006,0xc5323f,true)
+   else if(k==='男')person(m,y,.3,d+.006,0x1f3a66,false)
    else{
-     const d=rear+.029
-     disc(x-.037,1.709,.079,d,ink);disc(x-.037,1.709,.058,d+.004,white)
-     disc(x-.069,1.859,.026,d,ink)
-     stroke(x-.069,1.826,x-.05,1.742,.024,d+.007,ink)
-     stroke(x-.06,1.75,x+.048,1.75,.022,d+.007,ink)
-     stroke(x+.039,1.752,x+.083,1.67,.023,d+.007,ink)
+     const e=d+.006,x=m+.03
+     disc(x-.037,y-.05,.079,e,ink);disc(x-.037,y-.05,.058,e+.004,white);disc(x-.069,y+.1,.026,e,ink)
+     stroke(x-.069,y+.07,x-.05,y-.015,.024,e+.007,ink);stroke(x-.06,y-.008,x+.048,y-.008,.022,e+.007,ink);stroke(x+.039,y-.006,x+.083,y-.09,.023,e+.007,ink)
    }
  }
  if(apron)apron(polygon)
@@ -129,12 +114,14 @@ export const yumeshimaRestroom={
    const a=x-X,b=z-Z,u=-C*a-S*b
    return u>-.015&&u<W+.015&&Math.abs(S*a-C*b)<.012
  },
- build(scene,light){
-   const geometry=frontage((x,y,z)=>[x-X,y,z-Z])
+ build(scene,light,ground){
+   const geometry=frontage((x,y,z)=>[x-X,y,z-Z],null,true)
    const mesh=new T.Mesh(geometry,light.material(5,null,[1,1,1],true))
    mesh.position.set(X,0,Z);mesh.name='E41 東ゲート西棟・夢洲駅前のトイレ'
    mesh.userData.yumeshimaExit=true
    scene.add(mesh)
+   const near=stationEntry(scene,light,point,ground).group
+   near.position.set(near.position.x-X,near.position.y,near.position.z-Z);mesh.add(near)
    return {group:mesh,update(){},block(x,z){
      if(x<512||x>543||z< -249||z> -223)return false
      const a=x-X,b=z-Z,u=-C*a-S*b,d=S*a-C*b

@@ -249,8 +249,8 @@ void main(){
  else if(k==9){c*=.74+.30*value(P.xz*140.)+.9*pow(1.-abs(dot(n,eye)),2.6);}
  else if(k==10){
   // 溶融亜鉛めっきの結晶模様
-  vec2 p=along*17.;float s=value(p)+.55*value(p*2.3+9.);
-  c*=.70+.36*s;g=.30;rough=20.;
+  vec2 p=along*55.;float s=value(p)+.55*value(p*2.3+9.);
+  c*=.90+.13*s;g=.30;rough=20.;
  }else if(k==11){glow=c;}
  else if(k==12){
   float f=fract(q.z/.036),fw=fwidth(q.z)/.036;

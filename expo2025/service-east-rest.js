@@ -1,11 +1,13 @@
 // 団体休憩所 東（E43、建築物0-10）の近景。屋根の下の卓・長椅子、番号札、銀色の柵、鎖の柱。
-// 位置は service-rest-plan.js。屋根と柱は group-roofs.js のまま。奥の白いテントと運営の機器は扱わない。
+// 位置は service-rest-plan.js。屋根の面と梁は group-roofs.js のまま、柱と軒は ext-i-east-rest-roof.js。奥の白いテントと運営の機器は扱わない。
 import {serviceKit,frame,line,rounded} from './service-kit.js'
 import {rows} from './service-marks.js'
 import {rest,tables,benches,boards,posts,panels} from './service-rest-plan.js'
+import {eastRestRoof} from './ext-i-east-rest-roof.js'
 const wood=[0xcba88c,0xc4a084,0xd0ad92,0xbf9a7d],iron=0x2a2a2d,steel=0xb3b7bc,{PI,cos,sin}=Math
 export function eastRest(meshes,light,mobile){
   const b=serviceKit(meshes,light,'団体休憩所 東',frame(...rest),{kind:9,size:1024,mobile}),s=b.skin
+  eastRestRoof(meshes,b,rest)
   // 長手を v に向けた木の天板。n枚の板を u 方向に並べる。
   const top=(u,v,w,l,y,h,n)=>{for(let i=0;i<n;i++){const a=u-w/2+w*i/n;s.box(a+.004,a+w/n-.004,y,h,v-l/2,v+l/2,wood[(i+Math.abs(Math.round(u*7+v*3)))%4],{back:true})}}
   // 両端の黒い枠の脚。幅 w、材の太さ t、上端 h。

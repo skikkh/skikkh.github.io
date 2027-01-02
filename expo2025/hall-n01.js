@@ -1,5 +1,7 @@
 // リングサイドマーケットプレイス東 E46 の西側4店。韓国市場、インドカレーの店、ソウル Live！、讃岐うどん。
 // 近景の読込みと一緒に組み立て、離れると返す。u=4.40 より東と、西端のトイレには触れない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {access,at,X,Z,C,S,WEST,EAST,edges} from './hall-n01-plan.js'
 import {batch,finishes} from './hall-n01-kit.js'
@@ -11,7 +13,7 @@ export {access}
 export function shopSheet(mobile){
   const sheet=document.createElement('canvas'),size=mobile?1536:SHEET
   sheet.width=sheet.height=size
-  const g=sheet.getContext('2d')
+  const g=pen(sheet.getContext('2d'),letters)
   if(!g)throw Error('掲示の描画領域を確保できません')
   g.scale(size/SHEET,size/SHEET)
   const {areas}=drawSheet(canvasPen(g)),map=new T.CanvasTexture(sheet)

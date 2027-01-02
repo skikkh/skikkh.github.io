@@ -123,14 +123,16 @@ export function bars(scene,light,ground){
  }
  function shell(diagonal){
    const geo=new T.BufferGeometry()
-   const mat=light.material(9,null,[.377,.43,.46])
+   const mat=light.material(9,null,[.225,.25,.268])
    mat.fragmentShader=mat.fragmentShader.replace('gloss=.168;',`
       vec3 skySteel=atmosphere(reflect(-view,normalize(n)));
-      base=base*.756+skySteel*.236;
+      base=base*.86+skySteel*.09;
       gloss=.316;`)
    const o=new T.Mesh(geo,mat)
    o.name=diagonal?'丸鋼 6mm':'異形鉄筋 D13'
    o.visible=false
+   // 太さ13mmの鉄筋は影の画像（1画素が数cm）では濃いまだらになる。影の画像には描かず、床の式で細い線の影を引く（ext-d-hill-rest.js）。
+   o.onBeforeRender=(_,space,eye)=>geo.setDrawRange(0,space.overrideMaterial&&eye.isOrthographicCamera?0:Infinity)
    group.add(o)
    return o
  }

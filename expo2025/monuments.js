@@ -1,6 +1,7 @@
 import * as T from './lib/three.module.min.js'
 import {venueSculptures,sculptureAt} from './venue-sculptures.js'
 import {surface} from './statues.js'
+import {bloomAt} from './ext-i-bloom.js'
 import {channel,incandescent} from './fixtures.js'
 import {batch} from './scenery.js'
 const V=(...p)=>new T.Vector3(...p)
@@ -119,7 +120,7 @@ function addWings(parent,light,i){
 }
 
 export function monumentAt(x,z){
-  if(sculptureAt(x,z))return true
+  if(sculptureAt(x,z)||bloomAt(x,z))return true
   for(let i=0;i<2;i++){
     const [px,pz,theta,,d,,,cx]=poses[i]
     if(Math.abs(px-x)>6||Math.abs(pz-z)>6)continue

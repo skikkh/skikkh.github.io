@@ -3,6 +3,7 @@ import * as T from './lib/three.module.min.js'
 import {access,at,L} from './saigon-plan.js'
 import {batch,finishes} from './saigon-surfaces.js'
 import {notices} from './saigon-notices.js'
+import {follow} from './ext-l-ink.js'
 import {room,dining,counter} from './saigon-room.js'
 export {access}
 function openFront(meshes){
@@ -50,7 +51,7 @@ export function installHall({meshes,light,mobile}){
     const shell=add(m.geometry(),mat.room,'店先と吊り籠')
     const seats=add(chairs.geometry(),mat.room,'客席')
     const stall=add(countertop.geometry(),mat.room,'注文と受取')
-    const prints=add(sheet.geometry,mat.print(sheet.map),'献立と壁画')
+    const prints=add(sheet.geometry,follow(mat.print(sheet.map),sheet.map),'献立と壁画')
     const shadows=add(fx.geometry(),mat.shade,'足元',1)
     const glazing=add(panes.geometry(),mat.glass,'ガラス',3)
     glazing.material.forceSinglePass=true;shadows.material.forceSinglePass=true

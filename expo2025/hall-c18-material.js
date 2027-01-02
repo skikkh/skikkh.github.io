@@ -92,8 +92,8 @@ const solid=varying+air+shade+`
    float edge=pow(1.-max(0.,dot(n,eye)),4.);
    result=vec3(.007,.0065,.006)+edge*vec3(.075,.052,.03);
   }else if(kind==8){
-   float id,seam=course(abs(up)>.7?L:vec2(run,P.y),vec2(.24,.0585),dist,id);
-   base*=(.86+.28*id)*(1.-.50*seam);
+   float id,seam=course(abs(up)>.7?L:vec2(run,P.y),vec2(.24,.039),dist,id);
+   base*=(.90+.20*id)*(1.-.62*seam);
    float foot=exp(-.95*max(0.,P.y-.15));
    result=base*(outside+late*vec3(.62,.41,.21)*(.10+.75*foot));
   }else if(kind==9){
@@ -134,6 +134,14 @@ const solid=varying+air+shade+`
    result=base*(outside+.05+late*vec3(.24,.21,.17))+g*(.5*(1.-late)+.12);
   }else if(kind==17)result=base*(outside+late*vec3(.42,.27,.13)*(.18+.62*exp(-1.1*fract(U.y)*4.)));
   else result=base*(outside+.03);
+  // 昼に外から見ると、目が外の明るさに慣れているので奥は暗く沈む（360度実写539、動画530秒）。入口へ近づくほど中の見え方へ戻す。
+  if(!open&&P.y<4.6){
+   vec2 E=plan(cameraPosition);
+   float away=(1.-late)*smoothstep(1.5,9.,.6421*E.y-.7666*E.x),deep=smoothstep(0.,2.5,.7666*L.x-.6421*L.y);
+   result*=mix(1.,mix(.40,.07,deep)*(kind==9||kind==14?.45:1.),away);
+  }
+  // 屋上の円筒の足元の線灯は、昼は光って見えない。
+  if(kind==13&&P.y>4.6)result*=mix(.28,1.,late);
   // 計算は線形、会場の仕上げは表示値で受けるので、ここで直す。
   gl_FragColor=vec4(haze(pow(max(result,vec3(0.)),vec3(.4545)),P),1.);
  }`

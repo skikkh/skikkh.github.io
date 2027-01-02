@@ -1,13 +1,32 @@
+import {hillLevel} from './ext-d-hill-level.js'
 import {forestSlope} from './woods-ascent.js'
 import {fringeLevels,fringeMaterial} from './woods-aprons.js'
 import {clumpLevels} from './woods-clump.js'
 import {rampLevels} from './woods-ramp.js'
 import {readModel} from './resources.js'
 import {shores,finishShore} from './shore.js'
+import {trailInk,trailFloor} from './ext-d-forest-paths.js'
 import {heights} from './patches.js'
 import {hillFloor} from './hill-survey.js'
 import * as T from './lib/three.module.min.js'
+import {plantEdge,plantGreen} from './ext-d-plant-lines.js'
 
+// 塗り分けに使う写しだけ、道と植え込みの間のすき間（幅0.3〜0.6m）を下草の地面でふさぐ。
+// 元の区分は植え込みの値が道の手前で薄れ、そこに広場の灰色の舗装が帯になって出ていた。実写357では、土色の道が草に直に接する。
+// 歩ける範囲と植物の置き場所は元の区分のまま。
+export function closeVerge(land,width,height){
+ const out=land.slice(),near=(x,y,r,c,min)=>{
+  for(let j=Math.max(0,y-r);j<=Math.min(height-1,y+r);j++)for(let i=Math.max(0,x-r);i<=Math.min(width-1,x+r);i++)
+   if((i-x)**2+(j-y)**2<=r*r&&land[4*(i+width*j)+c]>min)return true
+  return false
+ }
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const k=4*(x+width*y)
+  if(land[k]>239||land[k+1]>111||land[k+2]<200||land[k+3]&3)continue
+  if(near(x,y,7,1,200)&&near(x,y,9,0,90))out[k]=255
+ }
+ return out
+}
 // 10cmの地表区分と40cmの高さを共用し、足元、木の根元、空撮用の地形を一致させる。
 export async function relief(unpack){
  const [plan,raw,patches,shoreRaw]=await Promise.all([readModel('model/woods.json'),unpack('woods'),heights(unpack),unpack('shore')])
@@ -19,10 +38,11 @@ export async function relief(unpack){
  rampLevels(values,landscape,x0,z0,nx,step,width,scale)
  clumpLevels(values,landscape,x0,z0,nx,step,width,scale)
  fringeLevels(values,landscape,nx,width)
+ plantEdge(landscape,x0,z0,width,height,scale)
  const inside=(x,z)=>x>=x0&&x<x0+w&&z>=z0&&z<z0+d
  const at=(x,z)=>4*(Math.round((x-x0)*scale)+width*Math.round((z-z0)*scale))
  function ground(x,z){
-   const y=originalLevel(x,z)
+   const y=Math.max(originalLevel(x,z),hillLevel(x,z))
    if(x>77.5&&x<93.32&&z> -113.41&&z< -99.85)return Math.max(y,forestSlope(x,z))
    return y
  }
@@ -49,13 +69,13 @@ export async function relief(unpack){
  function surface(scene,light,shape){
    patches.add(scene,light,shape)
    shape.holes.push(new T.Path([[x0,z0],[x0+w,z0],[x0+w,z0+d],[x0,z0+d]].map(([x,z])=>new T.Vector2(x,-z))))
-   const channel=new T.DataTexture(landscape,width,height)
+   const channel=new T.DataTexture(closeVerge(landscape,width,height),width,height)
    channel.minFilter=T.LinearMipmapLinearFilter;channel.magFilter=T.LinearFilter
    channel.generateMipmaps=true;channel.anisotropy=4;channel.needsUpdate=true
    api.texture=channel
    const tile=light.forestFloor?light.forestFloor(channel):light.material(1,channel)
-   finishShore(tile)
-   fringeMaterial(tile)
+   finishShore(tile);trailFloor(tile)
+   fringeMaterial(tile);plantGreen(tile)
    // 高低差を復元した休憩所4の地表は、明るい土の仕上げ。
    tile.fragmentShader=tile.fragmentShader.replace('if(any(isnan(result))',`
      if(P.x>61.6&&P.x<83.6&&P.z<-109.2&&P.z>-141.6){
@@ -75,7 +95,7 @@ export async function relief(unpack){
        p.setXYZ(k,x0+step*(i+u),.01*values[i+u+nx*(j+v)],z0+step*(j+v))
        uv.setXY(k,((i+u)*step*scale+.5)/width,((j+v)*step*scale+.5)/height)
      }
-     shore.detail(geo,i,j,sx,sy)
+     shore.detail(geo,i,j,sx,sy);trailInk(geo)
      geo.computeBoundingSphere()
      const ground=new T.Mesh(geo,tile)
      ground.name='静けさの森・築山と歩道'

@@ -82,12 +82,30 @@ export function ceiling(q){
   if(!mobile)for(let a=r.a0+.8;a<r.a1;a+=2.4)q.box(a-.006,a+.006,railY,roof-.1,-r.q-.006,-r.q+.006,C.steel,K.metal,'tb')
  }})
  // 直管と角形の灯、吊り線
- for(const [s,t,y]of tubes){q.box(s-.034,s+.034,y-.02,y+.035,-t-.61,-t+.61,0xffffff,K.lamp);if(!mobile)for(const e of [-.5,.5])q.box(s-.004,s+.004,y+.03,roof-.1,-t+e-.004,-t+e+.004,C.steel,K.metal,'tb')}
- for(const [s,t,y]of squares){q.box(s-.31,s+.31,y,y+.05,-t-.31,-t+.31,0xe7e9ea,K.paint,'b');q.flat(s-.285,s+.285,-t-.285,-t+.285,y-.002,0xffffff,K.lamp,-1);if(!mobile)for(const [e,f]of [[-.26,-.26],[.26,.26]])q.box(s+e-.004,s+e+.004,y+.05,roof-.1,-t+f-.004,-t+f+.004,C.steel,K.metal,'tb')}
- // 天井カセットの空調。白い化粧面と灰色の箱
+ for(const [s,t,y]of tubes){
+  // 直管の上の器具と下向きの発光面を分ける。
+  q.box(s-.034,s+.034,y-.02,y+.035,-t-.61,-t+.61,0xe7e9ea,K.paint,'b')
+  q.flat(s-.034,s+.034,-t-.61,-t+.61,y-.02,0xffffff,K.lamp,-1)
+  if(!mobile)for(const e of [-.5,.5])q.box(s-.004,s+.004,y+.03,roof-.1,-t+e-.004,-t+e+.004,C.steel,K.metal,'tb')
+ }
+ for(const [s,t,y]of squares){
+  // 発光面の外周に器具下面の白い枠を残す。
+  q.box(s-.31,s+.31,y,y+.05,-t-.31,-t+.31,0xe7e9ea,K.paint,'t')
+  q.flat(s-.285,s+.285,-t-.285,-t+.285,y-.002,0xffffff,K.lamp,-1)
+  if(!mobile)for(const [e,f]of [[-.26,-.26],[.26,.26]])q.box(s+e-.004,s+e+.004,y+.05,roof-.1,-t+f-.004,-t+f+.004,C.steel,K.metal,'tb')
+ }
+ // 天井カセットの空調。中央の吸込口と四辺の吹出口。
  for(const [s,t,y]of coolers)q.at(s,-t,-turn,()=>{
-  q.box(-.42,.42,y+.05,y+.34,-.42,.42,0x8f979b,K.metal,'b');q.box(-.475,.475,y,y+.05,-.475,.475,0xdadcd9,K.paint)
-  q.box(-.20,.20,y-.006,y,-.20,.20,0x9aa0a2,K.paint,'t');for(const [a,b,c,d]of [[-.40,.40,-.44,-.38],[-.40,.40,.38,.44],[-.44,-.38,-.36,.36],[.38,.44,-.36,.36]])q.box(a,b,y-.012,y,c,d,0xf1f1ee,K.paint,'t')
+  q.box(-.42,.42,y+.05,y+.34,-.42,.42,0x8f979b,K.metal,'b')
+  q.box(-.475,.475,y,y+.05,-.475,.475,0xdadcd9,K.paint)
+  const vent=(a,b,c,d)=>q.flat(a,b,c,d,y-.006,0x686865,K.paint,-1)
+  for(const [a,b]of [[-.44,-.38],[.38,.44]]){
+   vent(-.36,.36,a,b)
+   vent(a,b,-.36,.36)
+  }
+  // 格子の本数は実数ではなく描画用の間引き。携帯では平均色の一面。
+  if(mobile)q.flat(-.30,.30,-.30,.30,y-.006,0x898984,K.paint,-1)
+  else for(let i=0;i<16;i++)vent(-.30,.30,-.30+i*.0375,-.30+(i+1)*.0375-.006)
   for(const e of [-.38,.38])q.box(e-.006,e+.006,y+.3,roof-.1,-.006,.006,C.steel,K.metal,'tb')
  })
  q.emit('天井と灯')

@@ -1,6 +1,8 @@
 // 4台の幕、丸い品書き、掲示、立て看板、切文字。会期中の写真で読めた文字だけを組み、読めない文は行の濃淡に留める。
 // 品名と値段は2025年8月8日の写真に合わせた。きこりけーきの車は8月の写真がないため、品名は4月の写真、値段は事業者の6月1日時点の表による
 // （この表は、8月8日に写る他の車の同じ品の値段と一致する）。表にないバウムシェイクの値段は空ける。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 const W=2048,H=1344
@@ -12,7 +14,7 @@ const disc=(g,x,y,r,c,s=1)=>{g.beginPath();g.ellipse(x,y,r,r*s,0,0,2*PI);g.fillS
 const ring=(g,x,y,r,c,w,s=1)=>{g.beginPath();g.ellipse(x,y,r,r*s,0,0,2*PI);g.strokeStyle=c;g.lineWidth=w;g.stroke()}
 const poly=(g,c,p)=>{g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.closePath();g.fillStyle=c;g.fill()}
 const path=(g,c,w,p)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=c;g.lineWidth=w;g.stroke()}
-const rows=(g,x,y,w,n,step,h,c)=>{for(let i=0;i<n;i++)fill(g,c,x,y+i*step,w*(i===n-1?.6:1-.06*(i%3)),h)}
+const rows=(g,x,y,w,n,step,h,c)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
 // 指定の幅へ文字を納める。align 0 左、.5 中央、1 右。
 function words(g,s,x,y,size,to,color,font=latin,weight=500,align=0){
  g.save();g.font=weight+' '+size+'px '+font;g.fillStyle=color;g.textBaseline='middle';g.textAlign='left'
@@ -125,13 +127,13 @@ const stands={
 const signIn=(tone,name)=>(g,w,h)=>{fill(g,'#17171a',0,0,w,h);fill(g,tone,w*.05,h*.04,w*.9,h*.92);if(name){fill(g,'#f7efe6',w*.24,h*.12,w*.52,h*.14,h*.07);words(g,name,w/2,h*.19,h*.1,w*.36,tone,jp,700,.5)}words(g,'IN',w/2,h*.62,h*.34,w*.46,'#fff',latin,700,.5)}
 const drink=(g,w,h)=>{
  fill(g,'#f6f4ee',0,0,w,h);fill(g,'#ecd68a',0,0,w,h*.27);words(g,'ドリンクメニュー',w/2,h*.075,h*.075,w*.6,'#2b2118',jp,700,.5);words(g,'COLD DRINK MENU',w/2,h*.14,h*.045,w*.5,'#6b5524',plate,600,.5);fill(g,'#cf2e2b',w*.18,h*.175,w*.64,h*.075,3);words(g,'シロップ・ミルクの追加+20yen',w/2,h*.212,h*.042,w*.56,'#fff',jp,600,.5)
- ;[['550','アイスコーヒー','#3a251b'],['550','アイスティー','#d98b2c'],['550','オレンジジュース','#f2a71f'],['700','カフェオレ','#a77b54'],['700','','#8aa85a']].forEach(([p,n,c],i)=>{const x=w*(.18+.32*(i%3)),y=h*(i<3?.32:.68);words(g,p+'yen',x,y,h*.045,w*.15,'#2b2118',latin,600,.5);if(n)words(g,n,x,y+h*.05,h*.032,w*.24,'#2b2118',jp,600,.5);poly(g,c,[[x-w*.055,y+h*.09],[x+w*.055,y+h*.09],[x+w*.042,y+h*.25],[x-w*.042,y+h*.25]])})
+ ;[['550','アイスコーヒー','#3a251b'],['550','アイスティー','#d98b2c'],['550','オレンジジュース','#f2a71f'],['700','カフェオレ','#a77b54'],['700','','#8aa85a']].forEach(([p,n,c],i)=>{const x=w*(.18+.32*(i%3)),y=h*(i<3?.32:.68);words(g,p+'yen',x,y,h*.045,w*.15,'#2b2118',latin,600,.5);if(n){words(g,n,x,y+h*.042,h*.032,w*.24,'#2b2118',jp,600,.5);words(g,['ICED COFFEE','ICED TEA','ORANGE JUICE','ICED CAFÉ AU LAIT'][i],x,y+h*.074,h*.022,w*[.17,.12,.19,.24][i],'#2b2118',plate,600,.5)}poly(g,c,[[x-w*.055,y+h*.09],[x+w*.055,y+h*.09],[x+w*.042,y+h*.25],[x-w*.042,y+h*.25]])})
  fill(g,'#cf2e2b',w*.44,h*.74,w*.24,h*.23,2);words(g,'SOLD',w*.56,h*.8,h*.08,w*.18,'#fff',latin,700,.5);words(g,'OUT',w*.56,h*.9,h*.08,w*.14,'#fff',latin,700,.5)}
 const rally=(g,w,h)=>{
  fill(g,'#f5f3ee',0,0,w,h);words(g,'THEO(テオ)とトモダチキャンペーン！',w/2,h*.06,h*.042,w*.88,'#1f1d1b',jp,700,.5);words(g,'モバイル de スタンプラリー',w/2,h*.105,h*.03,w*.6,'#1f1d1b',jp,600,.5)
  for(const x of [.3,.7])fill(g,'#1b1a1d',w*(x-.05),h*.2,w*.1,h*.1,2);fill(g,'#1b1a1d',w*.4,h*.22,w*.2,h*.09,2);face(g,w*.43,h*.14,w*.14,h*.055);fill(g,'#1b1a1d',0,h*.315,w,h*.035);words(g,'開催期間 2025年3月4日(火)〜2026年3月31日(火)',w/2,h*.333,h*.021,w*.86,'#fff',jp,600,.5)
- fill(g,'#f3c98a',0,h*.35,w,h*.13);words(g,'スタンプを集めると',w/2,h*.385,h*.034,w*.56,'#5d2f16',jp,700,.5);words(g,'プレゼントが当たる！',w/2,h*.44,h*.045,w*.72,'#5d2f16',jp,800,.5);rows(g,w*.08,h*.52,w*.84,2,h*.022,h*.009,'#9a948a');code(g,w*.24,h*.58,w*.13);fill(g,'#f2df4a',w*.52,h*.59,w*.26,h*.07);for(const x of [.05,.52]){fill(g,'#1b1a1d',w*x,h*.7,w*.18,h*.026);fill(g,'#efe27a',w*x,h*.73,w*.33,h*.05);disc(g,w*(x+.37),h*.75,w*.055,'#2b2320')}
- disc(g,w*.12,h*.86,w*.05,'#c3272d');disc(g,w*.86,h*.87,w*.1,'#c3272d',.8);rows(g,w*.22,h*.84,w*.46,3,h*.022,h*.008,'#a7a198')}
+ fill(g,'#f3c98a',0,h*.35,w,h*.13);words(g,'スタンプを集めると',w/2,h*.385,h*.034,w*.56,'#5d2f16',jp,700,.5);words(g,'プレゼントが当たる！',w/2,h*.44,h*.045,w*.72,'#5d2f16',jp,800,.5);[['参加',.09,.512,.07],['方法',.09,.538,.07],['1 参加登録QRを読み取り、',.29,.512,.28],['スタンプラリーに参加',.30,.538,.24],['2 スタンプ用QRを',.57,.512,.20],['スキャン',.57,.538,.10],['3 スタンプ GET!',.83,.525,.21],['参加登録 QR',.44,.625,.12]].forEach(([s,x,y,q])=>words(g,s,w*x,h*y,h*.020,w*q,'#3a332c',jp,600,.5));code(g,w*.24,h*.58,w*.13);fill(g,'#f2df4a',w*.52,h*.59,w*.26,h*.07);words(g,'スタンプ獲得はこちら！',w*.65,h*.611,h*.022,w*.23,'#26241f',jp,600,.5);words(g,'めくってね',w*.65,h*.640,h*.022,w*.12,'#26241f',jp,600,.5);for(const x of [.05,.52]){fill(g,'#1b1a1d',w*x,h*.7,w*.18,h*.026);fill(g,'#efe27a',w*x,h*.73,w*.33,h*.05);words(g,x<.3?'スタンプ1個で':'スタンプ3個で',w*(x+.09),h*.713,h*.018,w*.15,'#fff',jp,600,.5);words(g,x<.3?'THEOバウムクーヘン（リング）':'THEOバウムクーヘン1本焼き',w*(x+.155),h*.755,h*.022,w*.28,'#26241f',jp,700,.5);disc(g,w*(x+.37),h*.75,w*.055,'#2b2320')}
+ disc(g,w*.12,h*.86,w*.05,'#c3272d');disc(g,w*.86,h*.87,w*.1,'#c3272d',.8);[['FOODTECHERS',.850,.15],['by ユーハイム',.871,.12],['東ゲートエリア',.892,.14]].forEach(([s,y,q])=>words(g,s,w*.86,h*y,h*.018,w*q,'#fff',jp,600,.5));rows(g,w*.22,h*.84,w*.46,3,h*.022,h*.008,'#a7a198')}
 const present=(g,w,h)=>{
  fill(g,'#f6f4ee',0,0,w,h);machine(g,w*.08,h*.13,w*.17,h*.13);words(g,'THEO\'S CAFE',w*.62,h*.085,h*.045,w*.5,'#5b3a1c',latin,700,.5);words(g,'by ユーハイム',w*.62,h*.135,h*.034,w*.36,'#5b3a1c',jp,600,.5);words(g,'プレゼントキャンペーン',w*.62,h*.185,h*.04,w*.62,'#c3472d',jp,700,.5)
  fill(g,'#7fb13f',0,h*.27,w,h*.09);words(g,'THEO\'S CAFE by ユーハイム ペア割引券',w*.6,h*.315,h*.028,w*.66,'#fff',jp,700,.5);disc(g,w*.12,h*.31,w*.09,'#fff');words(g,'特賞',w*.12,h*.31,h*.036,w*.12,'#e0662a',jp,700,.5);fill(g,'#d8d4cb',w*.04,h*.4,w*.42,h*.2);disc(g,w*.72,h*.5,w*.19,'#ece7dc',.7);disc(g,w*.72,h*.5,w*.12,'#e0b661',.6)
@@ -149,7 +151,7 @@ const cells={
  blank:[60,80,(g,w,h)=>{fill(g,'#17171a',0,0,w,h);fill(g,'#e9e8e4',w*.06,h*.05,w*.88,h*.9)}],
  noTray:[112,70,(g,w,h)=>{fill(g,'#e0592f',0,0,w,h);words(g,'トレイや袋のご用意は',w/2,h*.25,h*.17,w*.8,'#fff',jp,600,.5);words(g,'ありません。',w/2,h*.46,h*.17,w*.46,'#fff',jp,600,.5);words(g,'No trays or bags provided.',w/2,h*.76,h*.14,w*.84,'#fff',latin,500,.5)}],
  card:[64,90,(g,w,h)=>{fill(g,'#f7f6f3',0,0,w,h);words(g,'CASHLESS',w/2,h*.12,h*.09,w*.6,'#26241f',latin,600,.5);for(let j=0;j<4;j++)for(let i=0;i<4;i++)fill(g,['#c0392b','#2f6db3','#3f9a57','#d88a2a','#5a5f66'][(i*3+j)%5],w*(.12+.2*i),h*(.26+.16*j),w*.14,h*.075,1)}],
- theoCard:[132,86,(g,w,h)=>{fill(g,'#f3b98c',0,0,w,h);machine(g,w*.1,h*.38,w*.24,h*.44);words(g,'僕の名前は THEO(テオ)！',w*.7,h*.15,h*.09,w*.5,'#4b2b18',jp,700,.5);words(g,'バウムクーヘンを焼いているよ！',w*.7,h*.26,h*.08,w*.54,'#4b2b18',jp,600,.5);fill(g,'#fbf4ea',w*.53,h*.34,w*.32,h*.08,3);code(g,w*.55,h*.46,w*.28)}],
+ theoCard:[132,86,(g,w,h)=>{fill(g,'#f3b98c',0,0,w,h);machine(g,w*.1,h*.38,w*.24,h*.44);words(g,'僕の名前は THEO(テオ)！',w*.7,h*.15,h*.09,w*.5,'#4b2b18',jp,700,.5);words(g,'バウムクーヘンを焼いているよ！',w*.7,h*.26,h*.08,w*.54,'#4b2b18',jp,600,.5);fill(g,'#fbf4ea',w*.53,h*.34,w*.32,h*.08,3);words(g,'詳しくはこちら',w*.69,h*.38,h*.055,w*.24,'#4b2b18',jp,600,.5);words(g,'HELLO!',w*.22,h*.24,h*.075,w*.20,'#d9714a',latin,600,.5);code(g,w*.55,h*.46,w*.28)}],
  insta:[122,172,(g,w,h)=>{fill(g,'#efd3c6',0,0,w,h);fill(g,'#1b1a1d',w*.07,h*.03,w*.86,h*.08,h*.04);words(g,'@theo_foodtechers',w/2,h*.07,h*.05,w*.7,'#fff',latin,700,.5);rows(g,w*.1,h*.15,w*.8,1,h*.05,h*.022,'#b0583c');words(g,'Follow us and We\'ll present you a button badge!',w*.08,h*.21,h*.032,w*.84,'#26241f',latin,600);rows(g,w*.1,h*.26,w*.8,3,h*.045,h*.018,'#b0583c');machine(g,w*.36,h*.47,w*.3,h*.1);fill(g,'#fbf9f6',w*.26,h*.55,w*.48,h*.32,3);code(g,w*.35,h*.6,w*.3);words(g,'THEO_FOODTECHERS',w/2,h*.845,h*.034,w*.4,'#b0583c',latin,700,.5)}],
  cooler:[70,64,(g,w,h)=>{fill(g,'#26262a',0,0,w,h);words(g,'Suiden',w*.36,h*.16,h*.2,w*.52,'#f1f1ee',latin,700,.5);rows(g,w*.08,h*.36,w*.84,5,h*.12,h*.04,'#8a8a8c')}]
 }
@@ -174,7 +176,7 @@ function layout(){
 }
 export function prints(mobile){
  const k=mobile?.5:1,page=document.createElement('canvas');page.width=W*k;page.height=H*k
- const g=page.getContext('2d'),spots=layout(),used=new Set(),at={}
+ const g=pen(page.getContext('2d'),letters),spots=layout(),used=new Set(),at={}
  g.scale(k,k)
  // 右下の白い角は、絵のない面が色だけを受け取るために空ける。左下から測る座標に合わせて置く。
  g.fillStyle='#fff';g.fillRect(W-24,H-24,24,24)

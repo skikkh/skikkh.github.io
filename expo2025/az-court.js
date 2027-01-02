@@ -78,8 +78,9 @@ void main(){
  float shade=col.r*contact*(1.+.35*cut);
  float comb=cloth==4.?1.21:cloth==5.?.87:1.;
  float shine=(.42*portal+.32*rim+.19*edge+.58*sparkle+.42*fill)*comb;
- vec3 body=vec3(.724,.407,.242)*wash;
- vec3 c=body+vec3(.91,.754,.61)*shine*.76;
+ // 昼は赤みの強い茶色。来場者の写真3枚（撮影者3人）と協会の実写で、白い床を1とした緑/赤 .32〜.63、青/赤 .25〜.38
+ vec3 body=vec3(.47,.285,.178)*wash;
+ vec3 c=body+vec3(.94,.565,.350)*shine*.34;
  float skirt=1.-smoothstep(.78,2.48,P.y);
  vec3 uplight=id==0.?vec3(.262,.196,.954):id==1.?vec3(.391,.154,.772):
   id==2.?vec3(.562,.122,.468):id==3.?vec3(.373,.069,.283):
@@ -283,7 +284,7 @@ void main(){
   float shade=mix(shadeAt(P),.85,power);
   float arch=abs(fract((q.x-.65)/2.8+.5)-.5)*2.8;
   float tone=.74+.28*shade-.088*seams-.03*cloud-.034*pow(vein,6.)*cloud;
-  vec3 day=vec3(.931,.935,.953)*tone;
+  vec3 day=vec3(.931,.935,.953)*tone*mix(1.,.78+.15*shade,smoothstep(-.6,2.4,q.x)); // azUnder 弧の中は格子に空を遮られて暗い
   vec3 dark=vec3(.422,.414,.458)*tone+vec3(.109,.095,.123)*arch;
   c=mix(day,dark,power)+.094*f;
  }else if(part<1.5){

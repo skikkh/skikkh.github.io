@@ -79,6 +79,8 @@ export const art={
  // 運転台の横と後ろの戸の幕。戸の幕は下の段のジョッキが1つ。
  kCurtain(c,w,h,single=false){
   rect(c,0,0,w,h,'#1c1a1b');rect(c,0,0,w,h*.165,'#bf2430');noren(c,w*.17,h*.03,w*.29);kukuru(c,w*.5,h*.045,w*.32)
+  // 端の折り返し。地と同じ色で、縫い目の線だけが見える。
+  c.strokeStyle='#00000057';c.lineWidth=1.3;c.strokeRect(6,6,w-12,h-12)
   const pcs=(s,x,y)=>{oval(c,w*x,h*y,w*.105,h*.026,'#f2b92c');line(c,s,w*(x-.09),h*(y-.017),w*.18,h*.034,ink,{font:mincho,bold:900})},big=y=>{oval(c,w*.096,h*y,w*.075,h*.033,'#c4212c');line(c,'大たこ',w*.035,h*(y-.02),w*.122,h*.019,'#fff',{font:mincho,bold:900});line(c,'入り',w*.045,h*(y+.001),w*.1,h*.019,'#fff',{font:mincho,bold:900})}
   const white={font:mincho,bold:900,align:'left'}
   tray(c,w*.33,h*.315,w*.0047,8);mug(c,w*.74,h*.312,w*.0051);pcs('6pcs',.36,.226)
@@ -91,6 +93,8 @@ export const art={
  kCurtain2(c,w,h){art.kCurtain(c,w,h,true)},
  kMeister(c,w,h){
   rect(c,0,0,w,h,'#17191a')
+  // 銀枠の内側へ寄せる。絵と文字は、車の上での位置を変えない。
+  c.translate(-.0763*w,0);c.scale(1.1144,1)
   for(const x of [w*.075,w*.545]){
    poly(c,[[x,h*.02],[x+w*.105,h*.02],[x+w*.12,h*.97],[x+w*.012,h*.97]],'#f3efe5');c.save();c.beginPath();c.rect(x+w*.006,h*.08,w*.106,h*.84);c.clip();rect(c,x,0,w*.12,h,'#6b3315');balls(c,x,h*.05,w*.12,h*.95,22);c.restore()
    oval(c,x+w*.133,h*.42,h*.36,h*.36,'#2c1a18');line(c,'TAKO-YAKI',x+w*.105,h*.27,w*.056,h*.13,'#d9b45a',{font:mincho});line(c,'MEISTER',x+w*.108,h*.42,w*.05,h*.12,'#d9b45a',{font:mincho})
@@ -111,7 +115,7 @@ export const art={
   poly(c,[[w*.765,h*.3],[w*.94,h*.16],[w*.985,h*.1],[w*.95,h*.32],[w*.78,h*.46]],'#a91c27');line(c,'大たこ入り',w*.775,h*.24,w*.135,h*.19,'#fff',{font:mincho,bold:900});line(c,'たこ焼',w*.77,h*.47,w*.215,h*.42,'#fff',{font:mincho,bold:900})
  },
  kFlap(c,w,h){rect(c,0,0,w,h,'#161617');kukuru(c,w*.415,h*.1,w*.22);stroke(c,'#6c6d6e',1.2,o=>{for(let j=0;j<4;j++){o.moveTo(w*.01,h*(.5+j*.06));o.quadraticCurveTo(w*.09,h*(.7+j*.05),w*.17,h*(.56+j*.05));o.quadraticCurveTo(w*.24,h*(.5+j*.07),w*.3,h*(.74+j*.04))}})},
- kVisor(c,w,h){rect(c,0,0,w,h,'#26282a');stroke(c,'#4a4c4e',1.4,o=>{for(let j=0;j<3;j++){o.moveTo(w*.05,h*(.3+j*.12));o.quadraticCurveTo(w*.16,h*(.7+j*.06),w*.28,h*(.45+j*.1))}});c.save();c.translate(w*.285,h*.02);c.scale(1.9,1);kukuru(c,0,0,w*.165);c.restore()},
+ kVisor(c,w,h){rect(c,0,0,w,h,'#4a4947');stroke(c,'#656564',1.4,o=>{for(let j=0;j<3;j++){o.moveTo(w*.05,h*(.3+j*.12));o.quadraticCurveTo(w*.16,h*(.7+j*.06),w*.28,h*(.45+j*.1))}});c.save();c.translate(w*.285,h*.02);c.scale(1.9,1);kukuru(c,0,0,w*.165);c.restore()},
  kTill(c,w,h){rect(c,0,0,w,h,'#262527');noren(c,w*.04,h*.33,w*.44);kukuru(c,w*.6,h*.36,w*.37)},
  kMenu(c,w,h){
   rect(c,0,0,w,h,'#151313');rect(c,0,0,w,h*.16,'#a51f2b');line(c,'MENU',w*.36,h*.03,w*.28,h*.11,'#fff',{font:mincho,bold:800});kukuru(c,w*.89,h*.02,w*.09)
@@ -172,7 +176,7 @@ export const art={
   ;[...'らぽっぽ'].forEach((g,i)=>line(c,g,x+w*(-.078+i*.04),y-h*(i%2?.13:.09),w*.042,h*(i===2?.15:.2),k,{font:mincho,bold:600}));line(c,'ファーム',x-w*.052,y+h*.09,w*.11,h*.11,k,{font:mincho,bold:600})},
  // ---- クンテープ道頓堀本店
  cCurtain(c,w,h){
-  rect(c,0,0,w,h,'#f4f5f6');rect(c,0,h*.5,w,h*.5,'#3a9ed6');const g=c.createLinearGradient(0,h*.5,0,h);g.addColorStop(0,'#2e90cf');g.addColorStop(1,'#68bde4');rect(c,0,h*.5,w,h*.5,g)
+  rect(c,0,0,w,h,'#f4f5f6');rect(c,0,h*.5,w,h*.5,'#3a9ed6');const g=c.createLinearGradient(0,h*.5,0,h);g.addColorStop(0,'#22a0e0');g.addColorStop(1,'#a2c6df');rect(c,0,h*.5,w,h*.5,g)
   const t=(s,x,y,q,z,k=ink,o={})=>line(c,s,w*x,h*y,w*q,h*z,k,{align:'left',bold:900,...o}),e={edge:'#fff',thick:.22}
   t('タイ国政府認定レストラン',.05,.115,.56,.075,blue);thaiMark(c,w*.655,h*.06,w*.27);flag(c,w*.022,h*.215,w*.14,h*.125);krungtep(c,w*.17,h*.215,w*.48);t('道頓堀本店',.67,.225,.31,.105,ink);t('タイ人シェフによる本格タイ料理のお店！',.23,.345,.7,.06,'#c22431');t('Thai Restaurant Krungtep Since 1992',.03,.405,.94,.085,blue,{font:latin})
   t('絶品！',.02,.55,.12,.05,'#b8202c',e);t('万博限定！',.02,.605,.2,.05,'#b8202c',e);t('タイフェス大阪で1時間待ちの大行列になった',.22,.53,.3,.022,'#f8d43c',{edge:blue});t('クンテープオリジナル',.22,.555,.16,.022,'#f8d43c',{edge:blue});t('「濃厚マンゴーかき氷」スペシャル！',.22,.58,.3,.026,'#f8d43c',{edge:'#b8202c'})

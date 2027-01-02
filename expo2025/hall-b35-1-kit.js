@@ -1,4 +1,6 @@
 // B35-1 スシロー未来型万博店。形・印刷面・照り返しを同じ座標で組み立てる部品。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -151,7 +153,7 @@ export function kit(mobile){
  function tilted(a,b,c,d,r,s=20,k=0xffffff){const o=P.length/3;face(a,b,c,d,k,s,[[0,0],[1,0],[1,1],[0,1]]);marks.push([o,4,r])}
  function pack(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size*scale
-  const ctx=canvas.getContext('2d');ctx.scale(scale,scale)
+  const ctx=pen(canvas.getContext('2d'),letters);ctx.scale(scale,scale)
   // 上端の輪郭を覚えて、最も低く置ける所から詰める。
   let line=[{x:0,y:0,w:size}],used=0
   for(const r of [...prints].sort((a,b)=>b.h*b.k-a.h*a.k||b.w*b.k-a.w*a.k)){

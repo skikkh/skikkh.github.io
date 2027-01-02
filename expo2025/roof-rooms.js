@@ -2,6 +2,12 @@
 // [図上番号,方位角,広い室側の符号,既存床の両端のずれと標高,側廊の下がり]。
 // 角度は点群の切り通し、座標の端数は既存デッキ面との取り合い。
 import {workbench} from './facility-kit.js'
+import {ringRoom,roomHoney,roomPlank,roomWall} from './ext-w-ring-rooms.js'
+import {surfaces} from './ext-w-metal.js'
+import {kindOf} from './ext-w-kinds.js'
+import {oldBrow} from './ext-w-rest3.js'
+import {roofPassages,stairPassages} from './ext-r-passages.js'
+import {ringNotice} from './ext-l-ring-notice.js'
 const roofs=[
   [41,40.41,-1,-.226,-.315,12.445,12.526,.09],
   [42,316.34+22/323*180/Math.PI,1,-.387,-.318,12.154,12.220,.09],
@@ -64,7 +70,7 @@ function finish(geometry,o,kit,walk){
     if(!u)continue
     const v=src.get(ind[i+1]),w=src.get(ind[i+2])
     if(!v||!w||!walk&&Math.max(u[1],v[1],w[1])-Math.min(u[1],v[1],w[1])<1.98)continue
-    kit.surface([u,v,w],[0,1,2],walk?(o.id<43?0xb79e82:0xb8b7b6):0xe2ac73,walk?'床':'板壁')
+    kit.surface([u,v,w],[0,1,2],walk?roomPlank:roomHoney,walk?'床':'板壁')
     ind[i+1]=ind[i+2]=ind[i];count++
   }
   geometry.index.needsUpdate=true
@@ -80,22 +86,19 @@ function hall(scene,light,o,walls,deck){
   const end=id===42?336.7:336.6
   const hi=({41:2.87,42:3.03,43:2.92,44:2.86,45:2.91})[id]
   const sill=y-drop
-  function face(t,r,u,v,lo=sill,h=top){
-    kit.strip(at(t,r),at(u,v),lo,h,.103,0xddae7f,'板壁',lo<=sill)
+  function face(t,r,u,v,lo=sill,h=top,color=roomHoney){
+    kit.strip(at(t,r),at(u,v),lo,h,.103,color,'板壁',lo<=sill)
   }
   face(-2.12,a,-2.12,b)
   face(-2.12,b,-1.39,b)
-  face(-1.39,b,-1.39,end)
-  face(1.39,a,1.39,c)
   face(1.39,a,id===41?4.68:4.34,a)
   if(id===41||id===45)face(1.39,c,2.62,c)
   // 袖壁、梁型、軒天。柱と外壁の前面には重ねない。
-  face(-1.39,329.94,-1.39,b,top,y+hi)
-  face(1.39,329.94,1.39,a,top,y+hi)
-  face(1.39,c,1.39,end,top,y+hi)
-  const st=id===41?329.94:330
-  kit.slab([at(-1.39,st),at(1.39,st),at(1.39,end),at(-1.39,end)],top,top+.069,0xe5bd93,'板壁')
-  face(-1.43,st,1.43,st,top,y+hi)
+  face(-1.39,329.94,-1.39,b,top,y+hi,roomWall)
+  face(1.39,329.94,1.39,a,top,y+hi,roomWall)
+  face(1.39,c,1.39,end,top,y+hi,roomWall)
+  // 前室の上は空へ抜けている（実写730・748・760・766・779）。床、壁、扉、梁、案内板は ext-w-ring-rooms.js。
+  const room=ringRoom({kit,light,o,a,b,c,end,sill,top,hi})
   // 採れた外周寄りの手前の仕切り。
   face(-3.83,330.04,-3.83,331.91)
   const wallFaces=finish(walls,o,kit,false)
@@ -105,47 +108,31 @@ function hall(scene,light,o,walls,deck){
     const [x,z]=at(t,r)
     return [x,o.h0+(o.h1-o.h0)*clamp((r-314.9)/14.8)+h,z]
   }
-  for(const side of [-1,1]){
-    const last=id===41?329.5:329.94
-    const first=[316.25,315.95,316.05,315.85,315.45][id-41]
-    // 腰高の密度ピーク。列ごとに1.2 m周期と開始位置を照合。
-    for(let r=first;r<last-.1;r+=1.2){
-      kit.pipe(pos(side*1.473,r,0),pos(side*1.473,r,1.14),.019,0xa7a7a4,'鋼板',8)
-      kit.pipe(pos(side*1.473,r,.9),pos(side*1.389,r,.9),.014,0xa7a7a4,'鋼板',8)
-    }
-    kit.pipe(pos(side*1.473,314.94,1.14),pos(side*1.473,last,1.14),.021,0xa8a7a1,'鋼板')
-    kit.pipe(pos(side*1.389,314.94,.9),pos(side*1.389,last,.9),.02,0xc7c2b7,'鋼板')
-  }
+  // 通路の両側の手すりは ext-r-passages.js。
   kit.pipe(pos(-1.39,end-.11,1.11),pos(1.39,end-.11,1.11),.022,0xaba9a3,'鋼板')
   kit.pipe(pos(-1.39,end-.174,.9),pos(1.39,end-.174,.9),.02,0xc7c2b7,'鋼板')
   const out=kit.end()
+  room.sign(out.group)
   out.group.userData.finish=[wallFaces,deckFaces]
-  const wood=out.group.getObjectByName('板壁').material
-  wood.fragmentShader=wood.fragmentShader.replace('base*=.89+tile*.237;',`
-    vec2 grainDir=normalize(vec2(${(X/325).toFixed(5)},${(Z/325).toFixed(5)}));
-    vec2 grainAcross=vec2(-grainDir.y,grainDir.x);
-    float along=dot(P.xz,grainDir),across=dot(P.xz,grainAcross);
-    float u=abs(dot(n.xz,grainDir))>.65||abs(n.y)>.6?across:along;
-    float v=abs(n.y)>.6?along:P.y;
-    float joint=abs(fract(u*6.12+.5)-.5);
-    float colorStep=texture2D(grain,vec2(floor(u*6.12)*.071,.013)).r;
-    float wave=texture2D(grain,vec2(u*.72,v*.097)).r;
-    float line=texture2D(grain,vec2(u*1.67+wave*.08,v*.013)).g;
-    base*=.628+.198*colorStep+.245*line+.105*wave;
-    base*=.74+.26*smoothstep(.0,.014+fwidth(u)*1.6,joint);
-    gloss=.092;`)
+  // 木目の向きは棟ごとの変数で渡し、5棟で同じ1つの式を使う。
+  const place=[X/Math.hypot(X,Z),Z/Math.hypot(X,Z)]
+  surfaces(out.group,['板壁','床','梁'],{place})
+  for(const m of out.group.children)if(m.name!=='床'&&kindOf[m.name])m.material.uniforms.wFill.value=.17
+  out.group.getObjectByName('床').material.uniforms.wFill.value=.19
   for(const m of out.group.children){
-    if(m.name==='鋼板')continue
-    const amount=m.name==='板壁'?'.088':'.132'
+    if(m.name==='鋼板'||m.name==='リング上トイレの案内板'||kindOf[m.name])continue
+    const amount='.132'
     m.material.fragmentShader=m.material.fragmentShader.replace('if(any(isnan(result))',
       'result+=base*'+amount+'*(1.-after*.924); if(any(isnan(result))')
   }
   o.block=out.block
   out.block=()=>false
   out.group.userData.removed=o.removed
+  ringNotice(o,out.group,light)
   return out
 }
 export function skyFacilities(scene,light,ring,sites){
+  oldBrow(ring)
   const g=ring.find(m=>m.userData.group===201)?.geometry
   if(!g)return
   const d=ring.find(m=>m.userData.group===101)?.geometry
@@ -154,6 +141,7 @@ export function skyFacilities(scene,light,ring,sites){
     o.removed=openSides(g,o)
     sites.items.push(hall(scene,light,o,g,d))
   }
+  for(const f of [roofPassages.bind(0,scene,light,list),stairPassages.bind(0,scene,light)])f(ring.find(m=>m.userData.group===200)?.geometry)
   // 斜面上の別経路と地上は従来の歩行判定を維持。
   sites.roof=(x,z,eye)=>{
     for(const o of list){

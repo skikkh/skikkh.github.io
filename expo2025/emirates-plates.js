@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // UAE前庭の杉柱に見える小さな説明板。会期映像では文字列は判読できない。
 // 柱の対応は、会期4K 10秒の撮影姿勢を柱脚から解いて求めた（中央の列の1・2本目、広場側の面、中心の高さ1.33m）。
 import * as T from './lib/three.module.min.js'
@@ -10,7 +11,7 @@ export function emiratesPlates(root,light){
  // 10秒の近景に2枚、夜景の首4で同じ高さにさらに3枚の黄緑の板が見える。
  const centers=[[rows[1][0],0],[rows[1][1],1],[rows[0][0],1],[rows[0][2],1],[rows[1][5],1]]
  const cv=document.createElement('canvas');cv.width=1024;cv.height=320
- const c=cv.getContext('2d');c.clearRect(0,0,1024,320)
+ const c=record(cv);c.clearRect(0,0,1024,320)
  function plate(offset,color,lines,round){
   c.save();c.translate(offset,0);c.fillStyle=color;c.strokeStyle='#a59b83';c.lineWidth=4
   c.beginPath()
@@ -20,16 +21,14 @@ export function emiratesPlates(root,light){
    c.lineTo(26,88);c.quadraticCurveTo(26,34,80,34);c.closePath()
   }else c.ellipse(256,160,239,126,0,0,Math.PI*2)
   c.fill();c.stroke()
-  // 動画上で見える行だけ。文字列・言語は未確認。
-  c.strokeStyle='rgba(83,78,66,.46)';c.lineWidth=2
-  for(const [y,l,r] of lines){c.beginPath();c.moveTo(l,y);c.lineTo(r,y);c.stroke()}
+  // 札の字は読めないため描かない（未確認）。
   if(!round){c.fillStyle='#847b69';for(const x of [42,470]){c.beginPath();c.arc(x,160,6,0,Math.PI*2);c.fill()}}
   c.restore()
  }
  plate(0,'#d9d1b8',[[104,105,408],[118,96,415],[132,99,412],[146,125,398],[171,101,410],[185,98,414],[210,101,408],[224,108,405]],false)
  plate(512,'#c6bc79',[[112,105,405],[130,100,410],[148,96,417],[166,98,412],[184,101,405],[202,108,395]],true)
  const tex=new T.CanvasTexture(cv);tex.anisotropy=2
- const mat=light.material(0,tex,[1,1,1]);mat.side=T.FrontSide
+ const mat=follow(light.material(0,tex,[1,1,1]),tex);mat.side=T.FrontSide
  mat.fragmentShader=mat.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;',
   'if(mapped){vec4 mark=texture2D(tex,U);if(mark.a<.35)discard;base=mark.rgb;}')
  mat.fragmentShader=mat.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','')

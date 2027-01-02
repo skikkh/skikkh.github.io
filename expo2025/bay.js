@@ -133,7 +133,12 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       float ocean=openSea(p);
       float sheltered=1.-smoothstep(.266,.917,ocean);
       float still=night*sheltered*(1.-hasSplash)*(.27+.58*noise(p*.044+time*.021));
-      vec2 slope=(low.yz*(.34+.27*ocean)+cap.yz*wind*ocean)*(1.-still*.799);
+      // 堤の内側は、夕方の公式写真（834-1、846-3）では鏡、昼の動画2本ではさざ波。その間の弱い波にする。沖も遠くほど波が細かくならされる。
+      // 堤の線は yume-coast.js の内水面の岸（opposite）と同じ。
+      float inner=min(min(646.+(p.x-129.)*.0799-p.y,(646.-p.y)*.843-(p.x-129.)*.538),(p.x+629.)*.866-(p.y-187.)*.4995);
+      float pond=smoothstep(-6.,6.,inner);
+      float calm=(1.-night)*(1.-hasSplash)*max(pond*mix(.16+.34*noise(p*.017+time*.012),.80,dusk),.45*smoothstep(250.,1500.,r));
+      vec2 slope=(low.yz*(.34+.27*ocean)+cap.yz*wind*ocean)*(1.-still*.799)*(1.-calm);
       // 着水の履歴は波の減衰だけに使う。水面には勾配に応じた反射を残す。
       if(hasSplash>.5){
         vec2 uv=localWater(p);
@@ -152,7 +157,8 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       float nv=sat(dot(n,view));
       float fres=fresnelDielectric(nv,1.,1.333);
       float reef=noise(p*.023);
-      vec3 c=mix(vec3(.048,.331,.347),vec3(.061,.431,.434),reef);
+      // 昼の水の色は、動画 vpPcCDuBP5g（900、1020秒）と PJ9Ier-RM2I（910秒）に共通する、くすんだ緑がかった灰色。
+      vec3 c=mix(vec3(.285,.352,.290),vec3(.365,.412,.345),reef);
       c=mix(c,vec3(.033,.117,.21),dusk*.82+smoothstep(400.,2000.,r)*.18);
       c=mix(c,vec3(.009,.024,.045),night);
       float sh=night>.5?1.:lightAt(P,vec3(0.,1.,0.));
@@ -227,7 +233,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const poolView=pools.update(p,frustum),grove=park.update(p)
     u.wetLevel.value=-100
-    simulation.step(u.time.value,jets.visible)
+    simulation.step(jets.material.uniforms.time.value,jets.visible)
     u.wetMirror.value=null
     function mirrorPass(level,buffer,transform,scale,overScan){
       const w=Math.max(2,Math.ceil(targetBuffer.width*scale)),h=Math.max(2,Math.ceil(targetBuffer.height*scale))

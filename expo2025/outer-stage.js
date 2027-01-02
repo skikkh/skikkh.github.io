@@ -1,3 +1,4 @@
+import {record,within} from './ext-l-ink.js'
 import {ledPar,sx300,cabinetFinish} from './stage-rig.js'
 // ポップアップステージ 東外。設計図・会期中の点群による軸の復元は分担/東外ステージを参照。
 // u は客席から右、v は客席側。高さは舞台床から。世界座標への変換は親で一度だけ行う。
@@ -223,6 +224,8 @@ function bank(a,r){
   const t=Math.max(0,Math.min(1,(r-4.89)/(edge(a)-4.89)))
   return -.041-.69*Math.pow(t,1.48)
 }
+// 舞台の前の土手の、会場の座標での位置。木の階段の上なら最後の値が偽（植え込みは ext-common-s-electric-beds.js）。
+export function frontBank(a,r){const p=circle(a,bank(a,r),r);return [...world(p.x,floor+p.y,p.z),edge(a),Math.abs(across*p.x-along*p.z)>.95]}
 // 演者口から背面へ続く通路。点群の手すり側の縁から各断面を取る。
 // 各行は左端の u, v, 周辺舗装からの高さ、右端へのベクトル。
 const route=[
@@ -345,10 +348,6 @@ function greenery(m,mobile){
     const p=V(3.02+.834*u+.552*v,-.044,-2.02+.552*u-.834*v)
     tuft(p,.28,.34+1.14*random(),mobile?9:17)
   }
-  for(let j=0;j<315;j++){
-    const a=-.9+1.95*random(),r=5.13+(edge(a)-5.26)*random(),p=circle(a,bank(a,r)-.02,r)
-    if(Math.abs(across*p.x-along*p.z)>.65)tuft(p,.215,.09+.37*random(),mobile?3:5)
-  }
 }
 
 const rotated=v=>[C*v.x-S*v.z,v.y,S*v.x+C*v.z]
@@ -358,7 +357,7 @@ function closingText(){
   const c=document.createElement('canvas')
   c.width=2048
   c.height=64
-  const ctx=c.getContext('2d')
+  const ctx=record(c)
   ctx.fillStyle='#000'
   ctx.fillRect(0,0,c.width,c.height)
   ctx.fillStyle='#fff'
@@ -503,6 +502,7 @@ function finish(light){
       result+=base*(vec3(.115,.071,.05)*power+.058*(1.-power));
     }
     if(any(isnan(result))`)
+  within(m,'tex',m.uniforms.tex.value.image,{flip:false})
   return m
 }
 

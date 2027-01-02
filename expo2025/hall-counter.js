@@ -2,6 +2,7 @@ import {fixedPrint} from './static-memory.js'
 // 検品224、55-0。公式674-1/2、87-4と06OC95992Cの高さ別断面。
 // 壁は十二角、円い庇は壁の中心より北へ約0.4m。手前にはE11案内柱がある。
 import * as T from './lib/three.module.min.js'
+import {record,follow} from './ext-l-ink.js'
 
 import {hangingCloth} from './counter-drape.js'
 
@@ -107,7 +108,7 @@ export function trimHallCounter(meshes){
 function lettering(tex){
   const c=document.createElement('canvas')
   c.width=512;c.height=1024
-  const g=c.getContext('2d')
+  const g=record(c)
   g.fillStyle='#1f2025'
   g.fillRect(0,0,512,1024)
   g.textBaseline='middle'
@@ -200,7 +201,7 @@ function builder(){
 function hallProgramme(scale){
   const canvas=document.createElement('canvas')
   canvas.width=420*scale;canvas.height=594*scale
-  const p=canvas.getContext('2d')
+  const p=record(canvas)
   p.scale(scale,scale)
   const paper='#f9f9f7',blue='#0d55a2',red='#bf243d',ink='#14171e'
   const rect=(x,y,w,h,color)=>{p.fillStyle=color;p.fillRect(x,y,w,h)}
@@ -296,7 +297,7 @@ function hallProgramme(scale){
 function hallPaper(print,light){
   const texture=new T.Texture()
   const compact=innerWidth<800||navigator.maxTouchPoints>1
-  const mat=light.material(10,texture,[1,1,1])
+  const mat=follow(light.material(10,texture,[1,1,1]),texture)
   mat.side=T.FrontSide
   const mesh=print.mesh(mat,'E11-01 案内2基の本日開催のイベント')
   const eye=new T.Vector3()
@@ -409,7 +410,7 @@ export function hallCounter(light,mat){
   const main=body.mesh(mat,'E11 窓口・庇と案内柱')
   const atlas=new T.Texture()
   atlas.anisotropy=4
-  const text=light.material(0,atlas,[1,1,1])
+  const text=follow(light.material(0,atlas,[1,1,1]),atlas)
   // 幕の法線にはガラスの光沢を付けない。窓の平面の方向は十二角の辺ごとに復元する。
   text.fragmentShader=text.fragmentShader.replace('float glass=smoothstep(.015,.115,b)*(1.-abs(n.y));','float glass=0.;').replace('float power=duration();',`
     // しつらえのガラスだけ空の反射と足元から戻る光を加える。

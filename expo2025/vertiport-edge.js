@@ -1,3 +1,5 @@
+import {record,follow} from './ext-l-ink.js'
+import {signLetters} from './ext-l-vertiport.js'
 // 027の見学通路。246-0の立体文字、246-1の管理用の門。駐機面の白文字は既設。
 import * as T from './lib/three.module.min.js'
 import {buildPart} from './wind-forms.js'
@@ -6,14 +8,12 @@ const cache=new WeakMap()
 const steel=0x60676f,rail=0x464d55,join=0x343a45,base=0xa9a7a7
 const wall=u=>1.956+.00096*u
 
-// 立体文字。左上原点の輪郭を折返しや穴も含めて押し出す。表示は正面から左へuが増える。
+// 立体文字。形は ext-l-vertiport.js（写真のほぼ正面の看板から起こした輪郭）。表示は正面から左へuが増える。
 function letters(p){
- const oval=(x,y,a,b,n=16)=>Array.from({length:n},(_,i)=>[x+a*Math.cos(i*2*Math.PI/n),y+b*Math.sin(i*2*Math.PI/n)])
- const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]
  const color=0xf7f7f9
- function ink(x,y,w,h,outline,inner=[],depth=.054){
-  const scale=ring=>ring.map(([a,b])=>new T.Vector2(-9.529+(x+a*w-347)*.01174,1.495-(y+b*h-311)*.01176))
-  const front=scale(outline),holes=inner.map(scale),all=[...front,...holes.flat()]
+ for(const [sets,depth]of signLetters())for(const set of sets){
+  const scale=ring=>ring.map(([a,b])=>new T.Vector2(-9.529+(a-22.8)*.00222,1.495-(b-53.3)*.00222))
+  const [front,...holes]=set.map(scale),all=[...front,...holes.flat()]
   const q=(p,s=1)=>[p.x,2.229+s*depth,p.y]
   for(const [a,b,c]of T.ShapeUtils.triangulateShape(front,holes)){
    p.polygon([q(all[a]),q(all[b]),q(all[c])],color)
@@ -24,35 +24,11 @@ function letters(p){
    p.polygon([q(a),q(b),q(b,0),q(a,0)],0xa6a6af)
   }
  }
- const r=rect(0,0,1,1)
- const E=[[0,0],[1,0],[1,.23],[.39,.23],[.39,.39],[.91,.39],[.91,.61],[.39,.61],[.39,.77],[1,.77],[1,1],[0,1]]
- const X=[[0,0],[.39,0],[.51,.26],[.64,0],[1,0],[.72,.47],[1,1],[.62,1],[.49,.702],[.35,1],[0,1],[.30,.49]]
- const V=[[0,0],[.34,0],[.51,.652],[.671,0],[1,0],[.684,1],[.31,1]]
- const O=oval(.5,.5,.5,.5,20),hole=oval(.5,.5,.184,.265,14)
- const P=[[0,0],[.607,0],[.82,.038],[.957,.148],[1,.331],[.953,.52],[.827,.637],[.657,.681],[.39,.681],[.39,1],[0,1]]
- const P0=[[.39,.218],[.508,.218],[.584,.246],[.629,.327],[.587,.419],[.493,.454],[.39,.454]]
- ink(347,311,19.2,27.1,E);ink(367,311,27.8,27.1,X)
- ink(397,311,22.9,27,P,[P0]);ink(420,311,28.3,27,O,[hole])
- ink(459.3,310.5,26.3,27,V)
- ink(485,317,20,20,[[.995,.609],[.372,.609],[.439,.748],[.62,.787],[.91,.716],[.91,.927],[.64,1],[.365,.987],[.15,.881],[.029,.739],[0,.497],[.061,.281],[.198,.102],[.415,.006],[.67,.026],[.87,.126],[.97,.302]],[[[.356,.41],[.398,.291],[.508,.237],[.616,.294],[.649,.41]]])
- const r0=[[0,.04],[.55,.04],[.55,.208],[.694,.05],[.886,0],[1,.03],[.972,.388],[.746,.36],[.598,.435],[.558,.599],[.558,1],[0,1]]
- const t=[[0,.204],[.21,.204],[.21,.06],[.689,0],[.689,.204],[.991,.204],[.991,.446],[.689,.446],[.689,.697],[.75,.761],[.977,.718],[.977,.941],[.708,1],[.412,.981],[.252,.877],[.21,.751],[.21,.446],[0,.446]]
- ink(507,316,15.5,20,r0);ink(522.5,311,14.6,25,t)
- ink(538.8,317,8,19,r);ink(538.5,308.5,8.6,7,oval(.5,.5,.5,.5,12))
- ink(549.4,316,20.6,27,[[0,.027],[.345,.027],[.345,.111],[.491,.015],[.721,0],[.89,.089],[1,.274],[.979,.513],[.882,.666],[.707,.738],[.511,.731],[.365,.662],[.365,1],[0,1]],[oval(.491,.377,.143,.178,12)])
- ink(571,315.7,20.8,20,O,[hole]);ink(593.4,315.4,14,20,r0);ink(607.2,310,14,25,t)
- ink(630.1,309,3.6,24,r)
- // 右端の細い帯とORIX。ロゴの線と字形は写真の比率から。
- const small=(x,w,o,h=[])=>ink(x,325,w,8.6,o,h,.035)
- small(641.5,6.4,O,[oval(.5,.5,.295,.348,14)])
- small(648.5,6.8,[[0,0],[.599,0],[.866,.11],[.935,.309],[.812,.49],[.641,.544],[1,1],[.742,1],[.394,.58],[.202,.58],[.202,1],[0,1]], [rect(.21,.18,.47,.236)])
- small(656,1.77,r);small(658.4,8.4,X)
- for(let j=0;j<8;j++)ink(642,310.1+1.93*j,24.4,1,[[0,0],[.54,-2.96],[1,-7.19],[1,-5.96],[.54,-1.72],[0,1.25]],[],.032)
 }
 
 function print(map){
  const sheet=document.createElement('canvas');sheet.width=1024;sheet.height=512
- const a=sheet.getContext('2d')
+ const a=record(sheet)
  a.fillStyle='#fff';a.fillRect(0,0,1024,512)
  function text(s,x,y,size,w,col){
   a.fillStyle=col;a.textAlign='center';a.textBaseline='middle'
@@ -71,7 +47,7 @@ function print(map){
   for(const [i,j] of [[0,107],[36,149],[20,149],[20,208],[-20,208],[-20,149],[-36,149]])a.lineTo(x+i,j)
   a.closePath();a.fill()
  }
- // Kaze-01と02。日英の表題は紙面の範囲で組み、本文は行ごとに観察した輪郭で描く。
+ // Kaze-01と02。読めた表題だけを組む。本文は公式の360度写真（247、1面4096画素）でも読めないため置かない。
  function fit(s,x,y,w,h,col){
   a.save();a.textBaseline='alphabetic';a.textAlign='left';a.fillStyle=col
   a.font='700 64px Arial,"Hiragino Sans","Noto Sans JP",sans-serif'
@@ -79,27 +55,12 @@ function print(map){
   a.translate(x,y);a.scale(w/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight),h/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
   a.fillText(s,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);a.restore()
  }
- function row(x,y,w,h,p,alpha){
-  const unit=w/p.length,step=h/8,keys='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
-  a.save();a.fillStyle='#252837'
-  for(let j=0;j<p.length;j++){
-   const n=keys.indexOf(p[j])
-   if(!n)continue
-   const top=n>>4,end=5+((n>>2)&3)
-   a.globalAlpha=alpha*[.22,.4,.68,.95][n&3]
-   a.fillRect(x+j*unit,y+top*step,unit*.96,(end-top)*step)
-  }
-  a.restore()
- }
+
  fit('立',585,30,78,43,'#ad2039')
  fit('入',681,30,78,43,'#ad2039')
  fit('禁',777,30,78,43,'#ad2039')
  fit('止',873,30,78,43,'#ad2039')
- row(539,88,459,19,'0UVVhhVVVVFGGFFFFGGHHHHHrrrHHHHHGFFFGyyyxxxxxxFFVVFFFCCGGGGJGGHHHGGFFVVVVVVVVVxyyyxxyyyyyxFVVVVVVWVVUUFGGGGFVFGGHHHGGRBCCDCFFFFGHHHGGFFFFCCCxxwEFGGGFVVUUUU0',0.91)
  fit('NO ENTRY',588,133,357,35,'#ae1936')
- row(540,188,456,13,'IJJKKGGGGGGGCCSWGFFJJFF--_XXXXXXX_----------KKKJJFGGKKKKK-----WWWW-_______LK--VVVVWWWW-ZZ---W-KKKKKKKKKKKKKKKGGWWZZZZZ--------GHHHHHHLKKL____________---ZZ0',0.91)
- row(868,220,121,7,'ZYY00000000YYYZUEYZZZZ---------_________-',0.55)
- row(883,229,100,6,'__------------__________________--',0.45)
  // 見学側から見て右上がりの航空機、四隅の青い帯と二本の横線。
  a.save();a.translate(9,269)
  a.fillStyle='#122f72'
@@ -117,43 +78,11 @@ function print(map){
  fit('気',95,340,30,23,'#a02c3e')
  fit('厳',135,340,30,23,'#a02c3e')
  fit('禁',175,340,30,23,'#a02c3e')
- row(73,414,112,13,'233332221111112226233jjiiii6iijjji222223iiimmm654',0.53)
- row(54,436,152,8,'RBBCDDDDDDDCCBBBCCCCSSRBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCBBBBB00',0.74)
- row(175,462,65,6,'ZZZZYYYYZZZZZ--__________-Z',0.49)
- row(177,471,59,6,'Z-______-------_________-1',0.45)
  fit('禁',335,277,19,20,'#57313e')
  fit('止',358,277,19,20,'#57313e')
  fit('行',381,277,19,20,'#57313e')
  fit('為',404,277,19,20,'#57313e')
- row(287,309,180,11,'00wAAQM0xCCClBBBCCSDDDDHDDDDCQQQRSTGGGGCCCCCCCCCDDDCDGVVCCCDDTTXXWU000000RyyyyCCSSSRBEAAA0',0.83)
- row(303,321,158,10,'QRRRCCCCDDDDDDDDDCCDDCCBBBBBBCCCCBBBBBBBBBBFCCBSTFEUUUFopFWWWVVVVVFFFFVUUUU0000',0.79)
- row(287,339,178,11,'ghhhhhhxjjjmyzyijzSM0wyzzzyiiiiiiyBBlllBRRBhhhxxxijjihxNNRSCjjjjmlllqDDDCCSSSCCmmiiimmCM0',0.46)
- row(304,351,51,8,'qrrrrrHrHGppFF00000000000',0.54)
- row(287,366,180,11,'0EFFBBwMyDCRVSTTWVU000MBBRRRRRBBRRRBCSCSRRRSSSSCzzyyyyyCCCCCCTTTDDDDDSFFCTXDCGFSCWBBBWWXW0',0.61)
- row(303,379,63,10,'xzDCRRVVVVpDDDCDCBFFCCDDGGRVU00',0.53)
- row(303,393,129,11,'0VV00FHXXXXXWWWVFFVWVVWWVVZWVWXWWWWVVVVVVCSSTWWXTTTTTTTXXWWWSSSW',0.64)
- row(303,409,163,10,'0BU00FXXDDXXHTDGVVEZWWWWWXGRRB00000SCx0000RFWVVFFBCWWGGBCTDDDCCSTXWSCWXXXXWRRRRQ0',0.75)
- row(314,423,30,7,'aeeqrrJY0000000',0.45)
- row(303,435,162,11,'0QUU0CDDDDHHGDDCVUU0ABCBBBBFGGGVVFByDHBCCCyDDWWWVxyCBBFGGGGCCCCCCDDSBCCBBBBFVVVVF',0.75)
- row(314,449,112,9,'ijjijihh2110000iiihhh111hhhhlhhhiijjiijjjjjjjjiiiiiiihhh',0.76)
- row(289,466,177,10,'Z-XXX--GGG_XXWFJJFGWWWTXXXXWWXW-WWWWWWZZVWXXXWWWWWWWWZZZ---VVVVFFGKKGWXWWWSWGCCCDCCCCFF0',0.63)
- row(416,484,50,9,'VVUUUUUQUYZZVWXXXXXXWWWWW',0.64)
  fit('Notice',596,277,70,17,'#292534')
- row(548,307,166,9,'11222-223333222222333222223333333333222222223333332222222222211111222222223333333',0.47)
- row(548,318,145,8,'ZZ233333333332222222233333333222222222222223333333333333332223333333322',0.53)
- row(548,328,32,7,'1233333333332211',0.49)
- row(543,342,167,8,'0011ijjjjjjjjjjzzzzjjjjjjiiiiijjjnjjiiimiiiimmmmnmiiiimmmnjiimCCCCCCCCCGGGGGGGHHDD',0.45)
- row(543,356,171,9,'VFFGWWWWWWWXW----WWWWWWWWWWWWWWWWWWWWWWW-------Z----------________________________-Z',0.49)
- row(548,370,35,7,'0hhiimmnnjjnnmmml',0.45)
- row(555,383,160,8,'00BGGWWWGGGWWWWXXXXXXXXXXXXXXWWWWVFFGGGCWVRSTTXXXXXXXXWWWGGGWWWWWWWWWWXXWWWWVU',0.47)
- row(558,394,67,6,'UJLKKK-----__L___--------XXXW-Z00',0.45)
- row(555,407,157,8,'00EVSTDDXXXXXTTXXXXXXXXXXXXXXXXWWWWWWWWWVZZVVVVWWWWVZJFFWWWWWWWWWWXWWWWWWWWWW',0.5)
- row(558,418,47,6,'ppHHHHHHHHHHHHH_-VUU000',0.45)
- row(555,431,160,7,'MA59qHHHXXGGGHDHHHCGHHHWGGWGWFGGGGGGGGGHHHHHLLK----W--WW------------------ZU00',0.47)
- row(557,442,64,7,'0MBCCDDnnnDmmmmmmmmCCCGGGCCCCDD',0.45)
- row(542,457,171,8,'hiijjjjjjjjjiiiiiiiijjjjiiiiiiiiiijjjiiiijjjjjjjjjjjjzzjmmmmjjzzDzzzDnnniiyyyyCSCCxw',0.45)
- row(543,468,145,8,'2333333333j32232jiiii222222222222222i333333jjjjjjnnn6m665lhlllppppm67nm',0.52)
- row(662,483,49,7,'GHHHGGWGGqrrHHHXXXWWWWWX',0.45)
  map.image=sheet;fixedPrint(map);map.needsUpdate=true
 }
 
@@ -278,7 +207,7 @@ function create(light){
  face(gate,10.187,1.688,.463,.445,.069,[9,269,252,491])
  const sheet=new T.CanvasTexture(null)
  sheet.anisotropy=innerWidth<800?4:8
- const mat=light.material(10,sheet,[1,1,1],true),on=mat.onBeforeRender
+ const mat=follow(light.material(10,sheet,[1,1,1],true),sheet),on=mat.onBeforeRender
  mat.onBeforeRender=function(...args){print(sheet);mat.onBeforeRender=on;return on.apply(this,args)}
  mat.addEventListener('dispose',()=>sheet.dispose())
  for(const [A,B,C,D] of texture)p.polygon([A,B,C,D],0xffffff)

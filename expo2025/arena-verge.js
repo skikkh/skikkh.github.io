@@ -1,5 +1,6 @@
 // L06の水平部。Kaze-80～83、協会施設図面、納入元の竣工写真、06OC95762D/E・63D/E・64E。
 // 舞台051の軸にそろえる。人工芝以外の園路・設備台・外周斜面には出さない。
+import {pile} from './ext-arena-lawn.js'
 export function arenaTurf(plaza){
   const tag='float lambert=sat(dot(n,sun));'
   if(!plaza.fragmentShader.includes(tag)||!plaza.fragmentShader.includes('vec2 soilWidth=')||plaza.fragmentShader.includes('arenaTurfEdge'))return
@@ -24,7 +25,7 @@ export function arenaTurf(plaza){
       float arenaTurfEdge=min(smoothstep(-aa,aa,edge),smoothstep(-rearAA,rearAA,crossPath.z));
       // 既存の地表テクスチャから細かな濃淡だけを使用。撮影時の白い四角や影は使わない。
       float strand=texture2D(grass,a*.63).g-.379;
-      vec3 turf=vec3(.368,.444,.145)*(1.+.86*strand+.228*(sampleGrit.r-.466));
+      vec3 turf=vec3(.388,.444,.186)*${pile('a','aa')}*(1.+.35*strand);
       base=mix(base,turf,arenaTurfEdge);
       vitrified*=1.-arenaTurfEdge;
     }

@@ -17,10 +17,9 @@ vec3 weathered(vec3 c,vec3 n,vec3 p,float range,vec3 surface){
   float line=texture2D(grain,side*vec2(.88,.051)).g;
   float grime=smoothstep(.19,.83,streak.g*line+.13)*(.39+.61*surface.r);
   float runoff=grime*(.38+.62*pow(.5+.5*cos(4.12*h),3.));
-  float dirt=.32*edge*vertical*(.36+streak.r)+runoff*vertical*.14;
+  // 協会の360度実写（689-1、690-0、625-1）の壁は開幕した年の新しい面で、苔が無く、雨だれもごく薄い。
+  float dirt=(.32*edge*vertical*(.36+streak.r)+runoff*vertical*.14)*.3;
   c*=1.-dirt*(.68+rain*.94)*(1.-smoothstep(50.,160.,range));
-  float moss=pow(smoothstep(.39,.73,streak.g),2.)*edge;
-  c=mix(c,c*vec3(.44,.632,.343),moss*(.44+.46*vertical));
   return c;
 }
 // 乾いた石の磨耗した頂面にも、低い角度からだけ光が返る。水のない目地と土は反射を抑える。
@@ -49,6 +48,8 @@ vec3 satin(vec3 c,vec3 p,vec3 n,vec3 view,float road,float roughPatch,float poli
   vec3 e=textureLod(wetMirror,at-dy*2.43,mip+1.18).rgb;
   vec3 f=textureLod(wetMirror,at+dy*2.43,mip+1.18).rgb;
   vec3 flux=.392*a*a+.211*(b*b+d*d)+.093*(e*e+f*f);
+  // 鏡像に計算できない画素が1つでも混ざると、縮小した段で約2m四方の白い四角に広がる。そこは映り込みを足さない。
+  if(any(isnan(flux))||any(isinf(flux)))return c;
   flux=min(flux,vec3(3.7));
   float k=(.032+.69*fres)*weight*polish*mix(.22,1.,n.y)*(1.-.81*road)*(1.-.93*roughPatch);
   return sqrt(mix(c*c,flux,clamp(k,.0,.274)));

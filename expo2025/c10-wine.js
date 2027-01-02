@@ -3,9 +3,8 @@
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {core,cove,F1,CEIL,on,polar,rad,mat} from './hall-c10-kit.js'
-import {glazing} from './hall-c10-light.js'
 import {F3,EYE,cab,axis,shaft,elevator,level3} from './c10-wine-plan.js'
-import {wineLight,METAL} from './c10-wine-light.js'
+import {wineLight,wineGlass,METAL} from './c10-wine-light.js'
 import {prints} from './c10-wine-print.js'
 import {structure,bar,lattice,wine,lounge,clear,car,carDoor,leaf,threshold} from './c10-wine-room.js'
 
@@ -37,7 +36,7 @@ function copyFaces(mesh,faces){
 }
 
 export function installWine({main,shell,paint,light,mobile,retire}){
- const lift=elevator(),own=[],sheet=prints(mobile),look=wineLight(light,sheet),glass=glazing(light,null)
+ const lift=elevator(),own=[],sheet=prints(mobile),look=wineLight(light,sheet),glass=wineGlass(light)
  const place=m=>{m.matrixAutoUpdate=true;attachDetail(main,m);own.push(m);return m}
  // 開口。退けられなかった時は既存の壁を残し、昇降機も閉じたままにする。
  const opened=retire(main,shaftFaces),usable=!!opened&&opened.faces.length>=16
@@ -46,7 +45,7 @@ export function installWine({main,shell,paint,light,mobile,retire}){
  const doors=[],fixed=usable?threshold(white,metal,edge)('1階の扉口',paint):null
  if(fixed){main.add(fixed);own.push(fixed)}
  if(usable)for(const [i,y] of [F1,F3].entries())for(const s of [-1,1]){
-  const m=leaf(s,y,i?mat(0xa9acae,METAL):metal)('昇降機の扉 '+(i?'3階':'1階'),i?look:paint)
+  const m=leaf(s,y,i?mat(0xa9acae,METAL):metal,!!i)('昇降機の扉 '+(i?'3階':'1階'),i?look:paint)
   m.position.set(core[0],0,core[1]);if(i)place(m);else{m.matrixAutoUpdate=true;main.add(m);own.push(m)}
   doors.push({m,i,s})
  }

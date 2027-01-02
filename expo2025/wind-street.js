@@ -218,7 +218,7 @@ function doorway(part){
 function sideLine(a,b,c,s){
  return (t,u)=>[a+c*t-s*u,b+s*t+c*u]
 }
-function surface(light){
+export function surface(light){
  const mat=light.material(10,null,[1,1,1],true)
  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
   // 昼の二重膜。奥側の影と折れ目に沿うわずかな暗部を別にする。
@@ -227,7 +227,7 @@ function surface(light){
    float ridge=clamp(-n.x*.55653+n.z*.83083,-1.,1.);
    float d=clamp(1.-abs(U.x+2.5)*2.,0.,1.);
    float net=1.+.014*cos(P.y*364.)*(1.-smoothstep(.4,.95,dist));
-   vec3 milk=vec3(.971,.947,1.022)*(.819+.027*ridge-.079*seam+.006*d);
+   vec3 milk=vec3(.975,.972,.966)*(.819+.027*ridge-.079*seam+.006*d);
    float under=smoothstep(.115,1.61,P.y);
    result=mix(result,milk*net,mix(.735,.842,under)*(1.-power));
    // 写真で確認した発色。色の補間周期と各瞬間の明るさは近似。

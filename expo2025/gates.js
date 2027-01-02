@@ -69,6 +69,12 @@ function roofSection(parent,near,spec,light,box){
  const shell=new T.Mesh(roof,light.material(8,null,[1,1,1]))
  shell.name='大屋根の船底断面'
  parent.add(shell)
+ // 東ゲートの大屋根の上面は、棟の屋根と同じ青みのある灰色の金属（空中写真と2025年4月の斜め空撮）。軒裏の木の色を上に出さない。
+ // 夜の軒裏の灯りは上面に当たらないので、柱などの箱とは別の材質にする。
+ if(east){
+   const lid=new T.Mesh(new T.BoxGeometry(span-.02,.02,2*edge-.06),light.material(0,null,[.66,.69,.72]))
+   lid.name='大屋根の上面';lid.position.y=eave+.137;parent.add(lid)
+ }
  const cedar=light.material(8,null,[1,1,1])
  // 近景は板ごとの実体。節と板目は現地に見える幅を基に材の局所座標で計算。
  const sections=Math.ceil(span/2),length=span/sections

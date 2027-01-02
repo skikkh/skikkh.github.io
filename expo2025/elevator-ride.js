@@ -2,10 +2,12 @@
 // 高さは地表を0にした会場と屋上の仕上げ面に接続。単位 m、秒。
 import {eastSites,eastHall,eastCycle,sillHeight} from './ring-east.js'
 const {cos,sin,PI,abs}=Math
+// id は場所の番号（床、柵、歩行）。no は札に書かれた号機、type は 1〜3号機=A、4〜6号機=B。
+// 札の番号は公式360°の 575=EV1、542=EV2、659=EV3、621=EV4、601=EV5。南東は残る EV6。
 export const sites=[
-  {id:6,zone:'南東',x:233.588,z:238.1491,a:.7950766,first:86,count:100,h:12.532,top:16.851,width:4.056,depth:3.46,sill:0},
-  {id:4,zone:'北西',x:-248.3532,z:-222.7817,a:-2.4102228,first:420,count:86,h:12.461,top:16.95,width:4.12,depth:3.61,sill:.014},
-  {id:5,zone:'西',x:-331.8857,z:34.0738,a:3.0391495,first:0,count:86,h:12.571,top:17.06,width:4.12,depth:3.61,sill:.014},
+  {id:6,no:6,type:'B',zone:'南東',x:233.588,z:238.1491,a:.7950766,first:86,count:100,h:12.532,top:16.851,width:4.056,depth:3.46,sill:0},
+  {id:4,no:2,type:'A',half:.55,travel:13.3,wait:1.7,zone:'北西',x:-248.3532,z:-222.7817,a:-2.4102228,first:420,count:86,h:12.461,top:16.95,width:4.12,depth:3.61,sill:.014},
+  {id:5,no:1,type:'A',half:.55,travel:13.2,wait:1.6,zone:'西',x:-331.8857,z:34.0738,a:3.0391495,first:0,count:86,h:12.571,top:17.06,width:4.12,depth:3.61,sill:.014},
   ...eastSites
 ].map(b=>({...b,c:cos(b.a),s:sin(b.a)}))
 
@@ -22,8 +24,8 @@ const stops=sites.flatMap(b=>[1,-1].map(dir=>{
   const p=worldPoint(b,0,h+H,up?2.92:2.13)
   const stop={p,t:worldPoint(b,0,h+1.28,-.6),mark:p,fov:66,mode,index:-1,
     code:'ev'+b.id+(up?'-up':'-down'),zone:'大屋根リング '+b.zone,
-    name:b.zone+'エレベーター'+b.id+'号機 '+(up?'上り':'下り'),
-    alias:'EV'+b.id+' えれべーたー エレベータ '+(up?'上る 昇る 屋上 スカイウォーク':'下りる 降りる 地上')}
+    name:b.zone+'エレベーター'+b.no+'号機 '+(up?'上り':'下り'),
+    alias:'EV'+b.no+' えれべーたー エレベータ '+(up?'上る 昇る 屋上 スカイウォーク':'下りる 降りる 地上')}
   return {b,dir,mode,stop,elevator:true}
 }))
 export const elevatorStops=stops.map(r=>r.stop)
@@ -94,7 +96,7 @@ function motion(t){
 const westCycle={open,close,travel:13.42,levelTime:1.25,delay:2.43,hold:8.04,openingTime:1.9,closingTime:2.23}
 export function elevatorTrip(choice,eye,time,initial){
   const {b,dir,stop}=choice,up=dir>0,from=up?0:b.h,to=up?b.h:0
-  const {open,close,travel,levelTime,delay,hold,openingTime,closingTime}=b.id<=3?eastCycle(b,curve):westCycle
+  const {open,close,travel,levelTime,delay,hold,openingTime,closingTime}=b.type==='A'?eastCycle(b,curve):westCycle
   const [u,d]=local(b,eye.x,eye.z)
   const call=initial.y===from?0:travel+levelTime
   const opening=time+call,ready=opening+(initial.gap===1?0:openingTime)

@@ -55,7 +55,7 @@ export function kuraRoom(T,kit,env,{at,plan,posts,belts,boards}){
     const g=c.createLinearGradient(0,0,w,h);for(const [t,k] of [[0,'#f4a9c8'],[.5,'#fbe8f1'],[1,'#a9cdf0']])g.addColorStop(t,k);c.fillStyle=g;c.fillRect(0,0,w,h)
     words(c,'～回転レーンでプレゼントが届く！～',230,30,17,'#5a2a6a',{align:'center',max:400});words(c,'プレゼント',34,86,42,'#e0356e',{weight:900,line:'#fff',width:6});words(c,'システム',256,86,42,'#2f6db4',{weight:900,line:'#fff',width:6});words(c,'Gift System',40,108,13,'#5a2a6a')
     words(c,'映像と音と共にスペシャルメニューをお届け！',230,142,17,'#33244a',{align:'center',max:410})
-    for(let i=0;i<3;i++){fill(c,18+i*138,160,130,96,'#fff');fill(c,18+i*138,160,130,20,'#2f6db4');words(c,'❶❷❸'[i],26+i*138,176,15,'#fff');for(let j=0;j<4;j++)fill(c,28+i*138,192+j*10,90-j*14,4,'#8a8f98');fill(c,60+i*138,232,50,18,'#c7ddea')}
+    for(let i=0;i<3;i++){fill(c,18+i*138,160,130,96,'#fff');fill(c,18+i*138,160,130,20,'#2f6db4');words(c,'❶❷❸'[i],26+i*138,176,15,'#fff');/* 読めない行。文字に見せかけないため描かない（未確認） */fill(c,60+i*138,232,50,18,'#c7ddea')}
     for(let i=0;i<4;i++){fill(c,440,14+i*70,70,64,'#fff');dish(c,475,44+i*70,20,i+2)}
    })
    cell('goods',520,300,(c,w,h)=>{
@@ -69,8 +69,8 @@ export function kuraRoom(T,kit,env,{at,plan,posts,belts,boards}){
    cell('till',250,150,(c,w,h)=>{fill(c,0,0,w,h,'#dfe9f2');drawMark(c,84,28,82)})
    cell('screen',420,236,(c,w,h)=>{fill(c,0,0,w,h,'#fafcff');drawMark(c,150,54,124)})
    cell('takeout',300,170,(c,w,h)=>{fill(c,0,0,w,h,'#2f7fc4');fill(c,0,0,w,24,'#eaf4fb');words(c,'便利にご予約！',10,18,14,'#2a5fa0');words(c,'スマホで',14,76,42,'#fff',{weight:900});words(c,'お持ち帰り',14,124,38,'#fff',{weight:900,max:200});dot(c,254,88,34,34,'#eef4f8');dot(c,254,92,24,15,'#d2483e');fill(c,0,146,w,24,'#e8483c');words(c,'お土産にもぴったり！',10,163,15,'#fff')})
-   cell('kioskA',260,150,(c,w,h)=>{fill(c,0,0,w,h,'#f8f8f6');fill(c,0,0,w,30,'#c62a30');for(let i=0;i<5;i++)fill(c,16,46+i*18,[190,214,150,206,120][i],7,'#8f8a86')})
-   cell('kioskB',260,170,(c,w,h)=>{fill(c,0,0,w,h,'#eef2f4');fill(c,14,18,w-28,42,'#fff');for(let i=0;i<2;i++)fill(c,28,28+i*14,150-i*50,6,'#7d8790');fill(c,24,82,96,54,'#2f6db4');fill(c,140,82,96,54,'#c62a30')})
+   cell('kioskA',260,150,(c,w,h)=>{fill(c,0,0,w,h,'#f8f8f6');fill(c,0,0,w,30,'#c62a30');/* 読めない行。文字に見せかけないため描かない（未確認） */})
+   cell('kioskB',260,170,(c,w,h)=>{fill(c,0,0,w,h,'#eef2f4');fill(c,14,18,w-28,42,'#fff');/* 読めない行。文字に見せかけないため描かない（未確認） */fill(c,24,82,96,54,'#2f6db4');fill(c,140,82,96,54,'#c62a30')})
    const stand=(c,w,h,top,en,arrow,sub)=>{fill(c,0,0,w,h,'#fbfaf6');words(c,top,w/2,52,37,'#1b1b1d',{align:'center',weight:700,face:'"Hiragino Mincho ProN","Yu Mincho",serif',max:w-16});words(c,en,w/2,74,15,'#333',{align:'center'});c.save();c.translate(w/2,130);c.scale(arrow,1);shape(c,[[-34,-6],[8,-6],[8,-24],[36,0],[8,24],[8,6],[-34,6]],'#1b1b1d');c.restore();words(c,sub,w/2,196,14,'#333',{align:'center',max:w-14})}
    cell('guide',136,300,(c,w,h)=>stand(c,w,h,'ご案内','Guide',-1,'Guide'))
    cell('reception',136,300,(c,w,h)=>stand(c,w,h,'受　付','Reception',1,'Self Check-in'))
@@ -89,8 +89,8 @@ export function kuraRoom(T,kit,env,{at,plan,posts,belts,boards}){
    cell('cup',150,96,(c,w,h)=>{fill(c,0,0,w,h,'#f5f5f2');drawMark(c,6,14,62);c.save();c.translate(112,50);emblem2d(c,31,'#17181b','#f5f5f2');c.restore()})
    function emblem2d(c,r,ink,paper){dot(c,0,0,r,r,ink);dot(c,0,0,r*.72,r*.72,paper);for(const s of [-1,1])shape(c,chevron.map(([x,y])=>[x*s*r*.66,y*r*.66]),ink)}
    cell('toilet',190,60,(c)=>{shape(c,[[4,30],[24,12],[24,23],[44,23],[44,37],[24,37],[24,48]],'#f4f4f1');for(const [x,k] of [[78,0],[112,1],[146,2]]){dot(c,x,13,6,6,'#f4f4f1');if(k===1)shape(c,[[x,20],[x+13,44],[x-13,44]],'#f4f4f1');else fill(c,x-7,21,14,20,'#f4f4f1');fill(c,x-6,42,4,12,'#f4f4f1');fill(c,x+2,42,4,12,'#f4f4f1');if(k===2){c.beginPath();c.arc(x,44,11,0,tau);c.strokeStyle='#f4f4f1';c.lineWidth=3;c.stroke()}}})
-   cell('card',90,120,(c,w,h)=>{fill(c,0,0,w,h,'#f4f1ea');fill(c,0,0,w,8,'#c8242e');fill(c,0,h-12,w/2,12,'#2f6db4');fill(c,w/2,h-12,w/2,12,'#c8242e');dish(c,45,58,20,3);fill(c,10,18,40,6,'#c8242e');fill(c,10,28,60,5,'#555');fill(c,10,88,50,7,'#c8242e')})
-   cell('board',130,110,(c,w,h)=>{fill(c,0,0,w,h,'#101a33');for(let i=0;i<5;i++){fill(c,10,14+i*19,46,9,i%2?'#3f79c4':'#5aa0d8');fill(c,66,14+i*19,[50,36,44,30,48][i],9,'#d5dde8')}})
+   cell('card',90,120,(c,w,h)=>{fill(c,0,0,w,h,'#f4f1ea');fill(c,0,0,w,8,'#c8242e');fill(c,0,h-12,w/2,12,'#2f6db4');fill(c,w/2,h-12,w/2,12,'#c8242e');dish(c,45,58,20,3);/* 読めない行。描かない（未確認） */})
+   cell('board',130,110,(c,w,h)=>{fill(c,0,0,w,h,'#101a33');/* 読めない行。描かない（未確認） */})
    for(let n=1;n<=68;n++)cell('n'+n,58,34,(c,w,h)=>{words(c,String(n).padStart(2,'0'),w/2,28,31,'#fff',{align:'center',weight:700,face:serif})})
   },
   build(k){build(k)}

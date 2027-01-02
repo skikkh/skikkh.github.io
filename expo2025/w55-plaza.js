@@ -6,6 +6,7 @@ import {outline,facade,dress,finishes,lamps} from './w55-front.js'
 import {shades,shadeFinishes} from './w55-shade.js'
 import {yard,yardFinishes,leftRun,tailRun,rightRun,cage} from './w55-yard.js'
 import {prints} from './w55-print.js'
+import {boardTiles,westSigns} from './ext-w-west2-signs.js'
 // 棟の中、塀の内側、背面の業務通路。u と広場側への距離 w。開いた入口だけを除いて一続きに止める。
 // 左と背面の外側は実写に写らないため、左は自販機列の端、背面は隣棟との間で終える。
 const closed=[
@@ -26,10 +27,10 @@ export const plaza={
     const [X,Z]=o.origin
     // 日よけは幕と骨で材質が異なるため、外装とは別の組にする。通行判定は両方を参照する。
     const kit=workbench(scene,light,'トイレ入口 W55',X,Z,46,ground)
-    facade(kit,o,pos)
+    facade(kit,o,pos);boardTiles(kit,pos,ground)
     const sheet=prints(kit,light,pos,X,Z,ground)
     const looks=[finishes,shadeFinishes,yardFinishes],item=dress(kit.end(),looks)
-    item.group.add(sheet)
+    item.group.add(sheet);westSigns(light,pos,item.group)
     const court=workbench(scene,light,'W55 日よけと塀',X,Z,46,ground)
     shades(court,pos);yard(court,pos)
     const outside=dress(court.end(),looks)

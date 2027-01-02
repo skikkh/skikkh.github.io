@@ -3,6 +3,7 @@ import {buildVenueNormals} from './normal-fast.js'
 import * as T from './lib/three.module.min.js'
 import {rebornInterior,northGlazing} from './osaka-reborn.js'
 import {roofDetail} from './osaka-veil.js'
+import {healthRoof} from './ext-e-health-roof.js'
 import {osakaEntry} from './osaka-entry.js'
 import {unpack,texture,releaseTexture} from './data.js'
 import {air,shade,vert,varying,wrap} from './light.js'
@@ -102,7 +103,7 @@ function arcPoints(){
   }
   return pts
 }
-const outlines=rims.map(shore)
+export const outlines=rims.map(shore)
 // 入口の直線、木館の水際に続く平面、背後の水面は共有したまま手前の曲線を更新。
 const oldReborn=outlines[1]
 outlines[1]=[...oldReborn.slice(1,13),...arcPoints()]
@@ -336,7 +337,7 @@ function solid(light,signal,frame){
       float stripe=fract(sin(floor(u)*.843)*1047.92);
       float seam=1.-smoothstep(.002,.022,min(fract(P.y/3.),1.-fract(P.y/3.)));
       float nearGrain=(1.-smoothstep(.29,.91,pix));
-      float slat=.963+nearGrain*(.37*(grit-.48)+.103*(stripe-.5))-.475*joint-.116*seam;
+      float slat=.963+nearGrain*(.37*(grit-.48)+.103*(stripe-.5))-.20*joint-.116*seam;
       // 入口側の水中投光を、下方から上へ減衰させてヒノキ板の縦目に残す。
       float side=smoothstep(-195.,-184.,P.z);
       float rise=exp(-.275*max(0.,P.y-.05));
@@ -1413,8 +1414,9 @@ function canopy(group,light,signal,model,main,web,lattice,body,trim){
   // 実測の独立柱。柱頭から膜縁の左右へ開く弧状の支持材。
   for(const [node,x,y,z] of feet){
     const root=cm([x,y,z]),p=points[node]
-    const split=root.clone().setY(.36)
-    main.bar(root,split,.235,0x8a8581,10)
+    // 協会の360度実写 145・146。台座は無く、白い管が床と水面まで下りる。
+    const split=root.clone().setY(.05)
+    main.bar(root,split,.13,ivory,10)
     const top=lower[node]
     main.bar(split,top,.118,ivory,8)
     for(const pair of rails.filter(r=>r.includes(node))){
@@ -1639,10 +1641,11 @@ function letters(detail,words){
 
 // 点灯式の最初の外観カットからの時間。最後の測定以降は終端色のままにする。
 // リボーンステージ側の備品。散策の53～60秒。給排水の奥や、幕の中の機種は推定しない。
-const shadeTables=[[301.974,-168.988,2.709,1.41],[299.895,-170.632,2.963,1.55],[299.211,-174.16,2.731,1.63]]
-const stageTrees=[[304.7057,-169.6719,-1.2341],[306.263,-162.765,-9.207],[314.634,-157.366,-7.9154]]
+const shadeTables=[[301.974,-168.988],[299.895,-170.632],[299.211,-174.16]]
+// 4本目は、協会の360度実写 145・686 の2地点の交点。腕木の向きは隣の木と同じと見た。
+const stageTrees=[[304.7057,-169.6719,-1.2341],[306.263,-162.765,-9.207],[314.634,-157.366,-7.9154],[321.3,-158.8,-7.9]]
 function terraceBlocks(x,z,festival){
-  if(z> -171&&z< -156&&x>303&&x<316)for(const [a,b]of stageTrees)if((x-a)**2+(z-b)**2<.48**2)return true
+  if(z> -171&&z< -156&&x>303&&x<323)for(const [a,b]of stageTrees)if((x-a)**2+(z-b)**2<.48**2)return true
   if(x<297||x>312||z< -184.4||z> -166.5)return false
   for(const [a,b]of shadeTables)if((x-a)**2+(z-b)**2<1.28**2)return true
   const dx=x-305.33,dz=z+179.285
@@ -1755,32 +1758,9 @@ function stageSetting(group,walls,festival){
     line(V(x,0,z),V(x,2.999,z),.194,0xb99c7d,12,10)
     line(V(x,.005,z),V(x,.05,z),.293,0x85827d,13,10)
   }
-  // 天幕は縁に近づくほど張りが弛み、放射状の骨が裏に回る。
-  for(const [cx,cz,peak,radius]of shadeTables){
+  // 卓と椅子だけ。上の日よけは四連の白い傘（ext-kansai-shades.js）で、会期中の空中写真に小さい丸傘は無い。
+  for(const [cx,cz]of shadeTables){
     const at=basis(cx,cz,.95853,.28498)
-    const tip=at(0,peak,0),hub=at(0,peak-.567,0)
-    line(at(0,.027,0),tip,.029,iron,0,8)
-    line(at(0,peak-.62,0),at(0,peak-.53,0),.056,iron,0,8)
-    line(at(0,peak,0),at(0,peak+.04,0),.035,ash,0,8)
-    for(let j=0;j<8;j++){
-      const edge=k=>at(radius*Math.cos(tau*(k+.5)/8),peak-.351,radius*Math.sin(tau*(k+.5)/8))
-      const a=edge(j),b=edge(j+1)
-      line(tip,a,.013,iron)
-      line(hub,a.clone().lerp(tip,.494),.013,iron)
-      line(a,b,.009,0xcfb79b)
-      function wing(q,v){
-        const p=a.clone().lerp(b,q),s=tip.clone().lerp(p,v)
-        s.y-=.023*Math.sin(v*Math.PI)+.055*Math.sin(q*Math.PI)*v
-        s.y+=.012
-        return s
-      }
-      for(let l=0;l<3;l++){
-        const a=l/3,b=(l+1)/3
-        for(const [r,t]of [[.004,.29],[.29,.59],[.59,1]])m.quad(wing(a,r),wing(b,r),wing(b,t),wing(a,t),l===1?0xebe2d3:0xeee4d4)
-        m.quad(wing(a,.017).add(V(0,.018,0)),wing(b,.017).add(V(0,.018,0)),wing(b,.286).add(V(0,.057,0)),wing(a,.286).add(V(0,.057,0)),0xe2d8c9)
-      }
-    }
-    slab(at,0,0,0,.5,.059,.5,iron)
     slab(at,0,.712,0,1.18,.046,.81,0x494442)
     for(const d of [-1,1])for(const u of [-1,1]){
       line(at(u*.53,.708,d*.34),at(u*.56,.013,d*.376),.022,iron)
@@ -1907,6 +1887,7 @@ export async function osaka(scene,light,low,mobile){
   body.quad(ep,eq,eq.clone().setY(3.39),ep.clone().setY(3.39),0xd8d7ce)
   westWood(casing,body,trim,edgeWalls)
   building(casing,body,light)
+  healthRoof(body,V)
   letters(trim,words)
   const steelwork=solid(light,signal,true),walls=solid(light,signal,false)
   const e02Clock=steelwork.uniforms.e02Clock=wrap(0)

@@ -6,9 +6,11 @@ import {atlas} from './water-east-visit-print.js'
 import {lobby,hall,facade,tableShape,chairShape,placing} from './water-east-visit-court.js'
 import {cafeRoom,mareRoom,giftRoom,shopFront,cafeTable,mareTable,cafeChair,mareChair} from './water-east-visit-shops.js'
 import {plaza,benchShape,railing,roofTop,panes} from './water-east-visit-plaza.js'
+import {eastToiletWall} from './ext-w-gate-toilets.js'
+import {eastBoards,upperBoard} from './ext-w-water-east-boards.js'
 import {bank,banners} from './water-east-visit-shore.js'
 import {groundLevel,yardHeight,cafeTables,mareTables,benches,cafe,mare,gift} from './water-east-visit-ground-plan.js'
-import {court as court2,inside,level,walls,doors,doorSide,tables,chairs,terraceTables,toWorld,toPlan,F1,F2} from './water-east-visit-plan.js'
+import {court as court2,inside,level,walls,doors,doorSide,tables,chairs,terraceTables,toWorld,toPlan,F1,F2,west1,west2,core} from './water-east-visit-plan.js'
 const label='3-61-0'
 // 既存外壁のうち、立体の窓に替える範囲。[壁, 始点, 終点, 下端, 上端]
 const holes=[['C',0,9.975,-.04,3.041],['X7',24.76,32.6,-.04,3.041],['X7',25.31,32.6,4.17,7.23],['Y5',-.02,33.25,4.17,7.23],['B',7.4,25.93,4.17,7.23],['A',-.03,26.68,4.17,7.23],
@@ -31,7 +33,7 @@ export function installHall({meshes,light,mobile,terrainMap}){
  const both=(name,draw)=>{const k=builder(page.cells);draw(k);const m=put(k.solid,false,name);put(k.clear,true,name+'の透ける面');return m}
  const field=(x,z)=>{const y=terrainMap?.ground?.(x,z);return Number.isFinite(y)?y:0},ground=(x,z)=>yardHeight(x,z,field)
  const warm=draw=>k=>k.zoned(WARM,()=>draw(k))
- both('外の窓とテラス',k=>{facade(k);shopFront(k);railing(k);roofTop(k);banners(k)});both('階段と通路',lobby);const stores=parts.length;both('醗酵食堂',warm(cafeRoom));both('MARE',mareRoom);both('felissimore',giftRoom);const below=parts.slice(stores);const yard=both('広場の日傘と岸',k=>{plaza(k,ground);bank(k)});const upper=parts.length,court=both('2階フードコート',hall),above=parts.slice(upper)
+ both('外の窓とテラス',k=>{facade(k);eastToiletWall(k);shopFront(k);railing(k);roofTop(k);banners(k)});both('階段と通路',lobby);{const m=eastBoards(light,toWorld,west1,23.72,F1);parts.push(m);meshes.push(m)};const stores=parts.length;both('醗酵食堂',warm(cafeRoom));both('MARE',mareRoom);both('felissimore',giftRoom);const below=parts.slice(stores);const yard=both('広場の日傘と岸',k=>{plaza(k,ground);bank(k)});const upper=parts.length,court=both('2階フードコート',hall);{const m=upperBoard(light,toWorld,west2,core.wc[0],F2);parts.push(m);meshes.push(m)}const above=parts.slice(upper)
  const seats=(name,shape,list,host=yard)=>{
   const k=builder(page.cells);shape(k)
   for(const [b,glass] of [[k.solid,false],[k.clear,true]]){

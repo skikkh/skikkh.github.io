@@ -2,6 +2,7 @@ import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {air,shade} from './light.js'
 import {turkmenVisit} from './turkmen-visit.js'
+import {turkmenForecourt} from './ext-g-turkmen.js'
 import {steppe} from './steppe.js'
 
 // PLATEAU の59番タイルには北欧館とバーレーン館も含まれる。P35の範囲だけ退ける。
@@ -305,6 +306,7 @@ export async function steed(renderer,scene,light,low,mobile){
  if(!replace(low,false))return inactive
  const show=steppe(renderer,mobile),wipe=new T.Vector2(-.12,-.12)
  const visit35={value:0},turkmen=turkmenVisit(scene,light,mobile,visit35)
+ turkmenForecourt(scene,light,()=>0)
  const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:frag,side:T.DoubleSide,
    uniforms:{...light.uniforms,visit35,wipe:{value:wipe},display:{value:show.texture}}})
  const outer=new T.Mesh(geo,mat)

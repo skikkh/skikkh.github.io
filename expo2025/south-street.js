@@ -5,6 +5,7 @@ import {printedPanel} from './panel-print.js'
 // 会期中の Inochi-32、Inochi-35、06OC95982C、82D、83D。
 // 幅、奥行は外周。分別箱の長手軸は建物の北西側壁面に合わせている。
 import * as T from './lib/three.module.min.js'
+import {inked,follow} from './ext-l-ink.js'
 import {southLamp,southLampBlocked} from './southern-lamp.js'
 import {parkIron} from './park-iron.js'
 import {contacts} from './contacts.js'
@@ -71,7 +72,7 @@ export function southStreet(scene,light,nav,batch){
     }
     index.push(i,i+1,i+2,i,i+2,i+3)
   }
-  for(const [x,z,a,w,d]of fixed)shade(x,z,w,d,.39,-a,.0015,.24)
+  for(const [x,z,a,w,d]of [map,wc,westWC,terminal,clusters[3]])shade(x,z,w,d,.39,-a,.0015,.24)
 
   for(const base of [map,wc,westWC]){
     const [x,z,a,w,d]=base,isMap=base===map
@@ -96,116 +97,7 @@ export function southStreet(scene,light,nav,batch){
   block(terminal,0,1.425,-.124,.706,1.325,.006,0x171b26)
   observedTerminal(group,light,4,terminal[0],terminal[1],Math.PI-terminal[2],1.425,.129,.123)
 
-  // 白い箱のふたは後傾し、投入口の奥は前面から引っ込んでいる。
-  const rear=.076,face=-.404
-  function corner(list,u,y,v){
-    const [x,z]=point(wall,u,v)
-    list.push(x,y,z)
-  }
-  function cover(u,w,kind){
-    const panel=new T.Shape()
-    const lo=-w*.5,hi=w*.5
-    panel.moveTo(lo,0)
-    panel.lineTo(hi,0)
-    panel.lineTo(hi,.276)
-    panel.lineTo(lo,.276)
-    panel.closePath()
-    if(kind===5){
-      for(const s of [-1,1]){
-        const p=new T.Path()
-        p.absarc(s*.073,.123,.043,0,2*Math.PI,true)
-        panel.holes.push(p)
-      }
-    }else{
-      const a=kind===6 ? .135 : kind===7 ? .106 : .123
-      const p=new T.Path()
-      const b=kind===7 ? .044 : .067
-      const t=.123,r=.016
-      p.moveTo(-a+r,t-b)
-      p.lineTo(a-r,t-b)
-      p.quadraticCurveTo(a,t-b,a,t-b+r)
-      p.lineTo(a,t+b-r)
-      p.quadraticCurveTo(a,t+b,a-r,t+b)
-      p.lineTo(-a+r,t+b)
-      p.quadraticCurveTo(-a,t+b,-a,t+b-r)
-      p.lineTo(-a,t-b+r)
-      p.quadraticCurveTo(-a,t-b,-a+r,t-b)
-      panel.holes.push(p)
-    }
-    const geo=new T.ExtrudeGeometry(panel,{depth:.0064,bevelEnabled:false,curveSegments:5})
-    const pos=geo.getAttribute('position')
-    for(let j=0;j<pos.count;j++){
-      const y=pos.getY(j),v=face+y*.145+pos.getZ(j)
-      const [x,z]=point(wall,u+pos.getX(j),v)
-      facets.push(x,.893+y,z)
-    }
-    geo.dispose()
-    // 両端で上扉の背後を側板まで閉じる。
-    for(const dir of [-1,1]){
-      const side=[[.891,-.402],[1.167,-.362],[1.167,-.313],[.891,-.313]]
-      for(const k of (dir>0?[0,1,2,0,2,3]:[2,1,0,3,2,0])){
-        corner(facets,u+dir*(w*.5-.0004),...side[k])
-      }
-    }
-  }
-  function row(stops,first){
-    for(let j=1;j<stops.length;j++){
-      const k=first+j-1,w=stops[j-1]-stops[j]-.004
-      const u=(stops[j-1]+stops[j])*.5
-      block(wall,u,.027,-.155,w-.028,.054,.421,0x696b72)
-      block(wall,u,.607,(rear-.314)*.5,w,1.109,rear+.314,white)
-      block(wall,u,.476,face+.046,w-.002,.831,.092,white)
-      block(wall,u,1.027,-.316,w-.018,.264,.005,0x2a2e35)
-      if(j>1)block(wall,stops[j-1],.476,-.398,.009,.829,.008,0xa0a4ab)
-      block(wall,u,1.162,-.144,w,.015,.441,white)
-      block(wall,u,.888,-.352,w,.005,.103,steel)
-      cover(u,w,k)
-      const logo=({0:0,1:1,2:2,5:3,8:4})[k]
-      if(logo!==undefined){
-        const xx=1440+(logo%3)*208,yy=1591+Math.floor(logo/3)*213
-        quad(wall,u-.101,u+.101,.557,.759,[-.4052,-.4052],[xx-92,yy-92,184,184],true)
-      }
-      // 扉の取手は現地で見える左端近く。
-      button(u+w*.5-.047,.47,face-.004,.025,.012,0x84868b)
-    }
-  }
-  row([3.006,2.379,1.746,1.114],0)
-  row([.556,-.076,-.703,-1.345,-1.693,-2.05,-2.68],3)
-  const caps=new T.BufferGeometry()
-  caps.setAttribute('position',new T.Float32BufferAttribute(facets,3))
-  caps.computeVertexNormals()
-  const chutes=new T.Mesh(caps,coating(light.material(5,null,[.898,.902,.91])))
-  chutes.name='投入口・傾斜した上扉'
-  group.add(chutes)
-
-  // 赤と水色の印がある別箱。開口と下のくぼみだけを再現し用途や文言は確定しない。
-  const a=-2.93
-  block(wall,a,.528,-.188,.454,1.056,.426,steel)
-  for(const s of [-1,1]){
-    block(wall,a+s*.19,.507,-.441,.074,1.014,.085,steel)
-    const [x,z]=point(wall,a+s*.113,-.228)
-    bar(x,1.092,z,.249,.024,.513,steel,-wall[2],0,-s*.445)
-  }
-  const gable=[]
-  for(const dir of [-1,1]){
-    const v=dir>0 ? .026 : -.484
-    corner(gable,a-dir*.227,1.021,v)
-    corner(gable,a+dir*.227,1.021,v)
-    corner(gable,a,1.139,v)
-  }
-  const roof=new T.BufferGeometry()
-  roof.setAttribute('position',new T.Float32BufferAttribute(gable,3))
-  roof.computeVertexNormals()
-  const end=new T.Mesh(roof,coating(light.material(5,null,[.595,.61,.652])))
-  end.name='隣接箱・上端の小口'
-  group.add(end)
-  block(wall,a,.787,-.442,.454,.49,.084,0xc6cbd0)
-  quad(wall,a-.21,a+.21,.588,1.008,[-.486,-.486],[1797,59,202,202],true)
-  button(a+.064,.80,-.492,.083,.015,0x282e3a)
-  block(wall,a,.344,-.405,.271,.315,.008,0x50545f)
-  block(wall,a,.113,-.44,.345,.22,.081,steel)
-  block(wall,a,.501,-.444,.282,.026,.097,0xc3c8cc)
-
+  // 白い分別箱と丸い絵の回収機の形は ext-common-q-bins.js へ移した。通れない範囲(clusters)はこのまま
   // 右端の濃色の移動箱。
   const bin=-3.724
   block(wall,bin,.538,-.277,.486,.858,.548,0x535960)
@@ -227,10 +119,11 @@ export function southStreet(scene,light,nav,batch){
   // 実測中心(-53.300,135.683)。既存の点字線との法線距離を実測0.54mに合わせる。
   const cx=-53.275,cz=135.608
   const plate=new T.CircleGeometry(.3182,80)
-  const ink=new T.CanvasTexture(parkCover())
+  const ink=new T.CanvasTexture(null)
   ink.anisotropy=8
   const lid=coating(light.material(5,ink,[1,1,1]))
   lid.fragmentShader=lid.fragmentShader.replace('vec3 base=tint*col;','vec3 raw=texture2D(tex,U).rgb; vec3 base=mix(raw,vec3(dot(raw,vec3(.2126,.7152,.0722))),.212)*vec3(.843,.861,.878);')
+  ink.image=inked(lid,ink,parkCover);ink.needsUpdate=true;follow(lid,ink)
   const iron=new T.Mesh(plate,lid)
   iron.name='いのちパーク南・点字ブロック脇の彩色蓋'
   iron.position.set(cx,.0018,cz)
@@ -268,6 +161,5 @@ export function southStreet(scene,light,nav,batch){
     iron.visible=(eye.x-cx)**2+(eye.z-cz)**2<54**2
     red.visible=(eye.x+19.134)**2+(eye.z-171.062)**2<37**2
     art.visible=d<112**2
-    end.visible=chutes.visible=d<103**2
   }
 }

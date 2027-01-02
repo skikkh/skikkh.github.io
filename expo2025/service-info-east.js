@@ -60,6 +60,13 @@ function open(meshes){
   for(const j of hit)I[j+1]=I[j+2]=I[j]
   g.index.needsUpdate=true;return true
 }
+// 帯の字と丸い印 [字の左端の角度（0度は+X、時計回り）, 絵の範囲の始まり, 終わり]。角度は公式VR 113・122・123・124・164番の帯を、窓の桟（3Dと0.3度以内で一致）に合わせて読んだ。
+// 入口3つの上の字、入口の無い北の字（「案内所」と英字の間が狭い）、字の無い丸い印2つ。
+export const bandMarks=[[221.2,0,1],[131.45,0,1],[22.9,0,1],[-58.63,0,.385],[-68.0,.482,1],[172.57,0,.128],[67.97,0,.128]]
+// 帯の板の継ぎ目。実写で読めない42度、57.4度、329度（北から時計回り）は間を割った推定。
+export const bandJoints=[13.3,27.5,42.0,57.4,72.8,87.0,101.6,117.1,135.0,149.2,163.5,178.0,192.1,195.9,210.2,224.6,238.9,253.2,268.2,283.0,297.6,312.0,329.0,345.4,359.3]
+// 入口の枠の側面の溝 [内, 外]（中心からの距離）と、箱の [中心からの距離, 高さ]
+export const frameJoint=[9.45,9.49],sideBox=[9.24,.39]
 export function infoEast(meshes,light,mobile){
   if(meshes.some(m=>m.name.startsWith('東案内所 '))||!open(meshes))return
   const b=serviceKit(meshes,light,'東案内所 窓と室内',frame(O[0],O[1],1,0),{kind:5,mobile}),{P,skin,room,print,pane,on}=b,C=prints(b)
@@ -85,11 +92,18 @@ export function infoEast(meshes,light,mobile){
     const n=[cos(a*RAD),sin(a*RAD)],X=(t,y,r)=>P(n[0]*r+n[1]*t,y,n[1]*r-n[0]*t),wall=8.86
     const f=[1.895,3.113,10.06],q=[1.47,2.674,9.516],z=8.98
     for(const s of [-1,1]){
-      skin.quad(X(s*f[0],0,wall),X(s*f[0],0,f[2]),X(s*f[0],f[1],f[2]),X(s*f[0],f[1],wall),dark)
+      // 枠の側面は2枚の板。間の溝は公式VR 113・122・124・164番の5面とも中心から9.47mで一致。溝の幅と深さは推定。
+      const [g0,g1]=frameJoint,k=f[0]-.045
+      for(const [i,o] of [[wall,g0],[g1,f[2]]]){
+        skin.quad(X(s*f[0],0,i),X(s*f[0],0,o),X(s*f[0],f[1],o),X(s*f[0],f[1],i),dark)
+        skin.quad(X(s*k,f[1],o),X(s*f[0],f[1],o),X(s*f[0],f[1],i),X(s*k,f[1],i),dark)
+      }
+      skin.quad(X(s*k,0,g0),X(s*k,0,g1),X(s*k,f[1],g1),X(s*k,f[1],g0),0x0e0e10)
+      for(const r of [g0,g1])skin.quad(X(s*k,0,r),X(s*f[0],0,r),X(s*f[0],f[1],r),X(s*k,f[1],r),0x151518)
       skin.quad(X(s*f[0],0,f[2]),X(s*q[0],0,q[2]),X(s*q[0],q[1],q[2]),X(s*f[0],f[1],f[2]),0x2a2a2f)
       skin.quad(X(s*q[0],0,q[2]),X(s*q[0],0,z-.05),X(s*q[0],q[1],z-.05),X(s*q[0],q[1],q[2]),0x1d1d21)
     }
-    skin.quad(X(-f[0],f[1],f[2]),X(f[0],f[1],f[2]),X(f[0],f[1],wall),X(-f[0],f[1],wall),dark)
+    skin.quad(X(-(f[0]-.045),f[1],f[2]),X((f[0]-.045),f[1],f[2]),X((f[0]-.045),f[1],wall),X(-(f[0]-.045),f[1],wall),dark)
     skin.quad(X(-f[0],f[1],f[2]),X(f[0],f[1],f[2]),X(q[0],q[1],q[2]),X(-q[0],q[1],q[2]),0x202025)
     skin.quad(X(-q[0],q[1],q[2]),X(q[0],q[1],q[2]),X(q[0],q[1],z-.05),X(-q[0],q[1],z-.05),0x17171a)
     const box=(l,r,y,h,o,i,t)=>{skin.quad(X(l,y,o),X(r,y,o),X(r,h,o),X(l,h,o),t);skin.quad(X(l,h,o),X(r,h,o),X(r,h,i),X(l,h,i),t);skin.quad(X(l,y,i),X(r,y,i),X(r,y,o),X(l,y,o),t);skin.quad(X(l,y,i),X(l,y,o),X(l,h,o),X(l,h,i),t);skin.quad(X(r,y,o),X(r,y,i),X(r,h,i),X(r,h,o),t)}
@@ -100,14 +114,17 @@ export function infoEast(meshes,light,mobile){
     box(-.65,-.6,.085,2.1,z+.012,z-.03,sash);box(.35,.4,.085,2.1,z+.012,z-.03,sash)
     for(const [l,r]of [[-1.425,-.7],[-.6,.35],[.45,1.425]])pane([X(l,.085,z),X(r,.085,z),X(r,2.15,z),X(l,2.15,z)],{mirror:1.12})
     const put=(c,l,r,y,h,o=z+.03)=>print(c,[X(l,y,o),X(r,y,o),X(r,h,o),X(l,h,o)])
+    // 西の入口の北東の側面だけに付く小さな箱（公式VR 124番）。中身は読めないので外形だけ。
+    if(d===1){const [r,y]=sideBox,t=f[0],e=t+.05,w=.048,h=.095,Y=(a,b,c)=>X(a,b,c)
+      skin.quad(Y(e,y-h,r-w),Y(e,y-h,r+w),Y(e,y+h,r+w),Y(e,y+h,r-w),0x1a1a1d)
+      for(const q of [r-w,r+w])skin.quad(Y(t,y-h,q),Y(e,y-h,q),Y(e,y+h,q),Y(t,y+h,q),0x141416)
+      for(const q of [y-h,y+h])skin.quad(Y(t,q,r-w),Y(e,q,r-w),Y(e,q,r+w),Y(t,q,r+w),0x2c2c30)}
     on(.76,.62)
     if(d===1)put(C.closeB,-1.36,-.94,.765,1.57);else if(!d)put(C.closeA,-1.29,-.88,.95,1.513)
     put(C.mark,.67,1.25,.09,1.092);put(C.warn,-.57,-.45,1.14,1.26);for(const y of [.86,1.185])put(C.small,.3,.38,y,y+.09)
-    // 帯の文字。入口の中心より右へ寄る。両端は実写の読取り角。
-    const r=10.052,m=16,s=8.2,e=-18
-    on(.8,1.05);for(let i=0;i<m;i++){const u=a+s+(e-s)*i/m,v=a+s+(e-s)*(i+1)/m;print(C.name,[Q(u,r,4.4),Q(v,r,4.4),Q(v,r,4.9),Q(u,r,4.9)],{span:[i/m,(i+1)/m,0,1]})}
   }
-  for(let i=0;i<25;i++){const a=105.95+14.4*i;skin.quad(Q(a+.05,10.05,4.35),Q(a-.05,10.05,4.35),Q(a-.05,10.05,5.1),Q(a+.05,10.05,5.1),0x18181b)}
+  {const r=10.052,wide=26.2;on(.8,1.05);for(const [start,from,to]of bandMarks){const m=Math.max(2,Math.round((to-from)*16)),d=(to-from)/m;for(let i=0;i<m;i++){const u=start-wide*d*i,v=u-wide*d;print(C.name,[Q(u,r,4.4),Q(v,r,4.4),Q(v,r,4.9),Q(u,r,4.9)],{span:[from+d*i,from+d*(i+1),0,1]})}}}
+  for(const f of bandJoints){const a=f-90;skin.quad(Q(a+.05,10.05,4.35),Q(a-.05,10.05,4.35),Q(a-.05,10.05,5.1),Q(a+.05,10.05,5.1),0x18181b)}
   // 屋根の縁。元の18角形（半径10.62m）を隠す滑らかな円の見付けと、黒い軒裏。実写の半径は10.46m。
   for(let i=0;i<96;i++){const a=i*3.75,e=a+3.75,y=5.19,r=10.68;skin.quad(Q(a,r,y),Q(e,r,y),Q(e,r,5.5),Q(a,r,5.5),0x303136);skin.quad(Q(a,10.03,y),Q(e,10.03,y),Q(e,r,y),Q(a,r,y),0x1c1d20);skin.quad(Q(a,r,5.5),Q(e,r,5.5),Q(e,10.4,5.5),Q(a,10.4,5.5),0x505358)}
   interior(b,Q);cones(b,Q)

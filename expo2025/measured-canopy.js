@@ -3,6 +3,7 @@
 // 節の位置・太さは会期測量。実測のない株は従来の3種の枝組みを、8方向の張りと樹高に合わせて同じ節の形にする。
 // 葉の量・向き・形は描画近似で、樹種の同定ではない。
 import * as T from './lib/three.module.min.js'
+import {commonForm,formOf,smoothTrunk} from './ext-common-s-forms.js'
 
 export const JOINTS=42,TIPS=24,STEMS=JOINTS-TIPS,LINE=28
 const tau=2*Math.PI,FAR_STEMS=7
@@ -23,12 +24,14 @@ export function surveyedStem(row){
     r[i]=code.charCodeAt(j+5)*.001
     light[i]=code.charCodeAt(j+6)/255
   }
+  smoothTrunk(n,parent,xyz,r)
   return {n,parent,xyz,r,light,id:row[3]}
 }
 
 // 実測のない株。従来の近景と同じ乱数列で、幹・主枝・小枝の節を一度だけ作る。
 const frames=[]
 function frame(g){
+  if(g>9)return commonForm(g-10) // 会期中に測った株の枝ぶり
   if(frames[g])return frames[g]
   const seed=77115+830911*g,rand=random(seed),axis=random(seed+22015)
   const parent=[],at=[],k=[],stem=[]
@@ -87,6 +90,7 @@ function place(v,q,out,o){
   out[o]=x*crown+v[4]*b;out[o+1]=q[1]*v[3];out[o+2]=z*crown+v[5]*b
 }
 function girth(v,f,i){
+  if(f.light)return Math.max(.0025,.46*v[6]*f.k[i])
   if(!f.stem[i])return Math.max(.0025,v[6]*f.k[i])
   const chest=1.3/v[3],t=clamp((f.at[i][1]-chest)/Math.max(.12,.82-chest),0,1)
   return v[6]*(.5-.43*t*t)
@@ -94,7 +98,15 @@ function girth(v,f,i){
 export function genericStem(g,v){
   const f=frame(g),{n}=f,xyz=new Float32Array(n*3),r=new Float32Array(n)
   for(let i=0;i<n;i++){place(v,f.at[i],xyz,3*i);r[i]=girth(v,f,i)}
-  return {n,parent:f.parent,xyz,r,light:null,id:-1}
+  return {n,parent:f.parent,xyz,r,light:f.light??null,id:-1}
+}
+
+// 共通の手本から株を1本取る。plant() の tree に渡す。spread は幹から枝先までの平均の張り(m)、d は幹の直径(m)。
+export function commonTree(x,z,height,spread=height*.19,d=height*.022){
+  const form=[x,0,z,height,0,0,d,spread]
+  for(let i=0;i<8;i++)form.push(spread*(.88+.24*Math.abs(Math.sin(x*3.1+z*1.7+i*2.3))))
+  form.push(.5,.5,0,Math.abs(x*7.3+z*3.9)%tau)
+  return {...genericStem(10+formOf(x,z),form),id:Math.abs(Math.round(x*100)*31+Math.round(z*100))}
 }
 
 // 個別に測った株。canopy.js の準備より先に登録し、後から近づいた区画の株も同じ骨格の空き行へ加える。
@@ -303,7 +315,7 @@ export function sprigs(tree,seed,trim=null){
     const k=8*m++
     out[k]=x;out[k+1]=y;out[k+2]=z;out[k+3]=.22+.66*rand()
     out[k+4]=x+dx*l;out[k+5]=Math.max(.12,y+dy*l);out[k+6]=z+dz*l;out[k+7]=tau*rand()
-    trim?.(out,k)
+    if(trim?.(out,k)===false)m--
   }
   for(let i=0;i<n;i++){
     const p=parent[i]
@@ -512,6 +524,7 @@ void main(){
   vec3 at=mix(from,to,position.z)+(side*position.x+up*position.y)*size;
   N=side*limb.x+up*limb.y+d*limb.z;
   float above=at.y-plot.x;
+  at.y-=size*.07*position.z*position.z;
   leaf=vec4(1.,warm,dry,tone);
   detail=vec4(seedData.zw,above*plot.y,above);
   finish(at);
@@ -633,6 +646,8 @@ void main(){
  vec3 at=mix(from,to,position.z)+(side*position.x+up*position.y)*size;
  N=side*facing.x+up*facing.y+d*facing.z;
  bool blade=seedData.x>.5;
+ at.y-=size*.07*position.z*position.z;
+ if(blade)at.y-=size*.135*seedData.z*seedData.z;
  if(blade)at+=N*seedData.z*seedData.z*min(.006,.018*size)*sin(time*2.7+at.x*1.81+at.z*1.024+seedData.y*3.);
  float above=at.y-plot.x;
  leaf=vec4(blade?2.+seedData.x:-1.,warm,dry,blade?tone+.28*(seedData.y-.5):.47);

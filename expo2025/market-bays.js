@@ -211,7 +211,7 @@ function ringShopFronts(meshes,light){
       poly(rib,pt(m,l,.011),pt(t,l,0),pt(t,h,0),pt(m,h,.011))
     }
   }
-  poly(wall,crown,[seam[0],top,seam[2]],seam)
+  // 化粧室の上の幕板は ext-ring-markets.js が縦波の板で作る。平らな三角を重ねない。
   for(const [x,q,z,e]of [[-14.2,-13.63,-3.964,5.107],[30.81,31.32,5.107,14.148]]){
     ribs(z,e,head,top,x,true)
     const stop=x<0?4.597:13.69
@@ -276,11 +276,12 @@ function ringShopFronts(meshes,light){
     for(const c of doors){
       const last=doors.indexOf(c)+1
       const right=last===doors.length?b-.32:(c+doors[last])*.5
-      const q=z+d,t=z+.47,h=z<0?2.865:2.813,rise=z<0?3.345:3.28
+      // 西の列は測量点群と写真3枚に合わせ、壁際から始まって低く下がる。
+      const q=z+d,t=z+(z<0?.2:.47),h=z<0?2.64:2.813,rise=z<0?3.2:3.28
       poly(0xcccdd0,[left,rise,t],[right,rise,t],[right,h,q],[left,h,q])
       poly(0xacaeb4,[left,rise-.052,t],[right,rise-.052,t],[right,h-.05,q],[left,h-.05,q])
       for(const u of [left,right])poly(0x818388,[u,rise,t],[u,h,q],[u,h-.05,q],[u,rise-.052,t])
-      face(left,right,h-.122,h,q,0xb7bbbf)
+      face(left,right,h-(z<0?.18:.122),h,q,0xb7bbbf)
       face(left,right,rise-.052,rise,t,al)
       for(const u of [left+.14,right-.14]){
         side(u,3.128,rise,z,t,edge)
@@ -291,7 +292,7 @@ function ringShopFronts(meshes,light){
     kind=0
   }
   storefront(seam[0],-13.63,-4.49,seam[0],-3.964,1.95,[-37.84,-30.56,-18.13])
-  side(seam[0],base,head,-4.49,-3.964,wall)
+   // 化粧室の壁は硝子と同じ面で続く（測量点群と来場者の写真）。間に袖壁は無い。
   storefront(-13.63,31.32,4.597,-14.2,5.107,1.76,[-8.6,.53,9.3,17.81,26.27])
   storefront(31.32,68.236,13.69,30.81,14.148,1.59,[35.95,46.90,61.77])
   // ガラス面の掲示。料理の濃淡・器の配置と判読できた文字だけを低い浮きで区別。

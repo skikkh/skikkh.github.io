@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 // 西ゲート施設 東棟2（W55）の案内板・引戸の表示・貼り紙・壁画。写真は貼らず、確認できた形だけを描き起こす。
 // 図記号の内訳は協会の設備一覧（No.10 西ゲート施設 東棟2 W55：バリアフリートイレ2、女性用、男性用）。
 // 左右の男女は、設備数が同じ西棟2 W63 の来場写真で左が赤、右が青だったことによる推定。
@@ -24,11 +25,8 @@ function chair(c,x,y,s){
   c.beginPath();c.moveTo(x-.06*s,y-.1*s);c.lineTo(x+.15*s,y-.1*s);c.stroke()
   c.beginPath();c.arc(x-.03*s,y+.17*s,.24*s,-.05,4.35);c.stroke()
 }
-function rows(c,list,tint){
-  // 判読できない行。長さだけを写し、文字は当てはめない。
-  c.fillStyle=tint
-  for(const [x,y,w,h] of list)c.fillRect(x,y,w,h)
-}
+// 読めない文の場所の控え。線や点で文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。
+function rows(){}
 function signboard(c,[x,y,w,h],kind){
   c.save();c.translate(x,y)
   c.fillStyle='#1a1b1f';c.fillRect(0,0,w,h)
@@ -94,7 +92,7 @@ function picture(c){
 }
 function paint(){
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
-  const c=canvas.getContext('2d')
+  const c=pen2d(canvas)
   c.fillStyle='#d9d9d5';c.fillRect(0,0,W,H)
   picture(c)
   for(const k of ['women','men','access'])signboard(c,area[k],k)
@@ -132,17 +130,14 @@ export function prints(kit,light,pos,X,Z,ground){
   // 壁画の右下の白い説明札。964-3 で小さな白い面として見える。
   face(19.16,19.42,1.2,1.41,-.004,'sheet')
   plate(l,r,y0,y1,-.022,.04,0xd8d9d5);face(l+.01,r-.01,y0+.01,y1-.01,-.044,'mural')
-  for(const [i,key] of ['women','access','men'].entries()){
-    const [a,b]=boards[i]
-    plate(a,b,.57,2.13,-.02,.036,0x1a1b1f);face(a+.004,b-.004,.574,2.126,-.04,key)
-    // 左右の板の右上に出る小さな白い札。用途は未確認。
-    if(key!=='access')plate(b-.1,b+.03,1.985,2.04,-.052,.02,0xd5d6d2)
+  for(const [a,b] of boards){
+    plate(a,b,.57,2.13,-.02,.036,0x1a1b1f) // 表の絵と字は ext-w-west2-signs.js
   }
   // 女性用入口の両脇の貼り紙と、右端の出口脇の小さな札。
-  face(2.96,3.24,1.27,1.67,-.004,'notice');face(4.73,5.01,1.25,1.67,-.004,'sheet')
+  // 紙は West-47 で片側に上下2枚ずつ見える（担当W）。
+  face(2.97,3.24,1.5,1.72,-.004,'sheet');face(2.93,3.25,1.25,1.48,-.004,'notice');face(4.7,4.95,1.51,1.74,-.004,'sheet');face(4.69,5.01,1.29,1.49,-.004,'notice')
   plate(22.0,22.23,1.29,1.4,-.012,.02,0x2b2c30);face(22.0,22.23,1.29,1.4,-.024,'small')
-  // 引戸2枚の表示と、右端の奥の壁にある進入禁止の図記号。
-  face(7.12,7.29,1.1,1.4,.318,'door');face(7.95,8.12,1.1,1.4,.358,'door')
+  // 右端の奥の壁にある進入禁止の図記号。引戸2枚の札は ext-w-west2-signs.js
   face(22.86,23.16,1.13,1.43,3.35,'stop')
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(p,3))

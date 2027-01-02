@@ -5,7 +5,7 @@ import {elevation} from './gate-room-kit.js'
 // 正午の日射は暖色に寄るため、外壁は実写の無彩色（日中の西棟2 約#5a5c5c～#777572）になるよう青みを補う。
 export const tone={
   wall:0x656974,parapet:0x6a6e79,trim:0x1c1c1f,soffit:0x3b3a3c,flash:0x9b9994,roof:0x6f7070,
-  steel:0x26272b,door:0x46505a,leaf:0x4b5661,beige:0xa89c88,beigeDark:0x8c8172,ceiling:0xcfcac0,black:0x17181b
+  steel:0x4a525c,base:0x6c6e72,door:0x46505a,leaf:0x4b5661,beige:0xa89c88,beigeDark:0x8c8172,ceiling:0xcfcac0,black:0x17181b
 }
 // 建物は入隅をもつL字形。軒の外形は元の測量の輪郭。壁は、広場側と翼棟の先端で軒から約90cm、
 // 入隅側で約60cm、両横と背面で約40cm引っ込む（963・964 の壁の端と自販機の背面から）。
@@ -74,8 +74,8 @@ export function facade(kit,o,pos){
   for(const [a,b] of [...holes,[end,end]]){
     if(a-at>.01){
       front(at,a,.061,null,opening,tone.wall,.122,'石目')
-      // 足元の明るい水切りと、舗装に接する暗い目地。
-      front(at,a,-.009,.01,.06,tone.flash,.022,'扉')
+      // 足元の灰色の巾木（来場者の昼の写真で高さ約11cm）と、舗装に接する暗い目地。
+      front(at,a,-.022,.01,.115,tone.base,.044,'扉');front(at,a,-.004,.115,.125,0x2a2a2c,.012)
       front(at,a,-.004,-.02,.01,0x4a4846,.02)
     }
     at=b
@@ -83,8 +83,8 @@ export function facade(kit,o,pos){
   front(l,end,.061,opening,head+.02,tone.wall,.122,'石目')
   o.mouths.forEach((m,i)=>recess(m,i))
   function frame(a,b,depth){
-    for(const [u,k] of [[a,1],[b,-1]])side(u+k*.018,-.014,depth,0,opening,tone.steel,.036,'鋼板')
-    front(a,b,depth/2-.007,opening-.036,opening,tone.steel,depth+.014,'鋼板')
+    for(const [u,k] of [[a,1],[b,-1]])side(u+k*.018,-.014,depth,0,opening,tone.steel,.036,'扉')
+    front(a,b,depth/2-.007,opening-.036,opening,tone.steel,depth+.014,'扉')
   }
   function recess([a,b,d,left,right,back],i){
     const lo=left??a,hi=right??b,room=d>.6
@@ -98,6 +98,11 @@ export function facade(kit,o,pos){
       const bar=at(.435)
       kit.pipe(p3(bar,d-.095,.72),p3(bar,d-.095,1.32),.014,0xb8b8b6,'鋼板',10)
       for(const y of [.76,1.28])kit.pipe(p3(bar,d-.095,y),p3(bar,d-.043,y),.009,0xb8b8b6,'鋼板',8)
+      // 取っ手の上の白い表示と四角い札、下の錠。戸の下の通気の羽板。
+      const f=d-.046,near=at(.36),mark=(u,y,w,h,col)=>front(u-w/2,u+w/2,f,y-h/2,y+h/2,col,.01,'扉')
+      mark(bar,1.68,.05,.1,0xdfe1e0);mark(bar,1.47,.07,.08,0x9aa0a5);mark(bar,1.47,.045,.055,tone.door)
+      mark(bar,.61,.05,.075,0xe2e3e2);mark(bar,.53,.045,.05,0x8c5a50)
+      for(let j=0;j<7;j++){const y=.085+j*.046,l=flip>0?a+.13:a+.2;front(l,l+.44,f-.004,y,y+.014,0x2f363d,.012,'扉');front(l,l+.44,f-.01,y+.014,y+.03,tone.leaf,.014,'扉')}
       return
     }
     // 袖壁から中は明るいベージュ。点群で面を確認した範囲だけを囲む。
@@ -111,6 +116,14 @@ export function facade(kit,o,pos){
     front(lo,hi,(back??d)-.004,0,.07,0x55504a,.012)
     for(const [u,k] of [[lo,1],[hi,-1]])side(u+k*.004,.14,d,0,.07,0x55504a,.012)
     kit.slab([pos(lo,.13),pos(hi,.13),pos(hi,d),pos(lo,d)],h,h+.05,tone.ceiling,'室内')
+    if(i===4){
+      // 男性用の入口の左の壁。板の継ぎ目、灯りの受け、赤い丸札、青い札（絵は読めないので無地）。来場者の写真から。
+      const wall=(z,y,w,t,col,e=.012)=>side(lo+e/2,z-w/2,z+w/2,y-t/2,y+t/2,col,e,'室内')
+      for(const z of [1.45,3.19])wall(z,1.08,.006,2.1,0x8f8371,.003)
+      wall(.61,1.85,.12,.11,0xb9ad93);wall(.905,1.86,.14,.13,0xb9ad93);wall(3.04,1.68,.16,.13,0x9f9a90)
+      kit.pipe(p3(lo,.7,.93),p3(lo+.008,.7,.93),.075,0xb9222a,'室内',20)
+      wall(1.67,1.27,.2,.13,0x1f4fb0,.006);for(const [z,y]of [[1.11,1.08],[2.29,1.46]])kit.pipe(p3(lo,z,y),p3(lo+.02,z,y),.014,0x55504a,'室内',10)
+    }
   }
   return {side,front,p3}
 }

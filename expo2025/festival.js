@@ -5,7 +5,7 @@ import {air,vert,varying} from './light.js'
 import {incandescent} from './fixtures.js'
 
 const pi=Math.PI,half=pi/2,V=(...args)=>new T.Vector3(...args)
-const iron=0x323940,steel=0xa9b5be,silver=0xbfc9d0,body=0xb4bfc9,grey=0x708190
+const iron=0x17181b,steel=0xa9b5be,silver=0xbfc9d0,body=0xb4bfc9,grey=0x708190
 import {stationRim,stationStep,stationStairs,stationRail} from './festival-steps.js'
 function fascia(S,side){
   const {print,g,box,metal,light}=S
@@ -20,8 +20,8 @@ function fascia(S,side){
     void main(){
       if(P.y<captureFloor)discard;
       float f=`+(side?'U.x':'1.-U.x')+`;
-      vec3 ink=mix(vec3(.037,.157,.422),vec3(.484,.056,.091),smoothstep(-.241,1.214,f));
-      float rib=.73+.19*abs(cos(U.x*3.1415926*128.));
+      vec3 ink=mix(vec3(.130,.170,.375),vec3(.60,.105,.115),smoothstep(-.10,.92,f))*(1.-.42*max(after,night));
+      float rib=.97+.03*sin(U.x*23.+1.3*sin(U.x*9.));
       float fold=mix(1.,rib,1.-smoothstep(.11,.82,fwidth(U.x)*128.));
       float glare=pow(1.-abs(dot(normalize(P-cameraPosition),normalize(toolNormal))),4.);
       float lit=.34+.672*pow(1.-U.y,3.)*(.67+.33*cos(U.x*18.85));
@@ -40,12 +40,12 @@ function fascia(S,side){
   for(const [a,b] of sides){
     const warm=side?a>0:a<0
     const u=(a+b)*.5
-    const color=warm?0xb53547:0x284578
+    const color=warm?0xc43a4b:0x3f70ba
     box(...pt(u,5.246,-.01).toArray(),b-a,2.838,.046,color,angle)
-    const folds=Math.ceil((b-a)/.114)
+    const folds=Math.ceil((b-a)/.23)
     for(let i=0;i<folds;i++){
-      const t=a+(b-a)*(i+.5)/folds
-      metal(...pt(t,5.246,.019).toArray(),.017,2.827,.012,warm?0x993240:0x2f4271,angle)
+      const t=a+(b-a)*(i+.5+.32*Math.sin(i*2.7+a*5.3))/folds
+      metal(...pt(t,5.246,.019).toArray(),.026+.018*Math.sin(i*4.1+a),2.827,.010,warm?0xa9303f:0x355fa0,angle)
     }
   }
   if(side)stationRim(S,pt,angle)
@@ -217,6 +217,16 @@ export function festival(S,block){
   box(64.412,.259,1.396,6.684,.515,1.959,0x9d9c98)
   box(64.412,.531,1.396,6.708,.036,1.956,0xc4c1b7)
   box(69.504,.077,-9.104,.678,.052,1.577,0xb2afa6,0,0,-.299)
+  // 北東の斜路。協会の360度実写 171-3 の元の細かさの画像では、明るい灰色のコンクリートの床の両脇に、幅約17cm、高さ約10cmの縁が立つ。
+  // 途中に目地が1本。上り口の帯は点のない橙色の平たい帯で、階段の下にも細い帯がある。
+  for(const [a,b,p,q] of [[63.05,69.16,.552,.202],[69.16,69.86,.202,.012]]){
+    const tilt=-Math.atan2(p-q,b-a),l=Math.hypot(b-a,p-q)+.01,m=(a+b)/2,h=(p+q)/2
+    box(m,h-.008,-9.104,l,.03,1.69,0xbeb9b0,0,0,tilt)
+    for(const s of [-1,1])box(m,h+.10-.33,-9.104+s*.845,l,.66,.17,0xc4c1b7,0,0,tilt)
+  }
+  box(66.1,.383,-9.104,.012,.012,1.52,0x7c828b,0,0,-.057)
+  box(70.01,.012,-9.104,.3,.012,1.69,0xe5b43a)
+  box(63.95,.012,-11.249,.16,.012,2.5,0xe5b43a)
   const start=67.754,end=72.101
   const slope=Math.atan2(.515,end-start)
   const y=x=>.547-Math.max(0,(x-start)/(end-start))*.515
@@ -245,8 +255,8 @@ export function festival(S,block){
       for(const b of [.566,.773])pipe.bar(V(u,d(u)+b,v),V(right,d(right)+b,v),.046,iron)
       block(u,v,right,v,.172)
     }
-    box(right-.224,d(right-.224)+.015,z,.295,.014,w-.113,0xe5b43a,0,0,short?-.056:-slope)
-    for(let i=-10;i<=10;i++)for(let j=-1;j<=1;j++)S.disk(right-.224+.083*j,d(right-.224+.083*j)+.024,z+.069*i,.025,.011,.025,0xfde46d)
+    if(!short)box(right-.224,d(right-.224)+.015,z,.295,.014,w-.113,0xe5b43a,0,0,short?-.056:-slope)
+    if(!short)for(let i=-10;i<=10;i++)for(let j=-1;j<=1;j++)S.disk(right-.224+.083*j,d(right-.224+.083*j)+.024,z+.069*i,.025,.011,.025,0xfde46d)
   }
   for(const q of [[61.184,.414,67.679,.414],[61.02,-12.498,62.68,-12.498],[60.974,-8.23,63.052,-8.23]]){
     const [x,z,r,t]=q

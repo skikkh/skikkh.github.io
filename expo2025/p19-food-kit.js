@@ -52,7 +52,13 @@ export class Shop extends Kit{
   const v=l=>l.map(([a,b])=>new T.Vector2(a,b)),pts=v(outline),cut=holes.map(v)
   if(T.ShapeUtils.isClockWise(pts))pts.reverse();for(const h of cut)if(!T.ShapeUtils.isClockWise(h))h.reverse()
   const all=[...pts,...cut.flat()],faces=T.ShapeUtils.triangulateShape(pts,cut),q=all.map(p=>place(p.x,p.y)),n=unit(cross(sub(q[faces[0][1]],q[faces[0][0]]),sub(q[faces[0][2]],q[faces[0][0]])))
-  const o=q.map((p,j)=>{const w=info?info(all[j].x,all[j].y):[0,0];return this.vert(p,n,c,k,z,w[0],w[1])})
+  // 窓の布だけは平面でないため、隣接三角形の面積で重み付けした法線を使う。
+  const normals=k===Q.cloth?q.map(()=>[0,0,0]):null
+  if(normals)for(const f of faces){
+   const [a,b,d]=f.map(i=>q[i]),v=cross(sub(b,a),sub(d,a))
+   for(const i of f)for(let j=0;j<3;j++)normals[i][j]+=v[j]
+  }
+  const o=q.map((p,j)=>{const w=info?info(all[j].x,all[j].y):[0,0];return this.vert(p,normals?unit(normals[j]):n,c,k,z,w[0],w[1])})
   for(const f of faces)this.x.push(o[f[0]],o[f[1]],o[f[2]])
  }
  // 二点を結ぶ角材。w は水平の幅、h は成。
@@ -62,11 +68,13 @@ export class Shop extends Kit{
   this.poly([q(a,-1,1),q(a,1,1),q(a,1,-1),q(a,-1,-1)],c,k,z,t);this.poly([q(b,-1,-1),q(b,1,-1),q(b,1,1),q(b,-1,1)],c,k,z,t)
  }
  // 縁を面取りした板。天板や鋼の台の、指の当たる縁に光の筋を作る。大きさと位置は box と同じ。
- board(o,d,c,k,z,turn=0,g=0,edge=.005){
+ board(o,d,c,k,z,turn=0,g=0,edge=.005,shade=1){
+  // 注文台の木口の下端を暗くし、既存の厚みを頂点色で表す。
+  const lower=shade===1?c:c.map(v=>v*shade)
   const [U,Y,W]=d.map(v=>v/2),ct=Math.cos(turn),st=Math.sin(turn),t=edge,up=[0,1,0]
   const face=p=>{
    const at=p.map(([q])=>[o[0]+q[0]*ct-q[2]*st,o[1]+q[1],o[2]+q[0]*st+q[2]*ct]),n=p.map(([,m])=>[m[0]*ct-m[2]*st,m[1],m[0]*st+m[2]*ct]),f=cross(sub(at[1],at[0]),sub(at[2],at[0])),same=f[0]*(n[0][0]+n[2][0])+f[1]*(n[0][1]+n[2][1])+f[2]*(n[0][2]+n[2][2])>0
-   const v=at.map((q,m)=>this.vert(q,n[m],c,k,z,g,0));for(let m=2;m<v.length;m++)this.x.push(v[0],...(same?[v[m],v[m-1]]:[v[m-1],v[m]]))
+   const v=at.map((q,m)=>this.vert(q,n[m],p[m][0][1]===-Y?lower:c,k,z,g,0));for(let m=2;m<v.length;m++)this.x.push(v[0],...(same?[v[m],v[m-1]]:[v[m-1],v[m]]))
   }
   const ring=[[1,1],[-1,1],[-1,-1],[1,-1]]
   face(ring.map(([i,l])=>[[i*(U-t),Y,l*(W-t)],up]));face(ring.map(([i,l])=>[[i*U,-Y,l*W],[0,-1,0]]))

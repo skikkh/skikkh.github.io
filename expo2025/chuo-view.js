@@ -3,6 +3,7 @@ import {onboardAudio} from './chuo-audio.js'
 import {complete,look,lamp,workshop} from './chuo-build.js'
 import {interiorLight} from './chuo-light.js'
 import {sideGlass} from './chuo-mirror.js'
+import {court} from './yumeshima.js'
 import {guide} from './chuo-guide.js'
 import {rails} from './chuo-platform.js'
 import {station} from './chuo-stations.js'
@@ -94,8 +95,11 @@ function* assemble(state,caption,clips,samples){
  }finally{if(!whole)w.dispose()}
 }
 export const createRide=(offset,caption,clips=null,samples=0,aboard=false)=>complete(assemble(trip(offset,aboard),caption,clips,samples))
-export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>true,signal,aboard=false){
- const steps=assemble(trip(offset,aboard),caption,clips,samples),page=signal&&globalThis.document
+const platformStart=()=>({...trip(),station:1,level:0,phase:'arrived',x:nearest(40),z:-3.25})
+export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>true,signal,aboard=false,cosmosquare=false){
+ // 夢洲からの1号車を降り切った位置。扉・折返し・2番線への入線は通常の降車後と同じ。
+ const start=cosmosquare?platformStart():trip(offset,aboard)
+ const steps=assemble(start,caption,clips,samples),page=signal&&globalThis.document
  // 次のタイマーを待たず、閉じた時点で組みかけの駅・車両を解放する。
  let timer,wake
  function cancel(){
@@ -138,11 +142,11 @@ function run(w,line,train,tubes,s,caption,clips,samples){
    }
    steps=offer.path;walking=true;s.hold=0
  }
- let yaw=-Math.PI/2,pitch=-.23,fov=67,walk=0,goal=null,eye=floorY(s)
+ let yaw=s.station?Math.PI/2:-Math.PI/2,pitch=-.23,fov=67,walk=0,goal=null,eye=floorY(s)
  // 車内開始では開いた右扉とホームを少し進行方向へ向いて見る。
  if(s.direct){yaw=Math.PI-.22;pitch=-.08}
  // 案内からの乗車で一度だけ、停車直前に降り口へ向ける。見回しと自分での歩行を優先する。
- let guideDoor=!!s.direct,turn=null
+ let guideDoor=!!s.direct,turn=null,groundLens=null,follow=null
  function freeLook(){guideDoor=false;turn=null}
  function approach(dt){
    if(!s.inside){freeLook();return}
@@ -240,21 +244,31 @@ function run(w,line,train,tubes,s,caption,clips,samples){
    pa.update()
    place()
    eye+=(floorY(s)-eye)*(1-Math.exp(-dt*26))
-   camera.position.set(s.x,eye+1.62+.011*Math.sin(walk*3.72),s.z)
+   const above=!s.station?clamp((eye-5.76)/9.6,0,1):0
+   camera.position.set(s.x,eye+1.62+.05*above+.011*Math.sin(walk*3.72),s.z)
    camera.rotation.set(pitch,-yaw,0,'YXZ')
+   if(follow){
+     const k=follow.weight*=Math.exp(-24*dt)
+     camera.position.addScaledVector(follow.offset,k)
+     camera.rotation.set(pitch+k*follow.pitch,-yaw+k*follow.yaw,k*follow.roll,'YXZ')
+     if(k<.0001)follow=null
+   }
    camera.updateMatrixWorld()
    return walking?'歩行を止める':prompt(s)
  }
  function lens(aspect,hour){
    sceneHour=hour
    shared.show.value.w=line[0].hour(hour)
-   camera.aspect=aspect;camera.fov=clamp(fov+(aspect<1?15:0),35,98)
+   camera.aspect=aspect
+   const normal=clamp(fov+(aspect<1?15:0),35,98)
+   const same=groundLens&&groundLens.portrait===(aspect<1)
+   camera.fov=same?clamp(groundLens.value+fov-67,10,140):normal
    camera.updateProjectionMatrix()
  }
- function render(renderer,aspect,hour=12){
+ function render(renderer,aspect,hour=12,joined=false,overlay=false){
    lens(aspect,hour)
    mirror.reflect(renderer,camera,s,train.root,scene,train.panes)
-   light.draw(renderer,scene,camera)
+   light.draw(renderer,scene,camera,joined,overlay)
  }
  return {tick,render,look,tap,sound:pa.sound,dispose(clean=fn=>fn()){
    clean(()=>pa.stop())
@@ -262,10 +276,21 @@ function run(w,line,train,tubes,s,caption,clips,samples){
    clean(()=>mirror.dispose())
    clean(()=>w.dispose())
  },state:s,scene,camera,zoom:d=>{if(d)freeLook();fov=clamp(fov*Math.exp(d),35,83)},
-   act,stop,entryX:stairs[0][0].a,
-   enterOnFoot(distance,bearing,tilt){
-     s.x=stairs[0][0].a+distance
-     yaw=bearing;pitch=clamp(tilt,-1.4,1.38)
+   act,stop,lens,entryX:stairs[0][0].a,
+   toPlatform(){
+     stop();freeLook()
+     Object.assign(s,platformStart())
+     yaw=Math.PI/2;pitch=-.23;walk=eye=0;groundLens=follow=null;fov=67
+   },
+   enterOnFoot(side,distance,bearing,tilt,field,aspect,previous){
+     s.z=court.z+side
+     s.x=stairs[0][0].a+Math.max(0,distance)
+     if(distance<0)move(s,distance,0)
+     yaw=bearing;pitch=tilt;eye=floorY(s)
+     const angle=previous.yaw+yaw
+     follow={weight:1,pitch:previous.pitch-pitch,yaw:Math.atan2(Math.sin(angle),Math.cos(angle)),roll:previous.roll,
+       offset:new T.Vector3(previous.x-s.x,previous.y-eye-1.62-.05*clamp((eye-5.76)/9.6,0,1),previous.z-s.z)}
+     if(Number.isFinite(field))groundLens={value:field,portrait:aspect<1}
    },
    // 初めて見せる前に、最初の位置へ置いてからプログラムだけを用意しておく。
    // 閉じた後も待機中の Promise が乗車用オブジェクトを保持しないよう、準備の結果を直接返す。

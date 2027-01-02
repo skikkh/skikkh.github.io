@@ -109,10 +109,11 @@ export function outskirts(B,V,steel,mobile,plotLevel){
    B.rod(V(x,h+1.013,z),V(x,h+1.04+span,z),.016,edge,steel,5)
  }
  // 二階。高い棟の東面は両開き、傍らに庇のある片開き。原寸は点群反射の範囲で推定。
+ // 戸の灰茶は、隣の壁の約0.5倍の明るさ（測量点群のカメラ73対145、実写152も約0.48倍）。
  const door=(a,b,base,head,mid,canopy)=>{
    box(5.92,5.978,base-.011,head,a,b,deep)
    const panel=(u,v)=>{
-     box(5.889,5.922,base+.027,head-.038,u,v,0x393333)
+     box(5.889,5.922,base+.027,head-.038,u,v,0x6c6562)
      for(const h of [base+.254,base+(head-base)/2,head-.283]){
        const k=u===a+.038?u:v
        B.rod(V(5.882,h-.069,k),V(5.882,h+.069,k),.013,0x918683,steel,6)

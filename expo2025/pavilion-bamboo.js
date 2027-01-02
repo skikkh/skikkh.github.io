@@ -77,8 +77,8 @@ function block(side,material,ground){
   }
  }
  // 各稈の断面を共有し、枝を節の中心から連続して伸ばす。葉は中央に折り筋のある細い立体。
- const stalk=[198,164,83],joint=[152,134,75],twig=[166,135,58]
- const palette=[[120,137,54],[166,163,73],[149,143,64],[181,169,76],[98,119,45]]
+ const stalk=[150,143,92],joint=[126,120,80],twig=[128,118,70]
+ const palette=[[104,130,66],[140,150,88],[125,132,76],[148,152,92],[84,112,56]]
  function culm(center,q){
   const [ax,az,dx,dz,top,spread]=q
   const x=center[0]+.01*ax,z=center[1]+.01*az,h=top*.01-soil-.06-.57*noise()
@@ -247,7 +247,7 @@ export function bambooBeds(scene,light,ring,ground){
     float thin=1.-smoothstep(.042,.131,col.r-col.g);
     float transmit=sat(-dot(n,sun))*vis;
     float soft=daylight*(.217+.141*ambientLight+.228*thin);
-    result+=base*(soft*vec3(1.16,.938,.60)+key*(.102+.386*thin)*transmit);
+    result+=base*(soft*vec3(1.02,1.0,.74)+key*(.102+.386*thin)*transmit);
    }else if(P.y<.062&&base.g>base.b*1.39&&abs(n.y)<.64){result+=base*.28*daylight;}else if(P.y>.064&&abs(n.y)<.27&&base.g>.16){
     float edge=pow(1.-sat(dot(view,n)),3.);
     float body=P.y<.514?.405:.362;

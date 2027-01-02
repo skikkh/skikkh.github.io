@@ -1,3 +1,5 @@
+import {westPaved} from './ext-d-plant-lines.js'
+import {northWall} from './ext-h-ring-south.js'
 import {fills,foots,specks,seams} from './bed-interior-data.js'
 
 // 植え床の中で抜けていた升だけを補う。対象は判定台帳で「埋める」とした升の列挙で、実行時の自動の穴埋めはしない。
@@ -169,7 +171,7 @@ export function turfLawns(plaza,cells){
       float turfLawnEdge=smoothstep(-turfWidth,turfWidth,max(${lawns.map(area).join(',')}));
       float pile=textureLod(grass,P.xz*.69,clamp(log2(max(.5,dist*.33)),0.,5.)).g-.379;
       // 毛足の短い人工芝。色は同じ会期の団体休憩所の芝(公式862・880)に合わせ、起伏と土のむらを付けない。
-      base=mix(base,vec3(.335,.432,.152)*(1.+.42*pile+.14*(sampleGrit.r-.466)),turfLawnEdge);
+      base=mix(base,vec3(.280,.330,.178)*(1.+.42*pile+.14*(sampleGrit.r-.466)),turfLawnEdge);
       vitrified*=1.-turfLawnEdge;
     }
     `+tag)
@@ -203,6 +205,8 @@ export function openBeds(field,key,park){
     if(!t||t.shadowOnly)return 0
     const i=u-a*N+(v-b*N)*N
     if(t.interior?.[i]===2)return 0
+    // 森の北西の道。敷石の上に、株の足元の土と芝の色を出さない（協会374番）
+    if(westPaved(x,z))return 0
     // 東水盤南東岸。石積みと水面の境で、旧植床の補助色だけを止める。
     if(x>47.75&&x<49.15&&z> -92.55&&z< -90.65&&
        park.block(x,z)&&park.planted(x,z)===0&&
@@ -294,6 +298,7 @@ export function ringEdge(T,scene,light,nav){
   // 段の上は段の高さで歩く。土留めは通路側から越えられない。
   nav.ground=nav.park.ground=(x,z)=>{const h=tier(x,z);return h===undefined?flat(x,z):Math.max(h,flat(x,z))}
   const barred=(x,z)=>{
+    if(x>255&&x<275&&z>202&&z<228){const R=Math.hypot(x,z);if(R>340.8&&R<341.6&&northWall(Math.atan2(x,z)*180/Math.PI)>.16)return true}
     if(x<229||x>249||z<233||z>253)return false
     const t=(x+z-483)*R,s=(x-z)*R
     return t>-.74&&t<.06&&wall(s)>.16

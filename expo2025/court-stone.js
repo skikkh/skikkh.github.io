@@ -62,7 +62,7 @@ function build(source,light,door){
    xyz.push(x+co*u+si*depth,y,z+co*depth-si*u)
    // 路地側と前庭の足元の接触陰。既存の照射は維持し、面を増やさない。
    if(f)shade*=1.-(cell===3?.23:.13)*Math.max(0,1-y/.52)
-   rgb.push(.872*shade,.863*shade,.833*shade)
+   rgb.push(.815*shade,.785*shade,.765*shade) // 隣の棟の石張り（ext-d-skins.js の stucco）と同じ石
    tag.push(id);uv.push(f,cell)
   }
   // 裏に元の外壁を残すと写真の色が隙間にのぞく。新しい目地底は元の位置から8mm下げる。
@@ -90,7 +90,7 @@ function build(source,light,door){
     poly=clip(poly,dx,dy,.5*(dx*(s[0]+v[0])+dy*(s[1]+v[1])))
    }
    if(poly.length<3)continue
-   const shade=.976+.029*Math.cos(s[0]*3.37+s[1]*7.21)
+   const shade=.98+.05*Math.cos(s[0]*3.37+s[1]*7.21)
    const m=xyz.length/3
    for(const [u,y] of poly){
     const side=u<.001||u>w-.001||y>h-.001||y<=Math.max(0,base+.001)
@@ -101,8 +101,10 @@ function build(source,light,door){
    for(let i=0;i<poly.length;i++){
     const a=m+2*i,b=m+2*((i+1)%poly.length)
     idx.push(a,a+1,b+1,a,b+1,b)
-    if(i>0&&i+1<poly.length)idx.push(m,a,b)
+    idx.push(m+2*poly.length,a,b)
    }
+   // 石の中心。uvのxを縁で1、中心で2にし、離れても目地の位置が分かるようにする。
+   point(poly.reduce((t,p)=>t+p[0],0)/poly.length,poly.reduce((t,p)=>t+p[1],0)/poly.length,.0001,shade,2)
   }
  }
  const g=new T.BufferGeometry()
@@ -116,6 +118,9 @@ function build(source,light,door){
    // 館の既存の夜間照射を残し、画面より細い目地は面の明るさに戻す。
    float nearSeam=1.-smoothstep(4.,13.,dist);
    result*=1.-.51*nearSeam*(1.-smoothstep(.12,1.,U.x));
+   // 離れると幅1.5cmの目地は1画素より細い。石の縁からの距離で、画素に占める分だけ暗くする。
+   float farSeam=max(length(fwidth(P)),.001);
+   result*=1.-.55*(1.-nearSeam)*(1.-smoothstep(0.,1.4,(U.x-1.)/max(fwidth(U.x),1e-4)))*.024/(.024+farSeam)*(1.-smoothstep(.15,.5,farSeam));
    result*=mix(vec3(1.),vec3(.961,1.031,1.13),power);
    // 前庭三棟の照射は足元側で明るく、天端に向かって弱まる。路地面は範囲外。
    if(U.y<2.5){

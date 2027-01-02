@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 // 協会の学校団体マニュアル14頁、TSP太陽の納入写真と06OC95884C・95980C。
 // 4棟とも実測した柱列が基準。上屋の奥行は20m、長手方向は5m間隔。
 // 短い中央棟同士は平行ではない。uは柱列、vは妻、yは路面からの高さ。
@@ -20,7 +21,7 @@ const rowColour=[0xcda577,0xbe9065,0xc99d70,0xd1a275,0xc79868,0xc99c72,0xc79d72]
 function lettering(){
  const canvas=document.createElement('canvas')
  canvas.width=2048;canvas.height=1536
- const c=canvas.getContext('2d')
+ const c=pen2d(canvas)
  c.fillStyle='#f7f6f2';c.fillRect(0,0,2048,1536)
  c.textAlign='center';c.textBaseline='middle'
  for(let i=0;i<4;i++){
@@ -34,12 +35,7 @@ function lettering(){
   c.fillStyle='#25292e';c.font='bold 101px Arial';c.fillText(letter,x,739)
   c.fillStyle='#e1e2de';c.fillRect(x-190,819,380,151)
   c.fillStyle='#817874';c.fillRect(x-62,925,124,3)
-  // 公式配置図の下段。解像できる四文字の輪郭と英字列の濃淡を原図の格子から記録。
-  const shape=['000001210111121010000000','000014652452451531000000','000015654564452542000000','000002422431122221000000','000000000000000000000000','011000000111010100000100','001222222222211222222110','000011000111100011000000']
-  for(const [j,row]of shape.entries())for(let k=0;k<row.length;k++){
-   c.fillStyle='rgba(36,34,34,'+(Number(row[k])*.141)+')'
-   c.fillRect(x-138+k*11.5,1015+j*11.5,11.6,11.6)
-  }
+  // 下段の4字と英字は読めないため描かない（未確認）。
  }
  let i=0
  for(const a of ['A','B','C','D']){

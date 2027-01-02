@@ -1,3 +1,5 @@
+import {slateGLSL} from './ext-common-slate.js'
+import {record,sheet} from './ext-l-ink.js'
 // 045 COMMONS-C、Daichi18/19、06OC95883B/C。外壁は金属調の窯業系サイディング。
 import {commonsCRest,commonsCRestBlocked} from './commons-c-rest.js'
 import * as T from './lib/three.module.min.js'
@@ -175,9 +177,10 @@ export function commonsCorners(meshes,light,scene){
  for(const [name,list,n]of [['position',P,3],['color',C,3],['uv',U,2]])geo.setAttribute(name,new T.Float32BufferAttribute(list,n))
  geo.setIndex(J)
  const mat=light.material(0,null,[1,1,1],true)
+ let sign
  if(!scene){
   const paper=document.createElement('canvas');paper.width=672;paper.height=936
-  const c=paper.getContext('2d')
+  const c=record(paper);sign=paper
   c.fillStyle='#edf1f7';c.fillRect(0,0,672,936)
   // 近接写真とEXPO WORLDsの日英欄。作品名と作者名が上下2段。下の升目は掲示にある33列。
   c.save();c.translate(12,6);c.scale(.81,.81);c.textBaseline='middle'
@@ -215,18 +218,13 @@ export function commonsCorners(meshes,light,scene){
   tx.anisotropy=4;mat.uniforms.tex.value=tx
   mat.addEventListener('dispose',()=>{tx.dispose();paper.width=paper.height=1})
  }
+ mat.fragmentShader=mat.fragmentShader.replace('void main(){',()=>slateGLSL+'void main(){')
  const hook='vec3 base=tint*col;'
  mat.fragmentShader=mat.fragmentShader.replace(hook,hook+`
    if(U.y<-.5)base=texture2D(tex,U+vec2(0.,2.)).rgb;\n   else if(U.y>.5&&U.y<1.5){
     vec2 q=vec2(U.x,P.y);
-    vec2 pitch=vec2(3.03,.455);
-    vec2 px=max(fwidth(q),vec2(.001));
-    vec2 seam=abs(fract((q-vec2(0.,.121))/pitch+.5)-.5)*pitch;
-    vec2 grooves=(1.-smoothstep(vec2(.001),vec2(.005)+px,seam))*min(vec2(1.),vec2(.013,.005)/px);
-    vec3 gritC=texture2D(grain,q*vec2(.348,.908)).rgb;
-    float fleckC=texture2D(grain,vec2(q.y+.079*q.x,-q.x+.126*q.y)*vec2(1.673,.849)+gritC.gb*vec2(.419,.351)).g;
-    float cloudC=clamp((gritC.g-.548)*.107+(gritC.b-.715)*.811+(fleckC-.548)*.47,-.211,.23);
-    base*=.983+cloudC*(1.-smoothstep(.076,.207,max(px.x,px.y)))-.243*max(grooves.x,grooves.y);
+    // 実写68では3m ごとの継ぎ目は無く、ほかのコモンズと同じ細い割石の柄。明るさと色は前のまま、柄だけ共通部品にそろえる。
+    base*=.983*dot(slateWall(q),vec3(.3333))/.40;
     gloss=.021;
    }else if(U.y>1.5){
     vec3 ray=reflect(-view,n);
@@ -247,6 +245,7 @@ export function commonsCorners(meshes,light,scene){
  for(const j of cut)I[j+1]=I[j+2]=I[j]
  g.index.needsUpdate=true;meshes.push(out)
  if(scene)scene.add(out)
+ if(sign)sheet(out,sign,light,{uv:(u,v)=>v<-.5?[u,v+2]:null,name:'添付11 作品の説明と注意の字'})
 }
 export function commonsSideBlocked(x,z){
  if(commonsCRestBlocked(x,z))return true

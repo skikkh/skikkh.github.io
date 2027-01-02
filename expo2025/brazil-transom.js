@@ -1,3 +1,4 @@
+import {record,outline,within} from './ext-l-ink.js'
 // 台帳066。既設の brazil-bay.js がガラス25面を交換した後の上段表示と左右の金物。
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air,shade} from './light.js'
@@ -6,7 +7,7 @@ import {vert,varying,air,shade} from './light.js'
 function inscription(){
  const cv=document.createElement('canvas')
  cv.width=1793;cv.height=145
- const ctx=cv.getContext('2d')
+ const ctx=record(cv)
  ctx.strokeStyle='white';ctx.lineJoin='miter';ctx.lineWidth=6.1;ctx.lineCap='square'
  // 我々の存在の真意とは。
  const no='M3 122V72L16 54H86V109L75 125H51M16 122L64 55M3 122H16'
@@ -23,7 +24,7 @@ function inscription(){
   [0,'M1590 40L1586 126M1604 61H1666M1644 39V124H1604L1615 101H1632L1662 127M1700 115A10.5 10.5 0 1 1 1679 115A10.5 10.5 0 1 1 1700 115Z']
  ]
  for(const [x,path]of glyphs){
-  ctx.save();ctx.translate(x,0);ctx.stroke(new Path2D(path));ctx.restore()
+  ctx.save();ctx.translate(x,0);outline(ctx,path,'#ffffff',{wide:6.1});ctx.restore()
  }
  const texture=new T.CanvasTexture(cv)
  texture.anisotropy=4
@@ -100,6 +101,7 @@ export function brazilTransom(meshes,light){
     gl_FragColor=vec4(haze(vec3(.98,1.,1.)*v,P),a);
    }`
  })
+ within(text,'ink',ink.image)
  metal.addEventListener('dispose',()=>{text.dispose();ink.dispose()})
  const m=new T.Mesh(geometry,[metal,text])
  m.name=name;m.userData.group=52;meshes.push(m)

@@ -7,7 +7,7 @@ const world=(x,z)=>[X+a*x-b*z,Z+b*x+a*z]
 const rel=([x,z])=>world(x,z)
 const inv=(x,z)=>[((x-X)*a+(z-Z)*b)/(scale*scale),((z-Z)*a-(x-X)*b)/(scale*scale)]
 const point=(x,y,z)=>{const [u,v]=world(x,z);return [u,y,v]}
-const earth=0xb77d61,rose=0xc69176,soil=0xa3674d,cedar=0x965a3d,ash=0x332d2b
+const earth=0xb28d78,rose=0xbd9b87,soil=0x94705b,cedar=0x965a3d,ash=0x332d2b
 const arc=(u,v,r,m,n,N)=>Array.from({length:N+1},(_,j)=>{
  const w=m+(n-m)*j/N
  return [u+r*Math.cos(w),v+r*Math.sin(w)]
@@ -48,7 +48,7 @@ function build(scene,light,ground){
     kit.surface([...low,...high],tri,col)
   }
   const floor=[[29,220],[552,220],[551,252],...arc(551,339,85,-1.57,2.69,29),[466,370],[469,441],[552,471],[551,612],[175,612],[175,532],[100,532],[29,433]].map(rel)
-  slab(floor,.001,.013,0xc6957d)
+  slab(floor,.001,.013,0xa58d80)
   const west=[[29,220],[29,433],[100,532],[175,532]]
   panels(west,2.079,.107,earth)
   panels([[29,230],[521,230]],2.46,.512,soil,'積層')
@@ -83,7 +83,7 @@ function build(scene,light,ground){
   const eave=arc(561,335,124,-1.571,2.69,43)
   for(let i=0;i<43;i++){
     const p=[innerArc[i],innerArc[i+1],outerArc[i+1],outerArc[i]]
-    slab(p.map(rel),0,2.592,i%2===0?soil:0x9a6049,'積層')
+    slab(p.map(rel),0,2.592,soil,'積層')
     strip(rel(innerArc[i]),rel(innerArc[i+1]),.011,1.119,.021,0xcfcac0)
     kit.collide(rel(innerArc[i]),rel(innerArc[i+1]),.042)
     kit.collide(rel(outerArc[i]),rel(outerArc[i+1]),.04)
@@ -159,7 +159,7 @@ function build(scene,light,ground){
       float weight=1.-smoothstep(.21,.72,fwidth(layer));
       float bead=cos(layer*6.283185);
       float clayGrain=texture2D(grain,vec2(P.x*.81+P.z*.75,P.y*.69)).r;
-      base*=.71+.54*clayGrain-.154*weight*bead;
+      base*=.71+.54*clayGrain-.25*weight*bead;
       gloss=.038;`)
   }
   item.passage=(x,z)=>{

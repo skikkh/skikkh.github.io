@@ -1,5 +1,7 @@
+import {pen2d} from './ext-l-ink.js'
 import {firstPrint} from './panel-print.js'
 import {wallCases} from './messe-cases.js'
+import {wasseShell} from './ext-b-wasse-shell.js'
 import {messeDoors,speaker} from './messe-doors.js'
 import * as T from './lib/three.module.min.js'
 import {V,forward,brushed,meshBatch,panes,sheet,attach,studs} from './join.js'
@@ -18,7 +20,7 @@ function makePrint(){
   // 納入例の台紙に南ホールで再現した催事の公表内容を表示。当日の表示順や配置は推定。
   const c=document.createElement('canvas')
   c.width=1440;c.height=1080
-  const ctx=c.getContext('2d')
+  const ctx=pen2d(c)
   ctx.save()
   ctx.scale(1,8/9)
   ctx.fillStyle='#f1f6fb';ctx.fillRect(0,0,1440,1098)
@@ -198,7 +200,7 @@ export function messe(S,block){
     $&`)
   const {box,metal,doors,print}=S
   const glass=panes(S,[.173,.185,.198],.377)
-  const stone=meshBatch(S,brushed(S,[.448,.401,.395],`
+  const stone=meshBatch(S,brushed(S,[.47,.475,.50],`
     vec2 tileP=vec2(localP.x+localP.z,localP.y);
     vec2 q=tileP/vec2(1.823,.925);
     float a=length(fwidth(q));
@@ -207,7 +209,16 @@ export function messe(S,block){
     vec2 rough=texture2D(stone,tileP*.78).gr;
     base*=.34+.89*rough.x+.49*fine.x;
     base*=.74+.26*smoothstep(.015,.36,localP.y);
-    base*=1.-.29*(1.-smoothstep(.002,.004+a,min(se.x,se.y)))*(1.-smoothstep(.003,.037,a));
+    // 569-2・573-4。高さ約9cmの細長い割り石が、長さも濃淡も不ぞろいに並ぶ。
+    float bed=floor(tileP.y/.0925);
+    vec2 split=vec2(tileP.x/(.42+.36*fract(sin(bed*12.99)*437.58))+7.3*fract(sin(bed*78.23)*137.5),tileP.y/.0925);
+    float chip=fract(sin(dot(floor(split),vec2(127.1,311.7)))*43758.5453);
+    vec2 wide=max(vec2(.0002),fwidth(split)),cut=abs(fract(split+.5)-.5);
+    float nearW=1.-smoothstep(.25,.9,wide.y);
+    base*=1.+.34*(chip-.5)*(.35+.65*nearW);
+    base*=1.-.38*nearW*max(1.-smoothstep(.03,.07+wide.y*.5,cut.y),(1.-smoothstep(.006,.014+wide.x*.5,cut.x)));
+    n=normalize(n+vec3(0.,.22*(chip-.5)*nearW,0.));
+    base*=1.-.16*(1.-smoothstep(.002,.004+a,min(se.x,se.y)))*(1.-smoothstep(.003,.037,a));
     n=normalize(n+vec3(.048*(rough.r-.5),.183*(fine.g-.519),.036*(rough.g-.5)));
   `))
   // 外装を隅から隅まで見付けで分割。開口部の背面には壁を設けない。
@@ -227,20 +238,16 @@ export function messe(S,block){
   const roofLength=Math.hypot(58.2,1.855),rake=-Math.atan(1.855/58.2)
   // 外観図と測量成果の段差を維持。72 × 56 m無柱空間の上部は片流れ。
   for(const x of [-L+.147,-.147]){
-    stone(x,3.217,-32.574,.294,6.601,64.065,0xeeeeee)
     metal(x,6.528,-3.224,.365,.147,6.544,iron)
   }
   box(-L/2,3.185,-64.384,L-.59,6.603,.421,0x534f4e)
-  box(-L/2,6.434,-3.21,L-.59,.229,6.375,0x676569)
-  const roof=S.light.material(5,null,[.232,.239,.252])
-  for(const x of [-L,0])sheet(S,[[x,6.497,-6.412],[x,10.943,-6.412],[x,9.088,-64.578],[x,6.497,-64.578]],roof)
-  box(-L/2,8.695,-6.498,L,4.449,.217,0x3c3e43)
+  box(-L/2,6.434,-3.21,L-.59,.229,6.375,0x454c54)
+  wasseShell(S,stone,L)
   box(-L/2,7.697,-64.476,L,2.742,.247,0x3c3e43)
-  box(-L/2,9.916,-35.468,L,.19,roofLength,0x3c3d3e,0,rake)
-  metal(-L/2,10.923,-6.4,L+.122,.113,.157,iron)
+  box(-L/2,9.916,-35.468,L,.19,roofLength,0x59626b,0,rake)
   for(let i=0;i<167;i++){
     const x=-.214-(L-.428)*i/166
-    metal(x,10.036,-35.467,.028,.066,roofLength,0x5a5b5d,0,rake)
+    metal(x,10.036,-35.467,.028,.066,roofLength,0x666f78,0,rake)
   }
   for(const x of [-54.4,-18.37]){
     metal(x,4.965,-65.739,12.268,.154,2.31,metallic)

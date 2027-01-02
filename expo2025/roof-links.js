@@ -1,8 +1,11 @@
+import {landingRails,onFloor} from './ext-r-landing-rails.js'
 import {deckDirections} from './roof-directions.js'
 import {guideBase,guideRib,guideMaterial} from './roof-guide.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {surfaces,beds} from './roof-surfaces.js'
+import {roofPlant} from './ext-r-roof-bands.js'
+import {bedEdges,edgeBlock,edgePlants,edgeSoil} from './ext-r-bed-edge.js'
 
 // escalators.js の原点から外向き u、右 v。降り口5か所の直近のみ。
 // 緑化際は点群の支柱の山をたどる。東北東の芝面には柵を敷かない。
@@ -13,6 +16,7 @@ const stops=[
   [55.060289,-270.436303,-1.36318,30.634,11.626,38.931,11.562],
   [-239.020074,-138.00884,-2.624277,30.614,12.571,38.849,12.484]
 ].map(([x,z,a,lip,h,joint,low],i)=>({i,x,z,c:Math.cos(a),s:Math.sin(a),lip,h,joint,low}))
+const bedOf=[0,1,,2,3]
 const rows=[
   [[-8.1,-6.9,-5.8,-4.8,-3.65,-2.55,-1.43],[1.23,2.4,3.6,4.8,6.1,7.3,8.5]],
   [[-8.8,-7.6,-6.4,-5.2,-4,-2.8,-1.6,-.4,.8,2,3.2,4.4,5.4,6.4,7.3,8.5]],
@@ -64,7 +68,7 @@ function locate(x,z,eye,block){
   }
 }
 export const linkLevel=(x,z,eye)=>locate(x,z,eye,false)
-export const linkBarrier=(x,z,eye)=>locate(x,z,eye,true)===true
+export const linkBarrier=(x,z,eye)=>eye>12&&eye<15.4&&edgeBlock(x,z,eye)||locate(x,z,eye,true)===true
 
 // 植樹床の既存候補と乱数列は保ち、RU-in17の低い芝と南東の切欠きを分離。
 export function linkGrass(x,z,y,h){
@@ -72,7 +76,7 @@ export function linkGrass(x,z,y,h){
     const dx=x-b.x,dz=z-b.z
     if(dx*dx+dz*dz>2704)continue
     const u=dx*b.c+dz*b.s,v=dz*b.c-dx*b.s
-    if(b.i===2&&Math.abs(v)<=21&&u>38.02&&u<45.13&&y<14)return 0
+    if(b.i===2&&Math.abs(v)<=21&&u>38.02&&u<45.13&&y<14)return h<.15?h:0
     if(Math.abs(v)>10||u<(b.i===3?37.69:b.joint-.36)||u>50)continue
     if(b.i===0&&Math.abs(v+.1)<1.64&&u<47.87)return 0
     // 公式360°の手すりと草丈の比。内周の帯だけ。葉長の描画近似で、支点と幅は元のまま。
@@ -91,11 +95,26 @@ for(const row of beds){
   if(!byCell.has(key))byCell.set(key,[])
   byCell.get(key).push(row)
 }
+export const edgeTiles=[]
+edgePlants((i,j,y)=>{
+  const key=Math.floor(i/40)+4096*Math.floor(j/40)
+  if(!byCell.has(key))byCell.set(key,[])
+  const row=byCell.get(key),at=[Math.floor(i/40),Math.floor(j/40)]
+  if(!row.some(v=>v[3]))edgeTiles.push(at)
+  row.push([i,j,y*1000,1])
+})
 export function linkBed(x0,z0,out,rand){
   const rows=byCell.get(x0/8+4096*z0/8)
   if(!rows)return
-  for(const [a,b,c] of rows){
+  for(const [a,b,c,edge] of rows){
     const x=a*.2,z=b*.2,y=c*.001
+    if(edge){
+      // 張り出した分は、奥の斜面と同じ植え分けと丈で続ける。
+      const phase=rand(),r=316.2/Math.hypot(x,z),[tall,share,spread,bright,red,shrub]=roofPlant(x*r,z*r,phase),h=tall*(.74+.42*rand())
+      const px=x+(rand()-.5)*.1,pz=z+(rand()-.5)*.1,keep=rand()
+      if(keep<=share)out.push(px,y-.009,pz,h*spread*(.88+.24*rand()),h+.009,6.283185307*rand(),(.8+.32*rand())*bright,(shrub>rand()?20:0)+(red>=10?red:(.94+.25*rand())*red),phase)
+      continue
+    }
     const height=linkGrass(x,z,y,.2+.1*rand())
     if(height>0)out.push(x,y-.009,z,.159,height+.009,6.283185307*rand(),.8+.25*rand(),.9,rand())
   }
@@ -126,9 +145,22 @@ function material(light){
      vec3 turf=texture2D(grass,U*.27).rgb;
      float shadeGrass=texture2D(grass,U*.071).g;
      color*=.59+turf.g+shadeGrass*.91;
+     // 離れると、周りの斜面（light.js）と同じ草に見せる。
+     color=mix(color,vec3(.205,.255,.105)*(.45+1.1*smoothstep(.100,.135,texture2D(grass,U*.043).g)),smoothstep(36.,60.,distance(cameraPosition,P)));
+     // 東北東の降り口は、周りと同じ短く刈った芝。
+     float east=atan(P.x,-P.z);
+     if(east>1.035&&east<1.576)color=mix(vec3(.225,.290,.150),vec3(.365,.350,.250),smoothstep(.100,.145,shadeGrass))*(.45+1.25*turf.g);
    }
-   vec3 fill=mix(vec3(.68,.71,.75)+.085*n.y,vec3(.24,.227,.22)+.027*n.y,nightMix);
+   vec3 fill=mix(vec3(.68,.71,.75)+.085*n.y,mix(vec3(.112,.130,.180)+.022*n.y,vec3(.045,.066,.155),step(surface,.5)*smoothstep(.5,.7,n.y)),nightMix);
    vec3 outColor=color*(fill+direct*vec3(.42,.38,.33)*(1.-nightMix));
+   if(nightMix>.001&&n.y>.6&&surface<3.5){
+     float r=length(P.xz),t=atan(P.z,P.x)/6.2831853;
+     vec2 s=abs(fract(vec2(t*800.,t*350.)+.5)-.5)*vec2(2.54,2.96);
+     #define PEAK(x) (1./(1.+(x)*(x)))
+     float lip=PEAK((r-307.9)*1.23)+PEAK((r-337.)*1.23),run=PEAK((r-309.36)*.86)+PEAK((r-335.69)*.86),under=1.-smoothstep(2.5,6.4,r-308.);
+     float glow=lip*(.39+.648*PEAK(s.x*1.28))+run*(.217+.42*PEAK((s.x-.04)*.892))+under*.096+.045*PEAK((r-315.)*.64);
+     outColor+=nightMix*color*mix(vec3(.558,.451,.273),vec3(.66,.545,.335)*glow,smoothstep(10.9,12.4,P.y));
+   }
    if(surface<.5&&rain>.001){
      vec3 sky=atmosphere(refl);
      outColor=mix(outColor,outColor*.63+sky*(.032+.47*shine),rain);
@@ -143,7 +175,8 @@ function material(light){
 }
 function build(b,mat,floor,directions){
   // 726・785・741・754・774。円周方向の誘導帯を横切る板。6号機の橋とは色と割りを分ける。
-  const landing=[[.565,.551,.586],[.524,.54,.565],[.549,.582,.62],[.695,.707,.749],[.589,.602,.625]][b.i]
+  // 周回の歩廊と一続きの床。歩廊の色（昼の動画 vpPcCDuBP5g、PJ9Ier-RM2I）に、境目の両側の画素で合わせた。
+  const landing=[.741,.693,.594]
   const guide=guideBase.toArray(),ridge=guideRib.toArray()
   const pos=[],normal=[],uv=[],tint=[],kind=[],ids=[]
   function polygon(points,col,type=2){
@@ -185,11 +218,28 @@ function build(b,mat,floor,directions){
   for(const [i,a] of surfaces[b.i].entries()){
     for(let k=0;k<a.length;k+=9){
       const p=j=>V(a[k+j],a[k+j+1]+finish,a[k+j+2])
-      polygon([p(0),p(3),p(6)],[landing,[.88,.885,.892],[.211,.228,.151],[.16,.202,.102]][i],[0,3,4,4][i])
+      polygon([p(0),p(3),p(6)],[landing,[.690,.725,.735],[.211,.228,.151],[.16,.202,.102]][i],[0,3,4,4][i])
     }
   }
   const joints=new Map()
+  const planks=[[[38.589,-1.69],[60.381,-1.69],[60.381,1.49],[38.589,1.49]],[[53.675,-1.69],[53.472,-8.449],[56.646,-8.653],[56.855,-1.689]]]
+    .flatMap(q=>{const [a,b,c,d]=q.map(([x,z])=>({x,z}));return [[a,b,c],[a,c,d]]})
+  const paint=new Map(),framed=landingRails((p,c)=>{if(!paint.has(c))paint.set(c,new T.Color(c).toArray());polygon(p,paint.get(c),1)},(u,v,h)=>deck(u,v,h),onFloor(planks))
   function fence(poly,high=false,net=true){
+    if(high){
+      // 727-3・4。枠と握り棒は昇降口前と同じ。菱網は0.68mの横材まで。
+      framed(poly)
+      for(let i=1;net&&i<poly.length;i++){
+        const [s,t]=poly[i-1],[u,v]=poly[i],span=Math.hypot(u-s,v-t),height=.61,dx=.119
+        for(let k=-5;k*dx<span+height*.5;k++)for(const dir of [-1,1]){
+          const x=k*dx,a=clamp(-dir*2*x,0,height),z=clamp(dir*2*(span-x),0,height)
+          if(Math.abs(z-a)<.02)continue
+          const p=y=>{const f=(x+dir*y*.5)/span;return deck(s+(u-s)*f,t+(v-t)*f,y+.07)}
+          bar(p(a),p(z),.0033,.0033,steel)
+        }
+      }
+      return
+    }
     let prev
     for(const [u,v] of poly){
       const H=high?1.19:.79
@@ -221,13 +271,8 @@ function build(b,mat,floor,directions){
       prev=[u,v]
     }
   }
-  for(const vs of rows[b.i]){
-    const poly=vs.map(v=>[rail(b.i,v),v])
-    // 画像・点群ともに西南西と北の植栽枡端は折れた直角。
-    if(b.i===1)poly.splice(vs.indexOf(4.4)+1,0,[37.37,4.4])
-    if(b.i===3)poly.splice(1,0,[38.09,-8.7])
-    fence(poly)
-  }
+  // 植栽の際の柵は ext-r-rails.js が全周で1列に描く。ここは張り出した植え床の土だけ。
+  if(bedEdges[bedOf[b.i]])edgeSoil(bedEdges[bedOf[b.i]],(...q)=>polygon(q.map(([x,y,z])=>V((x-b.x)*b.c+(z-b.z)*b.s,y,(z-b.z)*b.c-(x-b.x)*b.s)),[.16,.202,.102],4))
   if(!b.i){
     // 実際の44三角形の上面に合わせる。左右の切欠きと外側のEV前を矩形で塞がない。
     const corners=[[38.589,-1.69],[53.255,-1.69],[53.255,1.49],[38.589,1.49]]
@@ -238,20 +283,14 @@ function build(b,mat,floor,directions){
     surface([[57.35,1.49],[60.381,1.49],[60.381,2.134],[57.35,2.134]])
     for(const side of [-1,1]){
       const v=-.1+1.33*side
-      const run=[[38.18,v],[39.38,v],[40.58,v],[41.78,v]]
-      fence(run)
+      // 入口の額縁と、41.78 までの低い手すりは ext-r-passages.js。
       const path=[[41.78,v],[42.98,v]]
       for(let j=1;j<=9;j++)path.push([42.98+1.175*j,v])
-      if(side>0)path.push([54.73,v],[55.9,v],[57.07,v],[58.21,v],[59.25,v],[60.18,v])
+      // 57.35〜60.38 は南東の階段の出口。元の網も、ここには無い。
+      if(side>0)path.push([54.73,v],[55.9,v],[57.25,v])
       else path.push([53.91,v],[53.874,-2.65],[53.838,-3.85],[53.802,-5.05],[53.766,-6.25],[53.73,-7.45])
       fence(path,true)
-      const z=-.1+side*1.59
-      // 入口斜材の金属見切り。開口は u=47.875 で上部の下面へ届く。
-      const low=deck(38.589,z,.015),high=V(47.875,15.68,z)
-      bar(low,high,.25,.086,edge,1)
-      bar(low.clone().add(V(0,.047,side*.105)),high.clone().add(V(0,.047,side*.105)),.035,.034,steel)
     }
-    bar(V(47.875,15.65,-1.69),V(47.875,15.65,1.49),.13,.18,edge,1)
     // RU-in03 の分岐から EV6 へ。乗場への通路を横切らない。
     fence([[56.55,-7.36],[56.59,-6.18],[57.12,-6.2]],true)
     fence([[57.18,-4.62],[56.63,-4.6],[56.66,-3.82],[56.69,-2.64],[56.73,-1.43],[57.84,-1.43],[59.01,-1.43],[60.18,-1.43],[60.18,-.1],[60.18,1.23]],true)
@@ -332,6 +371,19 @@ export function roofLinks(scene,light){
     lod.addLevel(mesh,0)
     lod.addLevel(new T.Group(),175,.1)
     group.add(lod)
+  }
+  // 降り口の外の8か所の、張り出した植え床の土。
+  {
+    const pos=[],up=[],tint=[],uv=[],id=[],ids=[]
+    for(const e of bedEdges.slice(4))edgeSoil(e,(...quad)=>{
+      const n=pos.length/3
+      for(const [x,y,z]of quad){pos.push(x,y,z);up.push(0,1,0);tint.push(.16,.202,.102);uv.push(x,z);id.push(4)}
+      ids.push(n,n+1,n+2,n,n+2,n+3)
+    })
+    const g=new T.BufferGeometry()
+    for(const [name,values,size]of [['position',pos,3],['normal',up,3],['color',tint,3],['uv',uv,2],['finishId',id,1]])g.setAttribute(name,new T.Float32BufferAttribute(values,size))
+    g.setIndex(ids);g.computeBoundingSphere()
+    const soil=new T.Mesh(g,mat);soil.name='屋上の植え床の縁の土';group.add(soil)
   }
   scene.add(group)
 }

@@ -1,5 +1,8 @@
+import {record,within} from './ext-l-ink.js'
 // NTTパビリオン E03。座標は各分棟の芯を基準にする。
+import {nttSurvey} from './ext-common-s-ntt.js'
 import * as T from './lib/three.module.min.js'
+import {nttEntrance} from './ext-i-ntt-entrance.js'
 import {unpack} from './data.js'
 import {pane} from './reflecting-pane.js'
 import {contacts} from './contacts.js'
@@ -58,7 +61,7 @@ function batch(){
   }
   return {pt,face,bar,quad,ids,finish}
 }
-function wing(desc,index){
+export function wing(desc,index){
   const [x,z,degree,ox,oz,h,H]=desc
   const a=degree*Math.PI/180,c=Math.cos(a),s=Math.sin(a)
   function space(u,y,v){
@@ -66,6 +69,14 @@ function wing(desc,index){
   }
   // 正面、右、背面、左の順。wは正面から見た横方向、dは外向き。
   function panel(f){
+    // 4は正面と右の間を斜めに切る角。上空の写真では、幕が正面の端から角の半分まで回り込む。
+    if(f===4){
+      const A=panel(0),B=panel(1),a=A.edge(9),b=B.edge(-9),L=Math.hypot(b.x-a.x,b.z-a.z),X=(b.x-a.x)/L,Z=(b.z-a.z)/L
+      const pos=(w,y,d=0)=>V(a.x+X*w-Z*d,y,a.z+Z*w+X*d),out=(a.x-x)*-Z+(a.z-z)*X>0?1:-1
+      const high=w=>a.y+(b.y-a.y)*w/L
+      const turn=(w,y,d=0)=>pos(w,y,d*out)
+      return {pos:turn,profile:()=>0,high,edge:(w,y=high(w))=>turn(w,y,0)}
+    }
     const l=[1,0,-1,0][f],r=[0,1,0,-1][f]
     const pos=(w,y,d=h)=>space(w*l+r*d,y,d*l-r*w)
     const extent=index===1?(f<2?13.26:11.79):0
@@ -84,6 +95,8 @@ function wing(desc,index){
 function structure(o,plain,detail,signs,rig){
   const {space:p,h,H,panel,index:j}=o
   plain.quad(p(-h,H,-h),p(-h,H,h),p(h,H,h),p(h,H,-h),0xdeddd7)
+  crown(o,plain,detail)
+  if(j===2)nttEntrance(o,plain,detail,signs,l=>{const v=l.map(q=>q.map(([x,y])=>new T.Vector2(x,y)));return T.ShapeUtils.triangulateShape(v[0],v.slice(1))},chiffon)
   const ends=[]
   for(let f=0;f<4;f++){
     const {pos,edge}=panel(f)
@@ -139,6 +152,36 @@ function structure(o,plain,detail,signs,rig){
         rig.line(pool,pool,[.98,1.82,2.28],1.13,.36,1)
       }
     }
+  }
+}
+// 屋根の縁。白い膜の立ち上がり（高さ1.0m、厚さ0.43m）の内側に、膜の屋根が一段低く入る。縁に沿って灯具が並び、管でつながる。
+// 設計者側の上空の写真（2024年12月〜2025年3月）の撮影位置を、幕の角と棟の角8点から解いて測った。灯具の間隔は約2.4m。
+// 北の棟は写真で縁の一部しか見えず、灯具は同じ間隔とみなした（推定）。
+export const RIM=1,lampsAt=h=>h<9?[-6.1,-3.66,-1.22,1.22,3.66,6.1]:[-3,-2,-1,0,1,2,3].map(k=>k*(h-.53)/4)
+function crown(o,plain,detail){
+  const {h,H}=o,top=H+RIM,i=h-.43,m=h-.53,wall=0xe2e0da,grey=0x8f9194,dark=0x55585c
+  const lamp=(at,w)=>{
+    plain.bar(at(w,H,m),at(w,top+.78,m),.055,grey,4)
+    const box=(a,b,y0,y1,d0,d1,c)=>{
+      detail.quad(at(a,y0,d1),at(b,y0,d1),at(b,y1,d1),at(a,y1,d1),c)
+      detail.quad(at(b,y0,d0),at(a,y0,d0),at(a,y1,d0),at(b,y1,d0),c)
+      detail.quad(at(b,y0,d1),at(b,y0,d0),at(b,y1,d0),at(b,y1,d1),c)
+      detail.quad(at(a,y0,d0),at(a,y0,d1),at(a,y1,d1),at(a,y1,d0),c)
+      detail.quad(at(a,y1,d1),at(b,y1,d1),at(b,y1,d0),at(a,y1,d0),c)
+    }
+    box(w-.17,w+.17,top+.76,top+1,m-.13,m+.13,grey)
+    for(let k=0;k<3;k++)box(w-.13,w+.13,top+.50+k*.08,top+.535+k*.08,m+.05,m+.2,dark)
+  }
+  for(let f=0;f<4;f++){
+    const at=o.panel(f).pos
+    plain.quad(at(-h,H,h),at(h,H,h),at(h,top,h),at(-h,top,h),wall)
+    plain.quad(at(-h,top,h),at(h,top,h),at(i,top,i),at(-i,top,i),0xe8e7e2)
+    plain.quad(at(i,H,i),at(-i,H,i),at(-i,top,i),at(i,top,i),wall)
+    // 立ち上がりの膜を受ける縦の骨
+    for(let k=0;k<=6;k++)detail.bar(at(-h+h*k/3,H,h+.004),at(-h+h*k/3,top,h+.004),.016,0xf2f1ed,4)
+    plain.bar(at(-m,top+.68,m),at(m,top+.68,m),.024,grey,5)
+    for(const w of lampsAt(h))lamp(at,w)
+    lamp(at,m)
   }
 }
 function lettering(pos,detail,letters){
@@ -296,39 +339,32 @@ function border(o,[f,start,clusters],detail){
     detail.bar(base(a,1.15),base(b,1.15),.021,0x594733,4)
   }
   for(const [u,v,x,z,h]of clusters){
-    const p=pos(u*.01,.028,v*.01),q=pos(x*.01,h*.01,z*.01)
-    const t=Math.atan2(z-v,x-u)
-    detail.bar(p,q,.006,0x514732,3)
-    for(let n=0;n<7;n++){
-      const d=t+n*2.4
-      const root=p.clone().lerp(q,.28+.113*n)
-      const dir=V(Math.cos(d),.53,Math.sin(d))
-      const side=V(-dir.z,0,dir.x).multiplyScalar(.029)
-      const mid=root.clone().addScaledVector(dir,.063)
-      const end=root.clone().addScaledVector(dir,.122)
-      const c=n>4?0x79833e:0x4c5e2a
-      detail.quad(root,mid.clone().add(side),end,mid.clone().sub(side),c,-1)
-    }
+    const p=pos((u+x)*.005,0,(v+z)*.005);nttSurvey.push([p.x,p.z,h*.01])
   }
 }
-const spans=[
+export const spans=[
   // 棟、面、始端、終端、下端。幕が無い開口とワイヤーだけの側を残す。
   [0,0,-9,9,.285],[0,3,-4.5,9,.285],
   [1,0,-11.79,-4.72,.285],[1,0,-4.72,13.26,3.75],
   [1,1,-13.26,.32,3.75],
-  [2,0,-9,-6.3,2.59],[2,0,-6.3,9,.285],[2,1,-9,8.82,.285]
+  [2,0,-9,-6.3,2.59],[2,0,-6.3,9,.285],[2,1,-9,8.82,.285],
+  // 正面と右の間の角。幕は半分まで、残りは開いて中の色が見える。
+  [0,4,0,2.23,.285],[2,4,0,2.23,.285]
 ]
-function sheetGrid(o,span){
+// 幕は柱ごとの約0.9mで1枚。両端が柱から3.5cm離れ、その隙間から中の色が見える。角は約0.74m。
+export const GAP=.035,bays=(f,wide)=>f>3?3:Math.round(wide/.90)
+export function sheetGrid(o,span){
   const [j,f,start,end,low]=span,{edge,profile,high,pos}=o.panel(f)
-  const wide=end-start,n=Math.round(wide/.15),du=wide/n
+  const wide=end-start,major=bays(f,wide),n=major*6,du=wide/n,bay=wide/major
+  // 小片の横の端。柱のところに隙間を空け、残りを6等分する。
+  const cut=(i,right)=>{const b=Math.floor(i/6);return start+b*bay+GAP+(bay-2*GAP)*(i-6*b+right)/6}
   const rows=Math.round((high(0)-low)/.18)
   const at=(w,i,d=0)=>pos(w,low+(high(w)-low)*i/rows,profile(w)+d)
-  return {j,f,start,end,low,edge,profile,pos,wide,n,du,rows,at}
+  return {j,f,start,end,low,edge,profile,pos,wide,n,du,rows,at,major,cut}
 }
 function skin(o,span,far,frame,detail,rig){
-  const {start,end,low,edge,profile,pos,wide,rows,at}=sheetGrid(o,span)
-  const major=Math.round(wide/.90)
-  if(low<1)for(const w of start<0&&end>0?[start,0]:[start]){
+  const {f,start,end,low,edge,profile,pos,wide,rows,at,major}=sheetGrid(o,span)
+  if(low<1&&f<4)for(const w of start<0&&end>0?[start,0]:[start]){
     const a=w,b=w<0&&end>0?0:end
     const on=x=>pos(x,.21,profile(x)+.13).toArray()
     rig.line(on(a),on(b),[2.21,1.87,1.57],1.64,.41)
@@ -336,6 +372,8 @@ function skin(o,span,far,frame,detail,rig){
   for(let i=0;i<=major;i++){
     const x=start+wide*i/major
     frame.bar(at(x,0),edge(x),.018,0xbebbb6,5)
+    // 柱の先は幕の上へ約0.42m突き出る（実写148-2、158-3、設計者側の近接の写真）。
+    detail.bar(edge(x),edge(x).add(V(0,.42,0)),.009,0xbebbb6,4)
     if(i>0){
       const l=start+wide*(i-1)/major
       frame.bar(edge(l),edge(x),.014,steel)
@@ -350,10 +388,10 @@ function skin(o,span,far,frame,detail,rig){
   }
 }
 function fill(grid,pt,indices,dynamic,clips,first,last){
-  const {j,f,start,du,rows,at}=grid
-  // 一辺をワイヤーにとめた銀色の小片。下辺の頂点だけに追跡した差分を加える。
+  const {j,f,start,rows,at,cut}=grid
+  // 一辺をワイヤーにとめた銀色の小片。下の辺は外へ約2.5〜6.5cm浮く。下辺の頂点だけに追跡した差分を加える。
   for(let i=first;i<last;i++){
-    const w=start+i*du,r=w+du
+    const w=cut(i,0),r=cut(i,1)
     for(let k=0;k<rows;k++){
       const mid=(w+r)/2
       const y=at(mid,k+.5).y
@@ -361,7 +399,7 @@ function fill(grid,pt,indices,dynamic,clips,first,last){
       const b=pt(at(r,k+1),0xc0bfbc,1,0)
       // 一律の法線による帯状の反射を抑える。撮影時の折れは未詳。縁のずれは追跡した変位の規模内。
       const phase=13*i+17.3*k+22*f+2.3*j
-      const curl=.008*Math.sin(phase*1.7),fall=.017+.008*Math.cos(phase*3.27)
+      const curl=.008*Math.sin(phase*1.7),fall=.045+.020*Math.cos(phase*3.27)
       const c=pt(at(r,k+.033,fall+curl),0xb7b5b3,1,1)
       const d=pt(at(w,k+.033,fall-curl),0xb7b5b3,0,1)
       const e=pt(at(mid,k+.42,.012+fall*.54+curl*.6),0xbab8b5,.5,.52)
@@ -493,11 +531,15 @@ function textile(light,local,detail){
       fine=wire.x+wire.y-wire.x*wire.y;
       `:''}
       float shine=pow(sat(dot(R,sun)),49.);
-      vec3 day=col*(.39+.26*light)+color*(.41+.19*fr)+vec3(.36,.348,.308)*shine;
+      // 映り込みは布の目で散って色が薄まる（実写148-2・158-3、設計者側の上空002とも灰色）。
+      vec3 cloth=mix(color,vec3(dot(color,vec3(.2126,.7152,.0722))),.8);
+      vec3 day=col*(.56+.28*light)+cloth*(.42+.19*fr)+vec3(.36,.348,.308)*shine;
       vec3 nightFabric=color*.46+col*vec3(.34,.311,.286)*lamp+vec3(.065,.064,.067);
       vec3 result=mix(day,nightFabric,power);
       result+=fine*mix(vec3(.142),vec3(.81,.81,.757)*(.39+1.06*lamp),power);
-      float opacity=min(.93,.56+.12*fr+.31*fine+.07*power);
+      // 布はほぼ透けない。中の色は柱の隙間と、小片の浮いた下から見える。夜は中の灯りが少し透ける。
+      // 離れた形は隙間を1枚に平均した値。
+      float opacity=min(.96,mix(${detail?'.86':'.79'},${detail?'.72':'.66'},power)+.06*fr+.10*fine);
       gl_FragColor=vec4(haze(result,P),opacity);
     }`
   })
@@ -522,7 +564,7 @@ const east=stand(430.029,-144.803,-.757,3.19,.148)
 function nttPrinting(){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=768
-  const ctx=canvas.getContext('2d')
+  const ctx=record(canvas)
   // 上半分はすりガラス状の横長表示。上縁に向かって背後の緑と列の帯が透ける。
   const frost=ctx.createLinearGradient(0,0,0,484)
   frost.addColorStop(0,'rgba(174,219,235,.056)')
@@ -640,7 +682,7 @@ function nttSigns(scene,group,light,mobile,body,detail){
   ink.visible=false
   return p=>{
     const close=Math.min((p.x-west.x)**2+(p.z-west.z)**2,(p.x-east.x)**2+(p.z-east.z)**2)+p.y**2<220**2
-    if(close&&!material.uniforms.printNTT.value)material.uniforms.printNTT.value=nttPrinting()
+    if(close&&!material.uniforms.printNTT.value){const t=material.uniforms.printNTT.value=nttPrinting();within(material,'printNTT',t.image,{flip:t.flipY})}
     ink.visible=close
   }
 }
@@ -753,6 +795,11 @@ export async function ntt(renderer,scene,light,low,mobile){
       if(Math.max(Math.abs(u),Math.abs(v))<o.h+.62)return true
       for(const [j,f,a,b,low] of spans){
         if(j!==o.index||low>1.91)continue
+        if(f===4){
+          const A=o.panel(4).edge(a),B=o.panel(4).edge(b),t=T.MathUtils.clamp(((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/((b-a)**2),0,1)
+          if(Math.hypot(x-A.x-t*(B.x-A.x),z-A.z-t*(B.z-A.z))<.21)return true
+          continue
+        }
         const w=f===0?u:f===1?-v:v
         const d=f===0?v:f===1?u:-u
         if(w<a-.2||w>b+.2)continue

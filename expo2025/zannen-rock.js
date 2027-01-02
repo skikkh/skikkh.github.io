@@ -274,7 +274,7 @@ function gravel(step,fine){
     if(y===null)y=level(Math.round(i),Math.round(j))
     if(y===null){id.set(key,-1);return -1}
     if(fine&&y>.01)y+=.011*noise(x*5.1,3,z*5.1)
-    const s=.96+.07*fbm(x*.9,1,z*.9);p.push(x,y,z);col.push(.735*s,.757*s,.842*s);id.set(key,p.length/3-1);return p.length/3-1
+    const s=.96+.07*fbm(x*.9,1,z*.9);p.push(x,y,z);col.push(.715*s,.690*s,.700*s);id.set(key,p.length/3-1);return p.length/3-1
   }
   for(let j=0;j+step<bank.d;j+=step)for(let i=0;i+step<bank.w;i+=step){
     const q=[vertex(i,j),vertex(i+step,j),vertex(i,j+step),vertex(i+step,j+step)]
@@ -292,7 +292,7 @@ function chips(){
     const b=p.length/3,t=rnd()*6.283,s=.80+.32*rnd(),c=Math.cos(t),q=Math.sin(t),w=[.75+.5*rnd(),.55+.35*rnd(),.75+.5*rnd()]
     for(const [a,e,f]of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
       const u=(a+.35*(rnd()-.5))*r*w[0],v=(e+.35*(rnd()-.5))*r*w[1],h=(f+.35*(rnd()-.5))*r*w[2]
-      p.push(x+u*c-h*q,y+v,z+u*q+h*c);col.push(.745*s,.763*s,.845*s)
+      p.push(x+u*c-h*q,y+v,z+u*q+h*c);col.push(.725*s,.696*s,.703*s)
     }
     for(const [i,j,k]of [[0,2,4],[4,2,1],[1,2,5],[5,2,0],[4,3,0],[1,3,4],[5,3,1],[0,3,5]])faces.push(b+i,b+k,b+j)
   }
@@ -311,9 +311,9 @@ function concrete(){
   for(const loop of [
     [[-229.16,73.73],[-227.65,73.80],[-226.05,74.14],[-225.76,74.86],[-224.5,78.6],[-225.15,80.16],[-229.88,83.78],[-230.54,85.5],[-231.02,87.28],[-231.96,86.88],[-231.62,82.73],[-230.21,77.54],[-230.0,75.0]],
     [[-234.25,77.05],[-232.98,76.79],[-234.38,81.98],[-235.15,82.10],[-235.40,81.05],[-235.42,80.26],[-235.38,79.48],[-234.98,78.30]],
-    [[-227.58,86.78],[-222.85,83.17],[-222.03,84.26],[-226.80,88.01]]]){
+    [[-227.58,86.78],[-222.85,83.17],[-222.00,84.20],[-222.60,85.15],[-223.30,86.00],[-225.00,87.30],[-226.90,88.10]]]){
     const b=p.length/3,flat=loop.map(([x,z])=>new T.Vector2(x,-z)),turned=T.ShapeUtils.isClockWise(flat)?[...loop].reverse():loop
-    for(const [x,z]of turned){p.push(x,.012,z);col.push(.70,.695,.69)}
+    for(const [x,z]of turned){p.push(x,.012,z);col.push(.558,.546,.547)}
     for(const f of T.ShapeUtils.triangulateShape(turned.map(([x,z])=>new T.Vector2(x,-z)),[]))faces.push(b+f[0],b+f[1],b+f[2])
   }
   return {p:Float32Array.from(p),col:Float32Array.from(col),faces}
@@ -471,13 +471,13 @@ const granite=`
     if(dist<40.)n=normalize(abs(det)*n-(det<0.?-1.:1.)*(dFdx(h)*r1+dFdy(h)*r2)*(1.-smoothstep(22.,40.,dist)));
     float hollow=clamp((.42*skin.z*mid*v1+.80*skin.z*fine*v2+mix(.80,.85,skin.z)*pit*v3)*skin.y,-.5,.5);
     base=tone*(1.+.24*skin.z*big)*(1.+.50*hollow);
-    base*=1.-skin.x*strong*.74*smoothstep(.135,.27,-mica);
+    base*=1.-skin.x*strong*mix(.62,.26,smoothstep(3.,9.,dist))*smoothstep(.135,.27,-mica);
     base*=1.+skin.x*strong*.24*smoothstep(.02,.26,mica)+.24*strong*felt;
     base*=1.-.66*gap;
-    base=max(base*vec3(1.08,1.,1.055),vec3(.012));
+    base=max(base*vec3(.985,.895,.883),vec3(.012));
     gloss=.022;
   }`
-// 青みのある灰白の砕石。約20mmの角ばった粒を前後に重ね、下になった粒の際だけを暗くする。
+// 白に近い灰の砕石。床との色の比を、協会の360度実写886（夕方の日陰）と来場者の写真（曇りの昼）の2台に合わせた。青みは写真の空の色なので入れない。約20mmの角ばった粒を前後に重ね、下になった粒の際だけを暗くする。
 const pebble=`
   {
     vec3 smoothN=normalize(toolNormal);smoothN*=dot(smoothN,n)<0.?-1.:1.;n=smoothN;
@@ -486,7 +486,7 @@ const pebble=`
     vec2 s=q.xz+n.xz*q.y*1.2;
     float grain1=rkGrain(vec3(s.x,q.y,s.y),clamp(.72/pix,6.,75.)),grain2=rkNoise(vec3(s.x,q.y,s.y)*7.);
     vec3 tone=col*.93*(1.+.16*rkNoise(q*1.3)+.20*grain2);
-    vec3 far=tone*(1.+.80*grain1)*(1.-.42*smoothstep(.07,.30,-grain1));
+    vec3 far=tone*(1.+.34*grain1)*(1.-.12*smoothstep(.07,.30,-grain1));
     base=far;
     vec3 rough=vec3(grain1,0.,grain2)*.55;
     if(near>0.){
@@ -559,13 +559,13 @@ export function rockGarden(scene,light){
   }
   const mesh=(parts,mat,name)=>{const m=new T.Mesh(geometry(parts),mat);m.name=name;m.castShadow=m.receiveShadow=true;group.add(m);return m}
   const names=Object.keys(rocks)
-  const far=[mesh(names.map(n=>whole(stone(n,32,20,false))),skinOf(),'石・遠景'),mesh([gravel(4,false)],bed,'砕石・遠景')]
+  const far=[mesh(names.map(n=>whole(stone(n,32,20,false))),skinOf(),'石・遠景'),mesh([gravel(4,false)],bed,'砕石・遠景'),mesh([concrete()],Object.assign(make(paving),{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}),'園路のコンクリート・遠景')]
   if(removed)mesh([timber()],wood,'屋根と受け材')
   scene.add(group)
   // 近づいた最初の一度だけ、割れ肌と矢穴のある面を作る。1フレームに使う時間は約10msまで。
   const queue=[...names.map(n=>function*(){const small=n==='F'||n==='G',g=yield*stone(n,small?96:128,small?52:90,true);yield;return mesh([g],skinOf(n),'石'+n)}),
-    function*(){return mesh([gravel(1,true)],bed,'砕石')},function*(){return mesh([chips()],bed,'砕石の粒')},function*(){return mesh([concrete()],make(paving),'園路のコンクリート')}]
-  let work=null,refreshed=false
+    function*(){return mesh([gravel(1,true)],bed,'砕石')},function*(){return mesh([chips()],bed,'砕石の粒')}]
+  let work=null,refreshed=false,path=null
   const near=[]
   return {group,removed,names,
     update(p){
@@ -573,6 +573,8 @@ export function rockGarden(scene,light){
       const staying=refreshed&&group.visible
       group.visible=d<430
       if(!group.visible)return
+      // 戸の前の通路は、石の細部より先に、離れた所や真上からも見えるようにする。地面のすぐ上の面なので奥行きは書かない。
+      if(!path&&d<160){path=mesh([concrete()],make(paving),'園路のコンクリート');path.castShadow=false;Object.assign(path.material,{depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});path.renderOrder=.5}
       if(d<46&&(work||queue.length)){
         const from=performance.now()
         do{work??=queue.shift()();const s=work.next();if(s.done){s.value.visible=false;near.push(s.value);work=null;break}}while(performance.now()-from<10)

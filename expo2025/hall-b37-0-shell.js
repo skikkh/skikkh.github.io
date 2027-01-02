@@ -34,6 +34,8 @@ function closed(t){
 }
 // 描き足し済みの扉のうち、左右の縦枠と上枠を残して板・中央の縦材・横框・引手を外す。
 function shut(t){
+ // テラスニチレイの欄間の暗い板と細い字。光る字（ext-g-nichirei-sign.js）に替える。
+ if(all(t,q=>q[0]>-11.70&&q[0]<-9.93&&q[1]>2.40&&q[1]<3&&q[2]>6.815&&q[2]<6.90))return true
  return SHOPS.some(({c,w})=>{
   const l=c-w/2,r=c+w/2
   if(!all(t,([u,y,d])=>u>l-.06&&u<r+.06&&y>-.05&&y<2.365&&d>6.79&&d<7.08))return false
@@ -42,7 +44,7 @@ function shut(t){
  })
 }
 // 会場共通の材質で描く金属の枠と扉。builder は棟の座標(s=u)で使う。
-const silver=M(0xa6a4a3),bright=M(0xbcb9b6),pull=M(0x34353a),black=M(0x24252a)
+const silver=M(0xaaa59d),bright=M(0xaaa59d),pull=M(0x34353a),black=M(0x24252a)
 export function frames(A,mobile){
  const side=(u,from,to,n)=>{
   const step=(to-from)/n

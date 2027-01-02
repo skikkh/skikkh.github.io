@@ -5,17 +5,9 @@ import {serviceKit,frame,line} from './service-kit.js'
 import {rows} from './service-marks.js'
 import {westFront} from './family-centres.js'
 import {westInfo} from './visitor-west-info.js'
+import {childMark,childSize} from './ext-w-child-mark.js'
+import {place} from './ext-west-shades.js'
 const TAU=2*Math.PI,{cos,sin,PI}=Math
-// 枠の原点は正面の窓の面。u は family-centres.js と同じで、右の翼の外壁は z=-9.08。
-export const place=[-504.5403,-226.1921,.831954,.554844]
-// 長椅子の中心 u,z と長手の向き。壁沿い8台と、傘のまわり11台。
-export const benches=[
-  [-16,.62,0],[-13.4,.62,0],[-10.55,.62,0],[-8.7,.62,0],[-5.6,.62,0],[-3.3,.7,0],[-1.45,.6,0],[.8,.6,0],
-  [-11.3,6.5,0],[-11,4.95,0],[-13.4,4.4,1.5],[-9.55,5.3,1.6],[-8.2,6.6,-.05],
-  [-6.55,5.2,1.55],[-5.35,3.3,0],[-3.15,4.8,1.6],[-1.5,4.3,1.65],[-.6,6,-.05],[.95,4.9,1.5]
-]
-// 傘の台座の中心 u,z と一辺。閉じた傘、開いた傘2基、四連の傘。
-export const stands=[[-11.6,4,1.16,0],[-5.6,4.3,1.16,0],[.04,4.2,1.16,0],[16.3,-3.3,1.2,.15]]
 export const tent=[9.2,12.2,-6.35,-.5]
 const pane=(l,w)=>Array.from({length:l.length-1},(_,i)=>[l[i]+w,l[i+1]-w])
 const bays=[
@@ -38,20 +30,16 @@ function prints(b){
   // 窓に1枚ずつ貼った手作りの見出し。
   const big=(w,h,t,hex,s)=>b.cell(w,h,c=>{c.fillStyle='#dadde0';c.fillRect(0,0,w,h);line(c,t,w/2,h*.53,s,hex,{weight:400,width:w*.94})},.8)
   C.ver=big(540,200,'Ver 2','#6d6064',170);C.a=big(432,280,'公式','#a3384c',190);C.b=big(590,265,'MAP','#8f3a52',240);C.c=big(462,280,'販売','#a3384c',200);C.d=big(570,218,'200円','#6f858f',185)
-  // 白い印。上の丸に絵、下に小さな丸3つ、右に縦書きの名称、左は判読できない細い列。
+  // 白い印。上の丸に絵、下に小さな丸3つ、右に縦書きの名称。左の英字は判読できないので入れない（未確認）。
   const mark=(name,draw)=>b.cell(360,1370,c=>{
     const disc=(x,y,r)=>{c.fillStyle=white;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.fillStyle=c.strokeStyle=ink}
     disc(180,178,172);draw(c)
-    for(const [x,y]of [[92,452],[268,452],[268,636]]){disc(x,y,84);c.beginPath();c.ellipse(x,y,34,42,0,0,TAU);c.fill()}
+    for(const [x,y]of [[92,452],[268,452],[268,636]])disc(x,y,84)
     const n=[...name],p=580/n.length
     n.forEach((t,i)=>{const y=750+p*(i+.5);if('ー／'.includes(t)){c.save();c.translate(268,y);c.rotate(PI/2);line(c,t,0,0,Math.min(82,p*1.08),white,{weight:600});c.restore()}else line(c,t,268,y,Math.min(82,p*1.08),white,{weight:600})})
-    c.save();c.translate(170,752);c.rotate(PI/2);rows(c,0,0,560,1,1,{t:20,color:white});c.restore()
   },.5)
   C.info=mark('サービス施設',c=>{c.beginPath();c.arc(180,96,27,0,TAU);c.fill();c.fillRect(142,144,64,22);c.fillRect(158,144,48,122);c.fillRect(134,258,94,22)})
-  C.child=mark('迷子／ベビーセンター',c=>{
-    c.beginPath();c.arc(180,104,30,0,TAU);c.fill();c.lineCap='round';c.lineWidth=26;c.beginPath();c.moveTo(166,158);c.lineTo(112,214);c.moveTo(194,158);c.lineTo(248,214);c.stroke()
-    c.beginPath();c.moveTo(150,142);c.lineTo(210,142);c.lineTo(244,268);c.lineTo(116,268);c.closePath();c.fill();c.fillRect(148,262,24,44);c.fillRect(188,262,24,44)
-  })
+  C.child=b.cell(...childSize,childMark,.7)
   C.badge=sheet(445,298,(c,w)=>{c.fillStyle='#5b6266';c.fillRect(205,52,42,62);c.fillRect(190,70,76,18);rows(c,70,168,300,1,1,{t:10});rows(c,96,214,250,1,1,{t:7})})
   C.torn=sheet(445,300,(c,w,h)=>{c.fillStyle='#b7ccd2';c.fillRect(0,0,w,h*.42);rows(c,60,92,290,2,30,{t:9,color:'#6b7e88'});rows(c,60,184,320,3,28,{t:6})})
   C.icons=sheet(317,214,(c)=>{c.fillStyle='#4a4f52';for(const [x,y]of [[92,48],[186,48],[92,130],[186,130]]){c.fillRect(x,y,46,46);c.fillStyle=paper;c.fillRect(x+16,y+14,14,18);c.fillStyle='#4a4f52'}})
@@ -74,61 +62,6 @@ function room(b,l,r,depth,hex,day,night){
   q.slab(l,r,.02,-depth,-.12,0x6f7072);q.slab(l,r,2.66,-depth,-.12,0x8d8d8c)
 }
 // 膜1枚。中央が高く、角と辺の中ほどへ下がる。表と裏で色を分ける。
-function sail(b,u,z,a,half,top,corner,mid,cap=.16){
-  const {skin:s,P}=b,at=(x,y,h)=>P(u+cos(a)*x-sin(a)*y,h,z+sin(a)*x+cos(a)*y),n=8,ring=[]
-  for(let i=0;i<n;i++){const x=Math.round(cos(i*PI/4)),y=Math.round(sin(i*PI/4));ring.push([x,y,i%2?corner:mid])}
-  for(let i=0;i<n;i++){
-    const [x,y,h]=ring[i],[p,q,k]=ring[(i+1)%n],c=cap/half
-    // 骨と骨の間はわずかにたるむ。
-    const bend=(x+p)/2*.5*half,by=(y+q)/2*.5*half,m=(top+(h+k)/2)/2-.035
-    for(const [d,hex]of [[0,0xe9ebee],[-.014,0xc9c4c0]]){
-      const A=at(x*c*half,y*c*half,top+d),B=at(p*c*half,q*c*half,top+d),D=at(x*half,y*half,h+d),E=at(p*half,q*half,k+d),M=at(bend,by,m+d)
-      const t=(e,f)=>d?s.quad(f,e,M,M,hex):s.quad(e,f,M,M,hex)
-      t(B,A);t(A,D);t(D,E);t(E,B)
-    }
-  }
-  s.quad(at(-cap,cap,top+.05),at(cap,cap,top+.05),at(cap,-cap,top+.05),at(-cap,-cap,top+.05),0xf0f1f3)
-  for(let i=0;i<n;i++){const [x,y]=ring[i],[p,q]=ring[(i+1)%n];s.quad(at(x*cap,y*cap,top),at(p*cap,q*cap,top),at(p*cap,q*cap,top+.05),at(x*cap,y*cap,top+.05),0xdcdde0)}
-  return {at,ring}
-}
-function ribs(b,u,z,hub,tip,{at,ring},half,top,r=.016){
-  const {skin:s}=b,L=(x,y,h)=>{const a=at(x,y,h),d=[a[0]-b.O[0],a[2]-b.O[1]];return [d[0]*b.R[0]+d[1]*b.R[1],h,d[0]*b.F[0]+d[1]*b.F[1]]}
-  for(const [x,y,h]of ring){
-    const e=(k,d=.05)=>L(x*half*k,y*half*k,top+(h-top)*k-d)
-    s.tube([L(x*.1,y*.1,top-.05),e(.985,.035)],r,0x202025,5);s.tube([L(x*.06,y*.06,hub),e(tip)],r*.8,0x202025,5)
-  }
-}
-function base(b,[u,z,w,a]){
-  const {skin:s}=b,h=w/4
-  for(const i of [-1,1])for(const j of [-1,1])s.turned(u+cos(a)*i*h-sin(a)*j*h,z+sin(a)*i*h+cos(a)*j*h,w/2-.02,w/2-.02,.03,.35,a,0x232327)
-  s.turned(u,z,w-.1,w-.1,.35,.362,a,0x2b2b30);s.turned(u,z+w/2+.004,.12,.012,.12,.2,a,0xb9bbc0)
-}
-function canopies(b){
-  const {skin:s}=b,[shut,left,right,four]=stands,post=0x1d1d22
-  for(const k of stands)base(b,k)
-  // 閉じた傘。絞った布のひだと、紐で留めた裾。
-  {
-    const [u,z]=shut;s.tube([[u,.3,z],[u,3.9,z]],.055,post,10)
-    const n=14,ring=(y,r,f)=>Array.from({length:n},(_,i)=>{const t=i*TAU/n,q=r*(1+(i%2?f:-f));return [u+q*cos(t),y+(y<1.6?.13*sin(i*2.3):0),z+q*sin(t)]})
-    const levels=[[1.32,.24,.3],[1.62,.17,.2],[2.1,.33,.16],[2.3,.32,.14],[3.2,.24,.12],[3.86,.11,.05],[3.95,.02,0]].map(v=>ring(...v))
-    for(let j=1;j<levels.length;j++)for(let i=0;i<n;i++){const e=(i+1)%n,P=q=>b.P(...q);s.quad(P(levels[j-1][e]),P(levels[j-1][i]),P(levels[j][i]),P(levels[j][e]),i%2?0xe2ddda:0xcfc8c4)}
-    s.lathe(u,z,[[.05,3.92],[.06,4.0],[.001,4.06]],0xc9c6c4,8)
-  }
-  // 開いた傘2基。左右の角の高さの見え方から、向きと一辺を求めた。
-  for(const [k,a]of [[left,.105],[right,-.244]]){
-    const [u,z]=k,f=sail(b,u,z,a,2.33,3.14,2.56,2.68);s.tube([[u,.3,z],[u,3.08,z]],.055,post,12);ribs(b,u,z,2.16,.52,f,2.33,3.12);s.lathe(u,z,[[.055,2.05],[.1,2.08],[.1,2.2],[.055,2.23]],post,10)
-    s.box(u-.02,u+.02,.72,.98,z+.055,z+.062,0xc6c9ce)
-  }
-  // 四連の傘。中央の太い柱から4本の腕が斜めに上がり、小さな膜を1枚ずつ支える。
-  {
-    const [u,z,,a]=four,at=(x,y)=>[u+cos(a)*x-sin(a)*y,z+sin(a)*x+cos(a)*y];s.tube([[u,.3,z],[u,2.44,z]],.07,post,12);s.lathe(u,z,[[.07,2.02],[.12,2.06],[.12,2.42],[.03,2.46]],post,12)
-    for(const i of [-1,1])for(const j of [-1,1]){
-      const [p,q]=at(1.53*i,1.53*j),[v,w]=at(.62*i,.62*j),[g,h]=at(1.15*i,1.15*j)
-      s.tube([[u,2.36,z],[v,2.38,w],[g,2.3,h],[p,2.36,q]],.036,post,6);s.tube([[p,2.3,q],[p,2.92,q]],.024,post,6)
-      const f=sail(b,p,q,a,1.5,2.9,2.3,2.38,.12);ribs(b,p,q,2.4,.5,f,1.5,2.88,.011)
-    }
-  }
-}
 function marquee(b){
   const {skin:s,P}=b,[l,r,k,f]=tent,white=0xe4e5e9,top=2.02,peak=3.06,m=(l+r)/2,d=1.45
   const q=(...p)=>s.quad(...p.map(v=>P(...v)),0xe9eaee)
@@ -182,7 +115,7 @@ export function familyWest(meshes,light,mobile){
   print(C.ban,[6.319,6.537,1.54,1.966,-.045],inside);print(C.torn,[6.54,6.955,1.59,1.865,-.044],inside)
   print(C.stack,[-17.62,-17.127,1.21,2.02,-.045],inside);print(C.long,[-16.657,-16.193,1.135,2.02,-.045],inside);print(C.long,[-12.24,-11.768,1.104,2.02,-.045],inside)
   print(C.sheets,[-26.33,-25.36,1.077,2.01,-.045],inside)
-  on(1,.92);print(C.child,[7.587,7.927,.65,1.945,-.024]);print(C.info,[-21.275,-20.935,.65,1.945,-.024])
+  on(1,.92);print(C.child,[7.587,7.927,.301,1.945,-.024]);print(C.info,[-21.275,-20.935,.65,1.945,-.024])
   // 外壁の盤、縦の灯、読取り器、床ぎわの見切り。
   on(.9,.55);print(C.plate,[-20.389,-19.581,1.098,1.594,.045]);s.box(-20.394,-19.576,1.093,1.599,0,.043,0x111318);s.box(-18.74,-18.64,1.145,1.232,0,.03,0xb9bcc2)
   on(1.02,1.55,2);for(const u of [-19.41,.283]){q.box(u-.07,u+.07,1.82,2.42,.03,.1,0xf2f5f7);s.box(u-.04,u+.04,1.84,2.4,0,.03,0x8b8e93)}
@@ -197,13 +130,16 @@ export function familyWest(meshes,light,mobile){
   on(1.0,1.6,2);q.box(19.566,20.182,2.567,2.679,W+.02,W+.1,0xf4f6f7);s.box(9,19.24,.0,.1,W,W+.02,0x26272a);s.box(21.62,28.44,.0,.1,W,W+.02,0x26272a)
   // 棟の右の側面に貼られた白い紙。
   on(.9,.5);print(C.memo,[b.P(8.685,1.311,-.08),b.P(8.685,1.311,-.6),b.P(8.685,1.674,-.6),b.P(8.685,1.674,-.08)])
-  benches.forEach((v,i)=>plank(s,v,i<8))
-  canopies(b);marquee(b)
+  // 長椅子と傘は ext-west-shades.js が置く。離れても消えない。
+  marquee(b)
   // 左の側面の窓。室内を通して反対側が見える。
   const [ox,,oz]=b.P(-28.075,0,0);b.aim(frame(ox,oz,-place[3],place[2]))
   for(let i=0;i<4;i++){const l=-6.577+i*1.25;glass(l,l+1.2,.05,2.025,-.01,{mirror:.8,film:.08,tint:0x5b6266});glass(l,l+1.2,2.153,2.672,-.01,{mirror:.8,film:.08,tint:0x5b6266})}
   b.done()
   const far=westFront.far,own=meshes[meshes.length-1]
   westInfo(meshes,light,mobile)
-  if(far){far.visible=false;own.geometry.addEventListener('dispose',()=>{far.visible=true})}
+  if(far){far.visible=false;own.geometry.addEventListener('dispose',restoreFar(far))}
 }
+
+// 遠景を戻す処理には、近景の組立に使った配列を保持させない。
+function restoreFar(far){return ()=>{far.visible=true}}

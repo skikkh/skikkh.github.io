@@ -86,17 +86,25 @@ export function nomoSteps(meshes,light){
  const outer=[[-7.91,.51,-10.94],[-7.86,3.09,-5.65],[-7.87,3.09,-3.40],[-6.65,3.09,-2.39],[-4.02,4.95,-.21],[-1.25,4.95,2.09],[.17,4.95,.35]]
  const inner=[[-5.77,.51,-10.96],[-5.72,3.09,-5.67],[-5.72,3.09,-4.55],[-5.22,3.09,-4.15],[-2.62,4.95,-1.93]]
  const rail=0xc7cbd1
+ // 外側は、上から下の縁まで通る薄い縦の板が約0.13mおきに並ぶ。段の高さに留めの帯が通り、1枚おきに金具がある（公式VR 150）。
  function balustrade(a,b){
-  const count=Math.max(2,Math.round(Math.hypot(a[0]-b[0],a[2]-b[2])/.128))
-  bar(up(a,-.35),up(b,-.35),.112,.46,0xadb2bb)
-  for(const y of [.16,.67,1.16])bar(up(a,y),up(b,y),.039,y>1?.047:.021,silver)
+  const l=Math.hypot(a[0]-b[0],a[2]-b[2]),count=Math.max(2,Math.round(l/.128)),nx=-(b[2]-a[2])/l,nz=(b[0]-a[0])/l
+  const off=([x,y,d],k,h)=>[x+nx*k,y+h,d+nz*k]
+  bar(up(a,-.35),up(b,-.35),.05,.46,0xadb2bb)
+  bar(off(a,.055,1.16),off(b,.055,1.16),.05,.03,silver)
+  bar(off(a,.032,-.03),off(b,.032,-.03),.012,.05,silver)
   for(let j=0;j<count;j++){
-   const [x,y,d]=mix(a,b,j/count),r=j?.016:.026
-   box(x-r,x+r,y-.342,y+1.174,d-r,d+r,rail)
+   const p=mix(a,b,j/count)
+   // 縁の板の上では板の出を小さくし、影のちらつきを出さない。
+   bar(off(p,.025,-.35),off(p,.037,-.35),j?.02:.03,.46,rail)
+   bar(off(p,.03,.11),off(p,.08,.11),j?.014:.03,1.06,rail)
+   if(j%2)bar(off(p,.028,-.05),off(p,.092,-.05),.03,.09,silver)
   }
  }
- for(const path of [outer,inner]){
-  for(let i=1;i<path.length;i++)balustrade(path[i-1],path[i])
+ // 内側は、縁の下まで続く無地の板。上に細い手すりが載る。
+ function sheet(a,b){bar(up(a,-.35),up(b,-.35),.03,1.5,0xadb2bb);bar(up(a,1.15),up(b,1.15),.05,.03,silver)}
+ for(const [path,make] of [[outer,balustrade],[inner,sheet]]){
+  for(let i=1;i<path.length;i++)make(path[i-1],path[i])
   const [x,y,d]=path.at(-1)
   box(x-.025,x+.025,y-.343,y+1.191,d-.025,d+.025,rail)
  }

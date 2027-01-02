@@ -246,7 +246,8 @@ function atlas(maps){
    if(cells.has(key))return cells.get(key)
    const high=px||Math.max(18,Math.min(150,Math.round(62*(h/.2)**.62)))
    const wide=Math.min(W-4,Math.round(high*w/h)),need=Math.ceil((high+4)/6)*6
-   let row=rows.filter(r=>r.h>=need&&r.h<=need*1.3+6&&r.x+wide+2<=W).sort((a,b)=>a.h-b.h)[0]
+   // 駅と車両の96面。文字を縮めず、少し背の高い既存の段の余白も使う。
+   let row=rows.filter(r=>r.h>=need&&r.h<=need*1.8+6&&r.x+wide+2<=W).sort((a,b)=>a.h-b.h)[0]
    if(!row){
      if(used+need>H)throw Error('看板の画像に収まりません')
      row={x:2,y:used+2,h:need};rows.push(row);used+=need

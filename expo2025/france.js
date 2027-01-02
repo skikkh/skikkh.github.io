@@ -158,6 +158,10 @@ void main(){
  vec3 alloy=mix(copper,vec3(1.,.87,.754),.51*fres);
  vec3 basecoat=mix(vec3(.265,.204,.193),vec3(.087,.029,.022),on);
  color=bounce*alloy*(1.03+.062*fres)+basecoat;
+ // 外へ向いた面は、銅色の鏡に空が映る（昼 uNu5mdEniTg・夕方 pUMLBiJQU9Q と 171・172・173）
+ float outer=smoothstep(.02,.14,r.y)*smoothstep(-.1,.35,dot(r.xz,V0))*(1.-smoothstep(.42,.7,h))*step(5.,p.z);
+ vec3 skyward=mix(atmosphere(r),vec3(.88,.88,.88)*(1.-on),.62*(1.-on));
+ color=mix(color,skyward*mix(vec3(1.,.72,.65),vec3(1.,.80,.76),on)*.92,outer*mix(1.,.35,on));
  color+=max(0.,dot(n,sun))*.123*copper*(1.-on);
  color+=pow(sat(dot(r,sun)),1238.)*vec3(3.2,2.3,1.97)*(1.-on);
  color+=colors(p)*on*(.062+.107*pow(sat(abs(r.y)),10.));
@@ -172,7 +176,9 @@ void main(){
  color=mix(color,color*.48+reflection*(.083+.36*pow(sat(.5+.5*r.y),2.)),on*rail*(1.-h));
  color*=1.-(.56*seam+.16*plates);
  #if LAYER == 7
- color=mix(color,vec3(dot(color,vec3(.33,.46,.21)))*vec3(.93,.97,1.06),.83)*.87;
+ color=mix(color,vec3(dot(color,vec3(.33,.46,.21)))*vec3(.98,.98,1.02),.83)*.87;
+ // 天井は黒い鏡面の板。映り込みだけが見える
+ color=mix(max(color-vec3(.17),vec3(0.))*.62+vec3(.022),color,on);
  #elif LAYER == 8
  color*=.81;
  #endif
@@ -231,7 +237,8 @@ void main(){
  float hem=1.-smoothstep(.023,.048,abs(p.y-.165));
  float edge=.43+.55*sat(dot(n,normalize(vec3(.75,.5,.364))));
  float lobe=.57+.432*dot(n,eye)*dot(n,eye);
- vec3 cloth=vec3(.892,.91,.93)*(.255+.467*edge+.114*lobe+.093*sat(p.y/13.));
+ // 日陰でも白く見える厚手の布（171・172・173、背後に光源のない昼）
+ vec3 cloth=vec3(.985,.98,.975)*(.51+.41*edge+.09*lobe+.04*sat(p.y/13.));
  vec3 wash=colors(p)*(.405+.426*lobe+.337*pow(sat(p.y/16.),4.)+.653*exp(-p.y*.54));
  float fringe=.5+.5*cos(.581*p.z+1.4);
  // ピンク一色になるのを避け、布のひだと裾の照り返しを残す。

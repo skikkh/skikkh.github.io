@@ -7,8 +7,8 @@ const SERIF='"Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif',TAU=Math.
 const paths=new Map()
 // 幅 w に合わせて字形を置く。edge は縁取り。
 function mark(g,name,x,y,w,c,{edge,line=0}={}){
-  const [a,,d]=marks[name],k=w/a;let p=paths.get(name);if(!p)paths.set(name,p=new Path2D(d))
-  g.save();g.translate(x,y);g.scale(k,k);if(edge){g.strokeStyle=edge;g.lineWidth=line/k;g.lineJoin='round';g.stroke(p)}g.fillStyle=c;g.fill(p,'evenodd');g.restore()
+  const [a,,d]=marks[name],k=w/a;let p=paths.get(name);if(!p)paths.set(name,p=Object.assign(new Path2D(d),{d}))
+  g.save();g.inkShapes=1;g.translate(x,y);g.scale(k,k);if(edge){g.strokeStyle=edge;g.lineWidth=line/k;g.lineJoin='round';g.stroke(p)}g.fillStyle=c;g.fill(p,'evenodd');g.inkShapes=0;g.restore()
   return marks[name][1]*k
 }
 const column=(g,s,x,y,step,size,c,o)=>[...s].forEach((q,i)=>text(g,q==='～'||q==='ー'?'｜':q,x,y+i*step,size,c,o))
@@ -40,7 +40,7 @@ export function signs(p){
   out.mitsuru=S(320,320,g=>{mark(g,'mitsuru',66,30,214,'#fbf5e8');text(g,'MITSURU',84,206,19,'#fbf5e8',{w:800});g.save();g.translate(88,258);g.rotate(Math.PI/4);box(g,-27,-27,54,54,'#c1272d');ring(g,0,0,15,4,'#2a1210');g.restore()})
   out.kureoru=S(460,226,g=>{mark(g,'katsu',28,24,404,'#a51f22',{edge:'#fdf6e6',line:7});mark(g,'kureoru',96,136,268,'#1a1512',{edge:'#fdf6e6',line:6})})
   out.soup=S(900,84,g=>{g.font='800 70px "Helvetica Neue",Arial,sans-serif';g.textAlign='left';g.textBaseline='middle';g.lineJoin='round';let x=12;for(const q of 'SOUP WITH NOODLES'){g.lineWidth=9;g.strokeStyle='#bfeaf6';g.strokeText(q,x,44);g.lineWidth=4;g.strokeStyle='#ffffff';g.strokeText(q,x,44);g.fillStyle='#35424a';g.fillText(q,x,44);x+=g.measureText(q).width+9}})
-  out.kamu=S(210,190,g=>{mark(g,'kamu',22,18,166,'#14161c');round(g,34,118,28,28,3,'#b3262a');for(let i=0;i<3;i++)box(g,39,124+i*7,18,2.5,'#f1e2dc')})
+  out.kamu=S(210,190,g=>{mark(g,'kamu',22,18,166,'#14161c');round(g,34,118,28,28,3,'#b3262a');/* 読めない行。文字に見せかけないため描かない（未確認） */})
   out.kamuW=S(300,40,g=>{text(g,'KAMUKURA',74,12,20,'#8f2430',{w:700});text(g,'SOUP WITH NOODLES',76,31,11,'#5b4450',{w:600});text(g,'KAMUK',236,24,22,'#8f2430',{w:700})})
   out.yamamoto=S(440,120,g=>{mark(g,'yamamoto',26,6,328,'#0f4236',{edge:'#fffdf5',line:9});ring(g,404,88,17,3,'#1d3a33');text(g,'R',404,89,20,'#1d3a33')})
   out.notes=S(272,68,g=>[0,1,2,3].forEach(i=>{const x=i*68+34;g.lineCap='round';if(i%2){oval(g,x-12,46,8,6,'#201b33',-.3);oval(g,x+12,42,8,6,'#201b33',-.3);path(g,`M${x-5} 45V20L${x+19} 16V41`,'#201b33',4)}else{oval(g,x-6,46,9,7,'#201b33',-.3);path(g,`M${x+2} 45V16Q${x+14} 20 ${x+13} 32`,'#201b33',4)}}))

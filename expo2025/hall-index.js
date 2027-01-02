@@ -3,7 +3,7 @@ export function openHalls(){return hallVisits(new Map([
   ['80',[{code:'W11',load:()=>import('./hall-w11.js')}]],
   ['57',[{code:'E13',load:()=>import('./hall-e13.js')}]],
   ['18',[{code:'B18-1',load:()=>import('./hall-b18-1.js')}]],
-  ['0',[{code:'E03',load:()=>import('./hall-e03.js')},{code:'B0-FT',load:()=>import('./b0-foodtechers.js')}]],
+  ['0',[{code:'E03',load:()=>import('./hall-e03.js')},{code:'B0-FT',load:()=>import('./b0-foodtechers.js')},{code:'EASTCARRIERS',load:()=>import('./indoor-56-detail.js')}]],
   ['1',[{code:'N01',load:()=>import('./hall-n01.js')},{code:'N02',load:()=>import('./hall-n02.js')},{code:'B1-1',load:()=>import('./saigon-visit.js')}]],
   ['3',[{code:'N03',load:()=>import('./hall-n03.js')},{code:'N04',load:()=>import('./hall-n04.js')},{code:'N05',load:()=>import('./hall-n05.js')},{code:'B3-0',load:()=>import('./market-west-visit.js')}]],
   ['4',[{code:'C04',load:()=>import('./hall-c04.js')},{code:'C06',load:()=>import('./hall-c06.js')},{code:'C05',load:()=>import('./hall-c05.js')}]],

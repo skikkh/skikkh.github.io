@@ -14,7 +14,7 @@ function text(c,s,x,y,size,k,{face=sans,bold=600,align='center',wide=0,gap=0}={}
  if(wide)c.fillText(s,x,y,wide);else c.fillText(s,x,y)
 }
 const down=(c,s,x,y,size,step,k,o)=>[...s].forEach((e,i)=>text(c,e==='ー'?'丨':e,x,y+i*step,size,k,o))
-const lines=(c,x,y,w,n,step,k,t=1.6)=>{c.strokeStyle=k;c.lineWidth=t;for(let i=0;i<n;i++){c.beginPath();c.moveTo(x,y+i*step);c.lineTo(x+w*(i%3===2?.68:1),y+i*step);c.stroke()}}
+const lines=(c,x,y,w,n,step,k,t=1.6)=>{c.strokeStyle=k;c.lineWidth=t;for(let i=0;i<n;i++){c.beginPath();c.moveTo(x,y+i*step);c.lineTo(x+w*(i%3===2?.68:1),y+i*step);/* 読めない行。文字に見せかけないため描かない（未確認） */}}
 const oval=(c,x,y,a,b,k,r=0)=>{c.fillStyle=k;c.beginPath();c.ellipse(x,y,a,b,r,0,2*PI);c.fill()}
 const poly=(c,p,k)=>{c.fillStyle=k;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()}
 function crumbs(c,x,y,a,b,n,list,r,s){const f=seed(s);for(let i=0;i<n;i++){const t=2*PI*f(),d=Math.sqrt(f());oval(c,x+a*d*cos(t),y+b*d*sin(t),r*(.6+.8*f()),r*(.5+.6*f()),list[Math.floor(f()*list.length)],f()*PI)}}
@@ -35,7 +35,7 @@ const brush=[
  [[[962,277],[1006,274],[1040,246],[1036,232],[1018,250],[992,306],[980,352],[1004,384],[1042,376],[1070,336],[1082,286],[1104,322],[1142,344],[1190,326]],[9,9,8,8,10,16,22,27,26,18,9,18,22,10]]
 ]
 const dots=[[[1133,240],[1111,278],[1154,270]],[[1186,210],[1164,246],[1201,238]]]
-function script(c,k){c.save();c.translate(-238,-132);c.fillStyle=k;for(const [p,a,b]of brush)stroke(c,p,a,b);for(const p of dots)poly(c,p,k);c.restore()}
+function script(c,k){c.save();c.translate(-238,-132);c.fillStyle=k;c.inkShapes=1;for(const [p,a,b]of brush)stroke(c,p,a,b);for(const p of dots)poly(c,p,k);c.inkShapes=0;c.restore()}
 export const sign=k=>(c,w,h)=>{c.save();c.scale(w/974,h/444);script(c,k);c.font=`600 40px ${sans}`;text(c,'NORI',222,410,40,k,{gap:17});text(c,'MUSUBI',528,410,40,k,{gap:19});c.restore()}
 export const wallWord=(c,w,h)=>{c.save();c.scale(w/974,h/330);script(c,'#1c1b1d');c.restore()}
 export const panel=(jp,en)=>(c,w,h)=>{text(c,en,w/2,h*.10,h*.15,'#f6eeee',{bold:500,gap:h*.012});text(c,jp,w/2,h*.60,h*.72,'#f6eeee',{face:serif,bold:500})}
@@ -47,12 +47,13 @@ function bib(c,x,y,s){
 }
 export function takeout(c,w,h){
  fill(c,w,h,'#eee7db');text(c,'\\ やっています /',w*.5,h*.045,h*.036,'#3e3835')
- bib(c,w*.48,h*.175,h*.105);oval(c,w*.86,h*.115,w*.105,h*.062,'#a53a3e')
+ bib(c,w*.48,h*.175,h*.105);oval(c,w*.86,h*.115,w*.105,h*.062,'#a53a3e');['通常メニューも','お気軽に','ご相談ください'].forEach((s,i)=>text(c,s,w*.86,h*(.092+.023*i),h*.017,'#f3eee6',{wide:w*.165}))
  lines(c,w*.08,h*.345,w*.84,1,1,'#8b8178',1.4);text(c,'おすすめテイクアウトメニュー',w*.5,h*.345,h*.024,'#5b524c',{bold:500})
  for(const [x,y,n]of[[.10,.46,3],[.21,.41,5],[.31,.47,7],[.20,.52,9]]){oval(c,w*x+w*.02,h*y,w*.085,h*.040,'#e9d9b0');crumbs(c,w*x+w*.02,h*y,w*.07,h*.03,34,['#d9a441','#c77f33','#6f8f3c','#e6c872','#8d4a2b'],w*.013,n)}
  c.fillStyle='#d9d3cc';c.fillRect(w*.43,h*.395,w*.27,h*.095);oval(c,w*.565,h*.45,w*.085,h*.034,'#f2f0ec');for(const u of[.53,.565,.60])poly(c,[[w*u,h*.415],[w*(u-.035),h*.465],[w*(u+.035),h*.465]],'#26282a')
  oval(c,w*.84,h*.50,w*.105,h*.040,'#e7e0d5');crumbs(c,w*.84,h*.50,w*.085,h*.029,46,['#9a5a35','#c98f55','#6d3d26','#d8b487'],w*.014,21)
  lines(c,w*.08,h*.578,w*.84,1,1,'#8b8178',1.4)
+ for(const [s,x,y,a]of[['ライスバーガー各種',.23,.378,.26],['明太ポータマ',.12,.402,.15],['牛カルビ',.365,.402,.10],['淡路藻塩のおむすび各種',.565,.508,.26],['大森屋自慢の',.80,.378,.20],['有明産一番摘み海苔！',.82,.402,.27],['THE 大阪！',.83,.438,.18],['OSAKA 粉もんセット',.84,.556,.24]])text(c,s,w*x,h*y,h*.018,'#3e3835',{bold:500,wide:w*a})
  for(const [s,y]of[['TAKE OUT',.685],['OK!',.875]]){text(c,s,w*.5+3,h*y+3,h*.155,'#6b2a26',{bold:900,wide:w*.94});text(c,s,w*.5,h*y,h*.155,'#cf3f31',{bold:900,wide:w*.94})}
 }
 function cone(c,x,y,s,k,shade,cup='#d99a4b'){
@@ -66,7 +67,7 @@ export function softcream(c,w,h){
  c.fillStyle='#e9e8e2';c.fillRect(0,h*.375,w,h*.185);text(c,'ソフトクリーム',w*.5,h*.445,h*.077,'#35332f',{bold:500});text(c,'~ Softcream ~',w*.5,h*.518,h*.043,'#4a4742',{face:serif,bold:500})
  const g=c.createLinearGradient(0,h*.56,0,h);g.addColorStop(0,'#7ea13f');g.addColorStop(1,'#4d7029');c.fillStyle=g;c.fillRect(0,h*.56,w,h*.44)
  crumbs(c,w*.72,h*.72,w*.27,h*.10,130,['#5f8a2f','#7fa84a','#94bb5c','#46691f'],w*.028,5);cone(c,w*.29,h*.80,h*.155,'#a9bd63','#7d9a3f','#d8945a')
- text(c,'特撰抹茶',w*.72,h*.87,h*.045,'#f3f3ea',{bold:500});text(c,'Matcha',w*.72,h*.93,h*.035,'#e6ead8',{face:serif,bold:500})
+ text(c,'特撰抹茶',w*.72,h*.87,h*.045,'#f3f3ea',{bold:500});text(c,'"Matcha"Green tea',w*.72,h*.912,h*.030,'#e6ead8',{face:serif,bold:500,wide:w*.40});text(c,'800円',w*.72,h*.955,h*.040,'#f3f3ea',{bold:500})
 }
 const bowl=(c,x,y,a,b,s,k=['#5d3a22','#7c4d2b','#e2b45c','#efe0b0','#46301f'])=>{oval(c,x,y,a,b,'#e8e8e6');oval(c,x,y-b*.08,a*.86,b*.80,'#3d2a1d');crumbs(c,x,y-b*.12,a*.72,b*.62,48,k,a*.10,s);poly(c,[[x-a*.05,y-b*.85],[x-a*.42,y+b*.05],[x+a*.30,y+b*.05]],'#f3efe2')}
 export function curry(c,w,h){

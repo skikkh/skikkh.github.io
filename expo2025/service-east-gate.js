@@ -3,6 +3,7 @@
 import {serviceKit,frame,line,rounded} from './service-kit.js'
 import {rows} from './service-marks.js'
 import {eastGate as state} from './family-centres.js'
+import {accessEntry} from './ext-w-access-entry.js'
 const TAU=2*Math.PI,{PI,min,max}=Math
 export const place=[481.1198,-178.8961,.775496,.631353]
 // 桟の中心。
@@ -52,7 +53,7 @@ function prints(b,on){
     poly(c,[46,20,48,20,49,46,46,46],'#c4d2ce');poly(c,[48,46,56,42,66,45,76,42,90,48,92,58,84,64,88,76,80,86,64,88,56,80,50,70,44,60],'#93aaa6');poly(c,[52,44,60,40,63,47,55,52],'#dbe6e3');poly(c,[4,68,30,54,46,60,52,72,48,82,20,86,5,84],'#a8bdb8');poly(c,[8,70,30,58,34,66,12,78],'#d3e0dc');poly(c,[66,56,84,54,86,70,72,74],'#5e7774');poly(c,[12,82,46,76,58,84,56,94,16,95],'#b9c8c0');poly(c,[62,84,84,80,92,92,64,95],'#7d918a');box(c,80,6,14,2,'#c9d4d1')})
   // 欄間の「東ステーション」。
   add(A(993,97,1248,210),(c,w,h,r)=>{sheet(c,'#dfe6e3');c.strokeStyle='#2f7a52';c.lineWidth=2.2;rounded(c,5,14,32,74,7);c.stroke();text(c,r,'東',21,51,62,'#c4212f',{weight:900});text(c,r,'Personal mobility',70,18,13,'#3d8c62',{weight:600,width:54});text(c,r,'パーソナル モビリティ',70,33,11,'#3d8c62',{weight:600,width:50});text(c,r,'ステーション',69,56,21,'#c4212f',{weight:800,width:57});text(c,r,'EAST station',73,80,18,'#1f4f3c',{weight:800,width:46})},300)
-  add(A(1040,360,1187,465),(c,w,h,r)=>{sheet(c,'#e6e8ee');c.fillStyle='#5b6cae';for(let i=0;i<22;i++){c.fillRect(4+i*4.2,5,1.6,2.4);c.fillRect(4+i*4.2,93,1.6,2.4)}[['ぬ','#c23a34'],['り','#a4442c'],['え','#3b62b4']].forEach(([t,k],i)=>text(c,r,t,26+i*26,34,34,k,{weight:800}));for(let i=0;i<34;i++)box(c,36+(i*17)%30,56+(i*7)%30,3+(i%3)*1.6,3,'#4a4d54')},260)
+  add(A(1040,360,1187,465),(c,w,h,r)=>{sheet(c,'#e6e8ee');c.fillStyle='#5b6cae';for(let i=0;i<22;i++){c.fillRect(4+i*4.2,5,1.6,2.4);c.fillRect(4+i*4.2,93,1.6,2.4)}[['ぬ','#c23a34'],['り','#a4442c'],['え','#3b62b4']].forEach(([t,k],i)=>text(c,r,t,26+i*26,34,34,k,{weight:800}));},260)
   add(A(1038,467,1180,573),(c,w,h,r)=>{sheet(c,'#e6e8ee');for(let i=0;i<9;i++)box(c,8,8+i*10,i%2?5:9,2.6,'#c5343a');box(c,14,35,14,4,'#c5343a');poly(c,[26,29,36,37,26,45],'#c5343a');text(c,r,'140cm',62,38,24,'#c5343a',{weight:600,width:50});c.strokeStyle='#4d5fa6';c.lineWidth=1.6;rounded(c,24,56,70,34,5);c.stroke();lines(c,38,64,42,1,1,{t:4,color:'#4a5a9a'});lines(c,32,77,54,1,1,{t:4,color:'#4a5a9a'})},260)
   add(A(1083,588,1155,690),c=>{sheet(c,'#d3d6e0');lines(c,18,14,62,9,9,{t:3})},200)
   add(A(1015,703,1125,783),c=>{sheet(c,'#dcd8b8');box(c,62,6,34,14,'#d9b23a');for(const [x,y]of [[14,50],[30,58],[44,48],[62,56],[76,46]])curve(c,[x,y+14,x+4,y-8,x+9,y+10,x+13,y-4],'#5d5a4e',3);lines(c,10,84,70,1,1,{t:3})},220,.002)
@@ -198,5 +199,9 @@ export function eastGate(meshes,light,mobile){
   b.aim(frame(...ticketPlace));ticket(b,T)
   b.done()
   const far=state.far,own=meshes[meshes.length-1]
-  if(far){far.visible=false;own.geometry.addEventListener('dispose',()=>{far.visible=true})}
+  if(far){far.visible=false;own.geometry.addEventListener('dispose',restoreFar(far))}
+  accessEntry(meshes,light,mobile,frame(...ticketPlace))
 }
+
+// 遠景を戻す処理には、近景の組立に使った配列を保持させない。
+function restoreFar(far){return ()=>{far.visible=true}}

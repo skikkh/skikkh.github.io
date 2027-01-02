@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // 館外の小規模な竿旗用。同じ構造の布は一つの描画にまとめる。
 import * as T from './lib/three.module.min.js'
 import {draw} from './approach-flags.js'
@@ -8,7 +9,7 @@ export function poleCloths(light,name,items){
  const codes=[...new Set(items.map(a=>a[0]))]
  const c=document.createElement('canvas')
  c.width=256*codes.length;c.height=180
- const ctx=c.getContext('2d')
+ const ctx=record(c)
  for(const [j,code]of codes.entries()){
    draw(ctx,code,256*j+8,10,240,160)
  }
@@ -34,7 +35,7 @@ export function poleCloths(light,name,items){
  }
  const tex=new T.CanvasTexture(c)
  tex.anisotropy=4
- const mat=light.material(10,tex,[1,1,1])
+ const mat=follow(light.material(10,tex,[1,1,1]),tex)
  mat.addEventListener('dispose',()=>tex.dispose())
  mat.uniforms.clothVelocity=clothAir(light)
  mat.vertexShader=windVertex+'attribute vec4 clothEdge;attribute float clothHeight;uniform float time;\n'+mat.vertexShader.replace('world=modelMatrix*world;',`

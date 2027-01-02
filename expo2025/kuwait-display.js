@@ -1,6 +1,7 @@
 // 列の三組、入口の消火設備、砂の展示台。散策86,91,101,110,115,130秒と館内219,257,260秒。
 // 読めた原文を行単位で組む。遠方・白飛び・遮蔽で欠けた行は明暗の分布だけを残す。
 import * as T from './lib/three.module.min.js'
+import {record,within} from './ext-l-ink.js'
 import {air,vert,varying} from './light.js'
 import {x0,z0,parts27,turn} from './kuwait-parts.js'
 import {booth27,desk27} from './kuwait-sidra.js'
@@ -24,7 +25,7 @@ export function display27(meshes,light,base){
  const {beam,face,ball,box,finish}=parts27(meshes,light,base)
  const canvas=document.createElement('canvas')
  canvas.width=1632;canvas.height=1024
- const ctx=canvas.getContext('2d'),P=[],U=[],J=[]
+ const ctx=record(canvas),P=[],U=[],J=[]
  const text=(str,x,y,sz,w,bold=false)=>{
   ctx.font=(bold?'bold ':'')+sz+'px sans-serif'
   ctx.fillText(str,x,y,w)
@@ -172,6 +173,7 @@ export function display27(meshes,light,base){
    }
    gl_FragColor=vec4(haze(ink27,P),1.);
   }`})
+ within(mat,'queue27',canvas)
  mat.addEventListener('dispose',()=>map.dispose())
  const m=new T.Mesh(geo,mat),eye=new T.Vector3(),count=geo.index.count
  m.name='P27 三言語の案内・消火用散水栓・展示解説';m.userData.group=52;m.position.copy(base.position)
@@ -296,7 +298,7 @@ function notices27(ctx,text,print,panel,box,beam,face){
  for(let j=0;j<2;j++){
   panel(1120,758+j*12,123,12,(u,v)=>project(.453+.41*u,.791+.079*(v+j)),8)
  }
- // 9月の卓上写真。説明の小さい行は字幅と濃さを保ち、料理名を推定して埋めない。
+ // 9月の卓上写真。説明の小さい行は5月の写真で読めた。
  rect('#23435b',0,0,256,346)
  for(let j=0;j<2;j++){
   ctx.save()
@@ -320,9 +322,9 @@ function notices27(ctx,text,print,panel,box,beam,face){
   ctx.fillStyle='#e6d6ad';text(en,x-17,y,7.4,68);text('¥'+price,x+36,y,7,25)
   text(ja,x-23,y+8,7,60,true)
   text(ar,x+27,y+9,8,42,true)
-  const density=['5355665476455666655656564567655555457555','6566645466567566556664465564477356654','564775556756456455666566666366454666675454','455555546455556556746545745655553764465565','4566365655537655664566565546655655554763','456656764665565546555556765665','26665664665554566576567645666656645666775']
-  stamp(density[[112,174,236,111,151,190,254].indexOf(y)],x-50,y+18,2.37,'#ccc7b8')
-  if(y===112||y===151)stamp(y===112?'36654445655555536755576654565':'55755663',x-50,y+25,2.37,'#ccc7b8')
+  // 料理の説明は、来場者の写真（2025年5月の品書き）で読めた。
+  const about={112:['A hearty and comforting soup made with tender','lentils, vegetables, and warm spices'],174:['Arugula, cucumber, goat cheese, and dates'],236:['Crispy vegetable fritters served with a yogurt dip'],111:['Spiced chicken with stuffing, saffron rice, and daqoos'],151:['Slow cooked lamb with stuffing, saffron rice, and','daqoos'],190:['Flavorful okra stew served with rice'],254:['Saffron-baked custard with a pistachio crumble']}[y]
+  ctx.save();ctx.textAlign='left';ctx.fillStyle='#ccc7b8';about.forEach((s,i)=>text(s,x-50,y+18+i*6.4,5,104));ctx.restore()
  }
  for(let i=0;i<6;i++){
   const z=-2.23-i*1.981
@@ -442,15 +444,10 @@ function notices27(ctx,text,print,panel,box,beam,face){
    '888888000000007888880000000048288800000000780008000000008000080000000000040800000000000848000000000002080000000001650800000000000018000000001010280000000000012800000000055508000000000022180000000005400800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
  ]
  const rear27=(i,u,v)=>[11.052+i*.272+.245*u,1.583-.397*v,41.404]
- for(const [j,ink]of density27.entries()){
+ for(const j of density27.keys()){
   const x=104+j*18
   rect('#cfcac1',x,886,16,26)
-  ctx.fillStyle='#41404a'
-  for(let i=0;i<ink.length;i++){
-   ctx.globalAlpha=Number(ink[i])*.052
-   ctx.fillRect(x+1+i%14,887+Math.floor(i/14),1,.77)
-  }
-  ctx.globalAlpha=1
+  // 反射で読めない3枚。文字に見せかける点は描かない（未確認）。
   panel(1024+x+.5,886.5,15,25,(u,v)=>rear27(j,u,v))
  }
  rect('#e1dbd1',163,884,89,131)

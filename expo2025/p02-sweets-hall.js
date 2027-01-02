@@ -16,7 +16,17 @@ export function seats(k){
   for(const q of [-1,1]){
    const e=q*(w+.012);path([[e,.02,-.21],[e,.445,-.185],[e,.445,.17]],s*.62,t,8,n);path([[e,.02,.23],[e,.445,.175],[e*.97,.79,.255]],s*.62,t,8,n)
   }
-  for(const [b,h] of [[.72,.79],[.6,.645]])for(let i=0;i<(mobile?1:4);i++){const m=mobile?1:4,f=v=>.032*(1-(2*v/m-1)**2),X=v=>-w+2*w*v/m,z=.215+.07*(b-.6)/.12;quad([X(i),b,z+f(i)],[X(i+1),b,z+f(i+1)],[X(i+1),h,z+.02+f(i+1)],[X(i),h,z+.02+f(i)],t,8);if(!mobile)quad([X(i),h,z+.02+f(i)],[X(i+1),h,z+.02+f(i+1)],[X(i+1),h,z+.036+f(i+1)],[X(i),h,z+.036+f(i)],t,8)}
+  // 二段の背板の両端を後脚の傾きに合わせる。中央の反りは従来どおり。
+  const m=mobile?1:4
+  const back=(i,y,lip=0)=>{
+   const u=2*i/m-1,v=(y-.445)/(.79-.445)
+   return [u*(w+.012)*(1-.03*v),y,.175+.08*v+.032*(1-u*u)+lip]
+  }
+  for(const [b,h] of [[.72,.79],[.6,.645]])for(let i=0;i<m;i++){
+   const left=back(i,h),right=back(i+1,h)
+   quad(back(i,b),back(i+1,b),right,left,t,8)
+   if(!mobile)quad(left,right,back(i+1,h,.016),back(i,h,.016),t,8)
+  }
   shadow(0,.02,.3,.32)
  })
  ROWS.forEach(r=>{
@@ -110,7 +120,19 @@ export function dome(k){
   box(.03,n-.03,.03,.87,0,.55,0xf1f1ee,8);box(0,n,.87,.9,-.02,.57,0xf7f7f5,8);for(const x of [1.04,2.08])box(x-.004,x+.004,.05,.87,-.003,0,0xb9b9b4,0,'k')
   for(const [x,cell] of [[.75,'packGreen'],[1.62,'packTsuki'],[2.35,'packGold']])card(x,.45,-.008,.28,.34,cell,15)
   const cells=['packTsuki','packGreen','packTsuki','packGold','packTsuki','packTsuki','packGreen','packGold','packTsuki','packGold','packGreen','packTsuki']
-  cells.forEach((cell,i)=>{const x=.22+.235*i,t=[0xe9d17a,0x2c7446,0xf0e3b0][i%3];box(x-.1,x+.1,.9,1.02,.1,.36,t,8,'bf');quad([x-.1,.9,.1],[x+.1,.9,.1],[x+.1,.98,.1],[x-.1,.98,.1],0xf6f3e8,8);for(let j=0;j<(mobile?1:3);j++)card(x,.93,.14+.07*j,.18,.15,cell,15,.03);card(x-.03,.9,.06,.085,.12,'tag',2)})
+  // 箱の前面を台に埋めず、既存の絵柄の傾きに天面と側面を合わせる。
+  cells.forEach((cell,i)=>{
+   const x=.22+.235*i,t=[0xe9d17a,0x2c7446,0xf0e3b0][i%3],l=x-.09,r=x+.09
+   for(let j=0;j<(mobile?1:3);j++){
+    const z=.14+.07*j,top=z+.03,rear=z+.07
+    card(x,.9,z,.18,.15,cell,15,.03)
+    quad([l,1.05,top],[r,1.05,top],[r,1.05,rear],[l,1.05,rear],t,8)
+    quad([l,.9,z],[l,.9,rear],[l,1.05,rear],[l,1.05,top],t,8)
+    quad([r,.9,rear],[r,.9,z],[r,1.05,top],[r,1.05,rear],t,8)
+    quad([l,.9,rear],[r,.9,rear],[r,1.05,rear],[l,1.05,rear],t,8)
+   }
+   card(x-.03,.9,.06,.085,.12,'tag',2)
+  })
   // 会計の画面と、奥の空調機
   box(n-.32,n-.08,.9,.92,.2,.42,0x26282b,8);quad([n-.34,.95,.3],[n-.06,.95,.3],[n-.06,1.14,.38],[n-.34,1.14,.38],0x202226,8);shadow(n/2,.27,n/2+.15,.42)
  })

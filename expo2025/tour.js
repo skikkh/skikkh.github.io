@@ -1,3 +1,4 @@
+import {planTrip} from './s16-ride.js'
 import {onPad,padWalk,padPlace} from './vertiport-pad.js'
 import {visitorZone} from './visitor-boundary.js'
 import {originalLabel} from './visitor-english.js'
@@ -184,6 +185,11 @@ function gateView(distance,height,rise,fov){
   return [seat,[originX,height+rise*distance,originZ],fov]
 }
 export const watch={
+  blue:[
+    [[87,18,-298],[-117,730,401],79],
+    [[-309,18,-15],[140,619,100],75],
+    [[0,146,-40],[135,740,392],86]
+  ],
   fire:[
     [[-60.8417,9.5,159],[-166,269,594],66],
     [[36,18,186],[-138,270,594],66],
@@ -576,16 +582,18 @@ export function controls(world,canvas,ui){
   const liftButton=document.getElementById('liftAction')
   const liftText=liftButton.querySelector('span'),liftTime=liftButton.querySelector('small')
   const metro=world.chuo=chuo(world,canvas,liftButton,ui,stop)
-  let ride,available,rideNow=0
+  let ride,available,rideNow=0,stationDoor
   function setRide(r,arrived=false){
     if(ride?.elevator)world.elevators.settle(ride,rideNow,arrived)
     ride=r
     available=null
+    metro.offer(null)
     liftButton.hidden=!ride
     document.body.classList.toggle('riding',!!ride)
   }
   function nearbyLift(state){
-    if(metro.near(state))return metro.entrance
+    const station=metro.near(state)
+    if(station)return station
     if(az?.hi?.azView&&state.mode==='walk'&&!assist){
       const stop=cafeLift(state.base)
       if(stop)return stop
@@ -601,8 +609,10 @@ export function controls(world,canvas,ui){
     if(next===available)return
     available=next
     liftButton.hidden=!next
+    metro.offer(next)
     if(!next)return
     ui.engaged()
+    if(next===metro.plaza)return
     liftText.textContent=next.label??(next.elevator?'エレベーターで':'')+(next.dir===1?'屋上へ上る':'地上へ下りる')
     liftTime.textContent=''
     liftButton.classList.toggle('descending',next.dir<0)
@@ -613,9 +623,23 @@ export function controls(world,canvas,ui){
     promptLift()
     if(available===metro.entrance)metro.enter({...aim,aboard:true})
   }
+  metro.shortcut.onclick=e=>{
+    if(e?.detail>1||metro.shortcut.hidden||!walking()||document.body.dataset.act)return
+    if(metro.active&&!metro.canJump()){
+      stop();metro.close()
+      if(stationDoor){
+        aim.base.copy(stationDoor)
+        view={...aim,base:aim.base.clone()}
+        stationDoor=null
+      }
+      ui.message('夢洲駅前に戻りました。')
+      return
+    }
+    return metro.enter({...aim,cosmosquare:true})
+  }
   function board(){
     if(!available||!walking()||document.body.dataset.act)return
-    if(available===metro.entrance)return metro.enter(aim)
+    if(available===metro.entrance||available===metro.plaza)return metro.enter(aim)
     const choice=nearbyLift(view)
     if(!choice||choice!==available)return
     stop()
@@ -630,7 +654,7 @@ export function controls(world,canvas,ui){
     setRide(trip)
     liftText.textContent=trip.elevator?'乗車をやめる':choice.dir>0?'屋上の降り口へ':'地上の降り口へ'
     liftButton.classList.add('skip')
-    point={...choice.stop,mode:'lift',name:trip.elevator?'エレベーター'+trip.b.id+'号機':'エスカレーター',zone:choice.stop.zone+(choice.dir>0?'　上り':'　下り')}
+    point={...choice.stop,mode:'lift',name:trip.elevator?'エレベーター'+trip.b.no+'号機':'エスカレーター',zone:choice.stop.zone+(choice.dir>0?'　上り':'　下り')}
     optical=normal=0
     aim={mode:'lift',base:view.base.clone(),yaw:trip.angle,pitch:0,range:5,fov:65}
     view.mode='lift'
@@ -676,7 +700,7 @@ export function controls(world,canvas,ui){
     if(x===aim.base.x&&z===aim.base.z){
       // 床の回答があるときだけ記録する。ハンガリー館の展示側や隣のオマーン館とは分ける。
       const code=hallLevel>.03&&x>=17&&x<=40.6&&z>=-275&&z<=-233?'C10':
-        hallLevel>=1.185&&hallLevel<=7.186&&x>=-147&&x<=-132&&z>=-13&&z<=24?'S16-1':null
+        hallLevel>=1.185&&hallLevel<=11.186&&x>=-147&&x<=-132&&z>=-13&&z<=24?'S16-1':null
       if(code&&Number.isFinite(hallLevel)){
         const s=upperHallFoot??(upperHallFoot={})
         s.pose=aim;s.x=x;s.z=z;s.y=hallLevel;s.code=code
@@ -929,6 +953,7 @@ export function controls(world,canvas,ui){
       nextBoundary=-1
     }
     metro.close()
+    stationDoor=null
     setRide(null)
     // 芝庭と出口の案内だけ、従来の着地点から同じ方向を見る。元の案内と館の入口は書き換えない。
     if(spot.mode==='walk'&&spot.p===spot.street?.[0]){
@@ -949,6 +974,7 @@ export function controls(world,canvas,ui){
       spot={...spot,p,street:[p,spot.t],fov:76}
     }
     stop();point=spot;moved=false
+    planTrip(spot.code==='S16-1'&&spot.communityRide)
     world.halls.focus(spot.mode==='walk'?spot.code:null,spot.p)
     travel=0;distance.textContent='0 m'
     // クウェート館の正面は、縦画面では両翼が入る前庭から始める。館内からの移動先はそのまま。
@@ -1311,6 +1337,7 @@ export function controls(world,canvas,ui){
   for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,cancelGestures)
   addEventListener('keydown',e=>{
     if(aim.mode==='camera'||e.metaKey||e.altKey||e.ctrlKey||document.querySelector('dialog[open]')||e.target.matches('select,input,video'))return
+    if(e.code==='Escape'&&metro.pending){stop();metro.close();return}
     if(e.code==='Escape'&&ride?.elevator){leaveLift();return}
     if(e.code==='Escape'&&assist){drive('');return}
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyW','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(e.code)){
@@ -1347,17 +1374,22 @@ export function controls(world,canvas,ui){
     if(ride||metro.active||!walking()||(!dx&&!dz&&!assist))pausePace()
     if(metro.active&&(dx||dz)&&assist)drive('')
     const forwardInput=dz+(assist==='forward'?1:0)
-    if(available===metro.entrance&&!metro.active&&!document.body.dataset.act&&metro.atStep(aim,dx,forwardInput))
-      metro.enter({...aim,onFoot:true})
     if(metro.tick(dt,dx,forwardInput,2.25*rate,venueTime,leaveStation))return
-    function leaveStation(x,z,yaw,pitch){
+    function leaveStation(x,z,yaw,pitch,field){
       if(aim.mode!=='walk'||!ground(x,z))return false
+      stationDoor=null
       drive('');dx=dz=0
       aim.base.set(x,floorAt(x,z)+1.67,z)
       aim.yaw=yaw;aim.pitch=pitch
+      // 地上の縦横補正を逆算し、改札から上ってきた画角を出口で変えない。
+      const ratio=innerWidth/innerHeight
+      aim.fov=ratio<1.42?T.MathUtils.radToDeg(2*Math.atan(Math.tan(rad(field*.5))/Math.max(1,(1.28/ratio)**.58))):
+        ratio>2.1?field/.94:field
+      aim.fit=null;aim.mm=0;optical=normal=tiltShift=sway=0
       view={...aim,base:aim.base.clone()}
       return true
     }
+    const aboveLip=available===metro.entrance&&!metro.belowLip(aim)
     before.copy(view.base)
     if(!ride&&(dx||dz)){
       if(assist)drive('')
@@ -1370,7 +1402,14 @@ export function controls(world,canvas,ui){
       if(aim.mode==='show'||aim.mode==='food'||aim.mode==='seat')drag(-dx*dt*180,dz*dt*180)
       else step(x*speed,z*speed)
     }
-    if(!ride){assisted(dt,seconds,heldFrame);promptLift()}
+    if(!ride){
+      assisted(dt,seconds,heldFrame)
+      if(stationDoor&&!metro.belowLip(aim)){
+        stationDoor=null
+        if(metro.descending)metro.close()
+      }
+      promptLift()
+    }
     // 歩行の各小区間で既に高さを更新した。ここで再び段差を上げると中間の足場を飛び越す。
     if(aim.mode==='walk'&&!stepped)aim.base.y=floorAt(aim.base.x,aim.base.z)+1.67
     const u=1-Math.exp(-24*dt)
@@ -1446,6 +1485,11 @@ export function controls(world,canvas,ui){
       f=optical||f
     }
     world.aim(p.toArray(),t.toArray(),f,roll)
+    // 踊り場では準備しない。会場の一段目へ実際に踏み出したとき、同じ視線のまま下りる。
+    if(aboveLip&&available===metro.entrance&&metro.belowLip(aim)){
+      stationDoor=before.clone()
+      metro.enter({...aim,walkingAim:aim})
+    }
     if(offsetX||offsetY)world.camera.setViewOffset(innerWidth,innerHeight,offsetX,offsetY,innerWidth,innerHeight)
     if(tiltShift)world.camera.setViewOffset(innerWidth,innerHeight,0,-innerHeight*.5*tiltShift/Math.tan(rad(f*.5)),innerWidth,innerHeight)
     drawTarget()
@@ -1514,7 +1558,7 @@ export function controls(world,canvas,ui){
     // 地面と屋上では位置を一切変えずに視線だけを向ける。
     // 上空は旋回中心を変更し、視点の座標は保つ。
     if(aim.mode==='air'){aim.base.copy(target);aim.range=d}
-    const halfSpan=id==='fire'?187:id==='drone'?168:67
+    const halfSpan=id==='blue'?800:id==='fire'?187:id==='drone'?168:67
     aim.fov=clamp(T.MathUtils.radToDeg(2*Math.atan(halfSpan/d))*(id==='day'||id==='night'?.67:1.12),22,73)
     aim.fit=fit(id,eye,target,aim.fov)
     view={...aim,base:aim.base.clone()}

@@ -1,4 +1,5 @@
 // E10 日本館。b46の取付時にだけ組み立てる。寸法と座標の対応は調査/接続.md。
+import {japanLane} from './ext-w-japan-lane.js'
 import {readModel} from './resources.js'
 import {texture,releaseTexture} from './data.js'
 import {japanPath} from './japan-path.js'
@@ -510,6 +511,8 @@ export function japanHall(meshes,light){
   if(old)old.visible=false
  }
  meshes.push(...parts)
+ // 外周通路のトイレの扉の列（ext-w-japan-lane.js）。前の壁の三角形を外して置き換える。
+ japanLane(meshes,light)
  // 吹き抜けの中庭と印字、ガラス、外壁を残し、屋根で隠れた三室の機器だけを除外する。
  const rooms=parts.filter(m=>/^E10 (Plant|Farm|Factory|分解槽の表示|館内の追加表示)$/.test(m.name))
  let visible=true,display=false

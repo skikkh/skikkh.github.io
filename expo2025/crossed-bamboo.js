@@ -23,6 +23,8 @@ export function crossedAt(x,z){
   return false
 }
 
+// 竹の先の高さ(m)。実写177の左から順。
+const tips=[3.34,3.33,3.35,3.33,3.39,3.42,3.37,3.45,3.41,3.36,3.39,3.35,3.33,3.4,3.47,3.46,3.5,3.38,3.42,3.45,3.42,3.4,3.43,3.5,3.42,3.48,3.5,3.44,3.41,3.46,3.45]
 // 近景では筒の小口・節・座面の巻き・交差に掛かる綾掛け・端板を別々に組む。
 function form(level,short=false){
   const near=level===2,mid=level===1,points=[],indices=[],tints=[],coords=[]
@@ -71,6 +73,9 @@ function form(level,short=false){
   const lash=(a,b)=>rod(a,b,.006,tie,5)
   const shaft=near?9:mid?6:4
   const tones=short?[0xb7835d,0xcba67a,0xbd976f,0xc59a73,0xb59169]:[0xc79b67,0xd8b17e,0xc79d70,0xd2a976,0xd5ac78]
+  // 実物は棒の先がそろわず、結び目から先が左右と前後へ少しずつ散る。先の高さは360度実写177の腰掛けで1本ずつ読んだ（165の腰掛けも同じ幅に入る）。
+  // 結び目（高さ1.13m）は等間隔のまま動かさず、先と根元だけを散らす。散り方は実写の間隔のむら（最大約4cm）に合わせた近似。
+  const loose=(k,m)=>{const q=Math.sin(k*12.9898+m*78.233)*43758.5453;return (q-Math.floor(q))*2-1}
   for(let j=0;j<31;j++){
     const x=(j-15)*.123
     if(short){
@@ -85,12 +90,15 @@ function form(level,short=false){
       }
       continue
     }
-    rod(V(x,.045,.692),V(x,3.591,-1.504),.032,tones[j%5],shaft,.025,true,false,j)
-    if(j<30)rod(V(x+.0615,.04,-.621),V(x+.0615,1.415,.217),.029,tones[(j+2)%5],shaft,.028,true,false,31+j)
+    const top=tips[j],lx=.036*loose(j,1),lz=.045*loose(j,2),at=y=>V(x+lx*(y-1.13)/2.3,y,.692-(y-.045)*2.196/3.546+lz*(y-1.13)/2.3)
+    rod(at(.045),at(top),.032,tones[j%5],shaft,.025,true,false,j)
+    const end=1.415+.035*loose(j,3),ex=.012*loose(j,4)
+    if(j<30)rod(V(x+.0615,.04,-.621),V(x+.0615+ex,end,-.621+(end-.04)*.838/1.375),.029,tones[(j+2)%5],shaft,.028,true,false,31+j)
     if(near){
       for(const d of [-1,1]){
         lash(V(x-d*.059,1.082,-.046),V(x+d*.059,1.194,-.047))
         lash(V(x-d*.059,1.082,.103),V(x+d*.059,1.194,.098))
+        lash(V(x-d*.059,.302,.573),V(x+d*.059,.366,.533))
       }
     }
   }
@@ -101,7 +109,9 @@ function form(level,short=false){
   }
   const barZ=short?.112:.033
   rod(V(-1.921,1.12,barZ),V(1.921,1.12,barZ),.026,steel,near?8:4,.026,false,false,0,true)
-  for(const z of [-.676,.562])metal(V(-1.927,.333,z),V(1.927,.333,z),.036)
+  // 背の側の下の横管は竹の内側にあり、表には結びだけが見える（公式VR 126番）。森の2基（short）は前のまま。
+  const back=short?.562:.446
+  for(const z of [-.676,back])metal(V(-1.927,.333,z),V(1.927,.333,z),.036)
   if(near||mid){
     for(const x of [-1.58,-.79,-.182,.182,.79,1.58]){
       const bearing=short?.356:.332
@@ -128,11 +138,11 @@ function form(level,short=false){
     }
     for(const x of [-1.86,1.86]){
       if(short)metal(V(x,.352,-.866),V(x,.352,-.46),.024)
-      for(const z of [-.66,.561]){
+      for(const z of [-.66,back-.001]){
         metal(V(x,0,z),V(x,.34,z),.011)
         metal(V(x,.337,z),V(x,.708,.014),.014)
       }
-      metal(V(x,.016,-.674),V(x,.016,.563),.011)
+      metal(V(x,.016,-.674),V(x,.016,back+.001),.011)
     }
   }
   // 側面の三方に分かれる鋼板と横桟
@@ -146,10 +156,10 @@ function form(level,short=false){
     }
     plate(.604,.02,1.15,short?.112:.02,.073)
     plate(.64,.02,.33,-.714,.075)
-    plate(.64,.02,.334,.6,.075)
+    plate(.64,.02,.334,back+.038,.075)
     if(near){
-      for(const [y,z]of [[.336,-.682],[.336,.556],[1.127,short?.112:.02]])rod(V(x-.016,y,z),V(x+.016,y,z),.015,0x74767b,8)
-      for(const v of [-.64,.56])metal(V(x-sign*.067,.326,v),V(x-sign*.067,1.115,short?.112:.022),.01)
+      for(const [y,z]of [[.336,-.682],[.336,back-.006],[1.127,short?.112:.02]])rod(V(x-.016,y,z),V(x+.016,y,z),.015,0x74767b,8)
+      for(const v of [-.64,back-.002])metal(V(x-sign*.067,.326,v),V(x-sign*.067,1.115,short?.112:.022),.01)
     }
   }
   const geom=new T.BufferGeometry()
@@ -194,7 +204,7 @@ function shade(light){
       return k*smoothstep(low-.017,low+.017,y)*(1.-smoothstep(high-.017,high+.017,y))*(1.-smoothstep(1.86,1.895,abs(x)));
     }
     void main(){
-      float stripes=lowLight<-.5?mask(-.613,-.59,.034,1.492,.0):max(mask(.72+1.157*(slope-.619),slope,.05,3.59,.0),mask(-.647,-.608,.045,1.415,.0615));
+      float stripes=lowLight<-.5?mask(-.613,-.59,.034,1.492,.0):max(mask(.72+1.157*(slope-.619),slope,.05,3.42,.0),mask(-.647,-.608,.045,1.415,.0615));
       vec2 at=ground+axis.xz*.412/max(.1,axis.y);
       float seated=(1.-smoothstep(1.86,1.93,abs(at.x)))*(1.-smoothstep(.16,.212,abs(at.y+.67)));
       float contact=exp(-3.6*length(max(abs(ground+vec2(.0,.18))-vec2(1.72,.51),vec2(.0))));

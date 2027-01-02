@@ -3,6 +3,8 @@
 // 室内は窓越しに見える範囲だけ。左の木の仕切りの奥行4.9mと、右側の室の壁の位置は推定。
 import {serviceKit,slatBench,frame,rounded} from './service-kit.js'
 import {rows} from './service-marks.js'
+import {infoMark,infoSize} from './ext-w-info-mark.js'
+import {guideBoard} from './ext-w-guide-maps.js'
 import {southFront} from './southern-glass.js'
 const TAU=2*Math.PI
 export const place=[295.8061,188.3457,-.287193,.957873]
@@ -13,12 +15,7 @@ const posts=[-9.03,-7.93,-6.87,-5.77,-4.73,-3.53,-2.49,-1.45,-.655]
 const east=[-.257,.78,1.83,2.93,4.01]
 function prints(b){
   const C={},white='#dcdcd6',ink='#17171b'
-  // 窓の丸い「i」。下に小さな丸い印が4つ並ぶが、中の図は判読できない。
-  C.info=b.cell(300,560,c=>{
-    const disc=(x,y,r)=>{c.fillStyle=white;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.fillStyle=ink}
-    disc(150,150,146);c.beginPath();c.arc(150,72,25,0,TAU);c.fill();c.fillRect(112,116,62,20);c.fillRect(128,116,46,118);c.fillRect(106,226,90,20)
-    for(const [x,y]of [[76,418],[230,418],[76,502],[230,502]]){disc(x,y,50);c.beginPath();c.ellipse(x,y+2,24,28,0,0,TAU);c.fill()}
-  })
+  C.info=b.cell(...infoSize,infoMark,.7)
   const paper=(c,w,h)=>{c.fillStyle='#dfdfe3';c.fillRect(0,0,w,h)}
   // 引戸の右の紙。赤い楕円の中の文字は判読できない。
   C.slip=b.cell(300,210,(c,w,h)=>{paper(c,w,h);rows(c,40,34,220,2,26,{t:6});c.fillStyle='#c4343f';c.beginPath();c.ellipse(150,142,64,36,0,0,TAU);c.fill();rows(c,112,136,78,1,1,{t:8,color:'#ecd3d4'})})
@@ -32,8 +29,11 @@ function prints(b){
     if(skirt){c.beginPath();c.moveTo(x-9*s,y+21*s);c.lineTo(x+9*s,y+21*s);c.lineTo(x+20*s,y+64*s);c.lineTo(x-20*s,y+64*s);c.closePath();c.fill();for(const k of [-1,1]){c.fillRect(x+k*6*s-3.6*s,y+62*s,7.2*s,36*s);c.beginPath();c.moveTo(x+k*8*s,y+21*s);c.lineTo(x+k*14*s,y+23*s);c.lineTo(x+k*26*s,y+54*s);c.lineTo(x+k*20*s,y+56*s);c.closePath();c.fill()}}
     else{rounded(c,x-15*s,y+20*s,30*s,38*s,7*s);c.fill();for(const k of [-1,1]){rounded(c,x+k*19*s-4*s,y+21*s,8*s,37*s,4*s);c.fill();c.fillRect(x+k*7*s-6*s,y+50*s,12*s,48*s)}}
   }
-  C.toilets=b.cell(360,374,(c,w,h)=>{c.fillStyle=white;c.fillRect(0,0,w,h);c.fillStyle=ink;figure(c,112,74,2.3);figure(c,248,74,2.3,true)})
+  // 協会の実写521（方位56度）では、左が女性、右が男性。
+  C.toilets=b.cell(360,374,(c,w,h)=>{c.fillStyle=white;rounded(c,0,0,w,h,18);c.fill();c.fillStyle=ink;figure(c,112,74,2.3,true);figure(c,248,74,2.3)})
   C.woman=b.cell(150,360,(c,w)=>{c.fillStyle='#e6e6e2';figure(c,w/2,4,3.55,true)})
+  // 札の左上の白い縁の小さな札。中の細かな柄は読めないので地だけ（未確認）。
+  C.code=b.cell(210,225,(c,w,h)=>{c.fillStyle=white;c.fillRect(0,0,w,h);c.fillStyle='#26272b';c.fillRect(24,26,w-48,h-52)})
   C.nursing=b.cell(264,262,(c,w,h)=>{
     c.fillStyle=white;c.fillRect(0,0,w,h);c.strokeStyle=ink;c.lineWidth=12;c.strokeRect(24,24,w-48,h-48);c.fillStyle=ink
     // 腰掛けて乳児を抱く人。
@@ -42,9 +42,10 @@ function prints(b){
     c.beginPath();c.arc(150,120,13,0,TAU);c.fill();c.lineWidth=20;c.beginPath();c.moveTo(146,142);c.lineTo(116,156);c.stroke()
   })
   C.notice=b.cell(340,300,(c,w,h)=>{c.fillStyle='#b9b9c0';c.fillRect(0,0,w,h);rows(c,30,40,280,7,32,{t:6,color:'#6f7078'})})
-  C.plate=b.cell(160,120,(c,w,h)=>{c.fillStyle='#c4c4c2';c.fillRect(0,0,w,h);c.fillStyle=ink;figure(c,54,20,.82);figure(c,106,20,.82,true)})
-  // 黒い縦型の盤。白い点の列は印字の位置で、文面は判読できない。
-  C.board=b.cell(300,650,(c,w,h)=>{c.fillStyle='#15161a';c.fillRect(0,0,w,h);c.fillStyle='#8a8d92';c.fillRect(60,66,68,18);c.fillStyle='#d8dadc';for(let i=0;i<5;i++)c.fillRect(68,462+i*18,8,9);for(let i=0;i<9;i++)c.fillRect(163,346+i*20,7,i>3?10:5)})
+  // 小さな白い札は中が読めないので地だけ（未確認）。
+  C.plate=b.cell(160,120,(c,w,h)=>{c.fillStyle='#c4c4c2';c.fillRect(0,0,w,h);})
+  // 黒い縦型の盤。白い印字は判読できないので描かない（未確認）。
+  C.board=b.cell(300,650,(c,w,h)=>{c.fillStyle='#15161a';c.fillRect(0,0,w,h);c.fillStyle='#8a8d92';c.fillRect(60,66,68,18);c.fillStyle='#d8dadc';})
   return C
 }
 function hall(b){
@@ -103,12 +104,27 @@ export function southEast(meshes,light,mobile){
   on(.8,.5);for(const u of [-2.616,-2.357])b.room.panel(u-.014,u+.014,.035,.06,.05,0xc9ccc8)
   // 男女のトイレと授乳室の印、右の壁の大きな女性の印、壁の丸い器具。
   on(.8,.62)
-  print(C.toilets,[6.024,6.383,1.634,2.008,.012]);print(C.plate,[6.234,6.393,.79,.914,.012])
+  print(C.toilets,[6.024,6.383,1.634,2.008,.012]);print(C.code,[5.666,5.876,1.93,2.155,.012]);print(C.plate,[6.234,6.393,.79,.914,.012])
   print(C.nursing,[4.593,4.857,1.697,1.959,-.215]);print(C.notice,[4.591,4.942,1.156,1.47,-.215])
   {const q=(z,y)=>b.P(9.312,y,z);print(C.woman,[q(4.35,1.36),q(4.63,1.36),q(4.63,2.03),q(4.35,2.03)])}
-  s.ball(6.1,2.295,.07,.085,.085,.085,0x55565c);s.box(6.05,6.15,2.25,2.34,0,.05,0x2a2a2f)
+  // 印の下の白い切り文字。間取りは、来場者の昼の写真で形が追えた左の折れ線と下の短い線だけ。凡例は四角の地7つ。
+  // 間取りの残りと凡例の字、授乳室の印の下の2行は読めないので描かない（未確認）。
+  on(1.3,1)
+  const mark=(l,r,y,h)=>b.room.panel(l,r,y,h,.012,0xdcdcd6)
+  mark(5.935,5.98,1.438,1.444);mark(5.974,5.98,1.238,1.438);mark(5.974,6.003,1.232,1.238);mark(6.206,6.212,1.18,1.245)
+  for(const y of [1.107,1.049,.995,.93,.869,.803,.741])mark(6.02,6.06,y-.02,y+.02)
+  meshes.push(guideBoard(light,[[6.09,1.51],[6.31,1.51],[6.31,1.618],[6.09,1.618]].map(([u,y])=>b.P(u,y,.012)),[220,108],p=>{
+    p.box(0,0,220,108,'#26262c');p.text('トイレ',28,8,164,42,'#dcdcd6',600);p.text('Toilets',60,66,100,27,'#dcdcd6',600)
+  },'南東のトイレの字'))
+  // 右の通路の天井。奥へ伸びる線状の灯り、手前を横切る短い灯り、吊り札。位置は来場者の昼の写真から天井面（2.7m）へ延ばした。
+  // 吊り札の字は写っていないので地だけ（未確認）。短い灯りの左端は壁に隠れるので推定。
+  on(1.5,1.7,2);b.room.side(9.3,2.64,2.692,-4.6,-.45,0xffc98a);b.room.slab(9.3,9.325,2.692,-4.6,-.45,0xffc98a);b.room.box(6.65,7.45,2.645,2.692,-1.03,-.98,0xffc98a,{back:true})
+  on(.8,.6);b.room.box(7.94,8.42,2.46,2.7,-1.83,-1.79,0xa8a398,{back:true})
+  s.box(5.1,5.2,2.665,2.7,.07,.17,0xb9bab8)
+  // 筒形の監視カメラ。昼の動画と朝の実写の両方で、壁より明るい灰色。
+  s.box(6.05,6.17,2.25,2.37,0,.03,0x8d8e8d);s.box(6.095,6.125,2.29,2.32,.03,.1,0x8d8e8d);s.box(6.07,6.15,2.27,2.35,.1,.3,0x8d8e8d);s.ball(6.11,2.31,.298,.034,.034,.012,0x1b1c20)
   // ガラスの内側の掲示。
-  on(.92,.85);print(C.info,[-1.002,-.682,1.424,2.03,.008])
+  on(.92,.85);print(C.info,[-1.022,-.662,.343,2.033,.008])
   const inside={outside:false};on(.82,.9)
   print(C.slip,[-1.346,-.921,.962,1.258,-.04],inside);print(C.small,[-5.164,-4.87,1.214,1.625,-.04],inside)
   print(C.left,[-4.497,-4.093,1.023,1.587,-.04],inside);print(C.right,[-4.093,-3.652,.56,1.587,-.041],inside);print(C.red,[-4.296,-4.053,1.825,2.121,-.04],inside)
@@ -123,5 +139,8 @@ export function southEast(meshes,light,mobile){
   b.done()
   // 遠景用の窓を隠し、この近景が解放されたら戻す。
   const far=southFront.far,own=meshes[meshes.length-1]
-  if(far){far.visible=false;own.geometry.addEventListener('dispose',()=>{far.visible=true})}
+  if(far){far.visible=false;own.geometry.addEventListener('dispose',restoreFar(far))}
 }
+
+// 遠景を戻す処理には、近景の組立に使った配列を保持させない。
+function restoreFar(far){return ()=>{far.visible=true}}

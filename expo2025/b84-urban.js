@@ -1,10 +1,10 @@
 // 西の URBAN RESEARCH EXPO2025 STORE。7月26日公開の来場映像にある「海の展示」と、A・B両方の戸が外へ開いた状態を基準にする。
 // 壁・柱・照明・固定の什器は開幕時と夕景の写真で寸法を合わせた。寸法は m、床は y=.03。
 import {turn,toUD,toSQ,bars,gates,hinges,walls,room,poles,leaf} from './b84-urban-plan.js?v=u1'
-import {goods,wood,steel,red,aqua,ply} from './b84-urban-goods.js?v=u1'
-import {messageSize} from './b84-urban-print.js?v=u1'
-import {matAt} from './convenience-kit.js?v=171a'
-export {print} from './b84-urban-print.js?v=u1'
+import {goods,wood,steel,red,aqua,ply} from './b84-urban-goods.js?v=396d51780f'
+import {messageSize} from './b84-urban-print.js?v=4daa17968f'
+import {matAt} from './convenience-kit.js?v=0dacb4685f'
+export {print} from './b84-urban-print.js?v=4daa17968f'
 export const lamp=()=>[1.12,1.09,1.03]
 const white=0xf3f3f0,high=3.13,deck=3.86,silver=0xb4b5b2,outside=0xf4f4f0
 // 掛かっている服の色。写真で見える並びの大まかな順だけを使う。

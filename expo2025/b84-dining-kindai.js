@@ -45,21 +45,32 @@ function reception(k,cells){
 }
 
 function aquarium(k,cells){
- const {quad,box,within,tube,ball,mobile}=k,x=P.tank,[w,deep,tall]=P.tankSize,base=paint(.17,.135,.13),grey=paint(.2,.215,.245),y0=floor+.98,y1=y0+tall,water=glow(.12,.36,.74),[l0,l1,d0,d1]=P.low,far=17.2
+ const {quad,box,within,tube,ball,mobile}=k,x=P.tank,[w,deep,tall]=P.tankSize,base=paint(.52,.415,.34,1),grey=paint(.57,.5,.43,1),y0=floor+.98,y1=y0+tall,water=glow(.085,.15,.235),[l0,l1,d0,d1]=P.low,far=17.2
  // 導入の板から水槽3台、上の羽板まで。左の壁に沿う。
  within(x,0,Math.PI/2,()=>{
   // a は奥行き d、手前（通路側）が -b
   quad([7.9,floor,0],[P.tanks[0]-.12,floor,0],[P.tanks[0]-.12,6.72,0],[7.9,6.72,0],grey,22);box(7.88,far,floor,floor+.02,-.02,0,0x101114,0,'kb')
   if(cells)quad([8.0,floor+1.05,-.02],[8.98,floor+1.05,-.02],[8.98,floor+2.2,-.02],[8.0,floor+2.2,-.02],0xffffff,7,cells.intro)
   P.tanks.forEach((a,i)=>{const b=a+w,end=i<2?P.tanks[i+1]:far
-   quad([a-.12,floor,0],[b+.12,floor,0],[b+.12,y0,0],[a-.12,y0,0],base,22);quad([b+.12,floor,0],[end-.12,floor,0],[end-.12,6.72,0],[b+.12,6.72,0],grey,22)
-   for(const [p,q] of [[a-.12,a],[b,b+.12]])quad([p,y0,0],[q,y0,0],[q,6.72,0],[p,6.72,0],grey);quad([a,y0,0],[b,y0,0],[b,y0,deep],[a,y0,deep],paint(.45,.42,.42,1));for(const p of [a,b])quad([p,y0,0],[p,y0,deep],[p,y1,deep],[p,y1,0],glow(.08,.26,.56),4)
+   quad([a-.12,floor,0],[b+.12,floor,0],[b+.12,y0,0],[a-.12,y0,0],base,23);quad([b+.12,floor,0],[end-.12,floor,0],[end-.12,6.72,0],[b+.12,6.72,0],grey,22)
+   for(const [p,q] of [[a-.12,a],[b,b+.12]])quad([p,y0,0],[q,y0,0],[q,6.72,0],[p,6.72,0],grey);quad([a,y0,0],[b,y0,0],[b,y0,deep],[a,y0,deep],paint(.68,.61,.54,1));for(const p of [a,b])quad([p,y0,0],[p,y0,deep],[p,y1,deep],[p,y1,0],glow(.08,.15,.24),4)
    quad([a,y0,deep],[b,y0,deep],[b,y1,deep],[a,y1,deep],water,4);quad([a,y1,0],[b,y1,0],[b,y1,deep],[a,y1,deep],glow(.55,.68,1),4)
-   // 水槽の上の羽板
-   box(a-.02,b+.02,y1+.02,6.7,-.03,.02,paint(.09,.09,.16),0,'k');const n=mobile?5:13;for(let j=0;j<n;j++){const y=y1+.07+(6.6-y1-.1)*j/n;quad([a+.03,y,-.032],[b-.03,y,-.032],[b-.03,y+.5*(6.6-y1)/n,-.06],[a+.03,y+.5*(6.6-y1)/n,-.06],paint(.2,.19,.33))}
-   // 岩と小魚。硝子の奥の白い板の文字は納入写真で読めたもの。
-   const r=dice(4400+i*37),rock=[[.5,.45,.52],[.38,.33,.42],[.62,.55,.58]];for(let j=0;j<(mobile?6:16);j++){const s=.05+.08*r();ball(a+.12+(w-.24)*r(),y0+s*.6,.07+.22*r(),s,paint(...rock[j%3]),15,s*(.7+.5*r()),mobile?5:7)}
-   for(let j=0;j<(mobile?5:14);j++){const u=a+.1+(w-.2)*r(),y=y0+.28+.42*r(),z=.05+.24*r(),s=.028+.02*r(),q=r()<.5?-1:1,c=j%3?[.72,.78,.82]:[.86,.72,.3];quad([u-s*q,y,z],[u,y-s*.42,z],[u+s*q,y,z],[u,y+s*.42,z],paint(...c),8);quad([u+s*q*.9,y,z],[u+s*q*1.5,y-s*.35,z],[u+s*q*1.3,y,z],[u+s*q*1.5,y+s*.35,z],paint(...c),8)}
+   // 木目の腰板の上端と、中央で二分された横羽板。
+   const mid=(a+b)/2,trim=paint(.58,.49,.42),pitch=(6.7-y1-.02)/(mobile?5:13)
+   const strip=(lo,hi,z,c)=>quad([a,lo,z],[b,lo,z],[b,hi,z],[a,hi,z],c)
+   strip(y0-.018,y0,-.004,0x423934)
+   box(a-.02,b+.02,y1+.02,6.7,-.03,.02,paint(.23,.19,.18),0,'k')
+   for(let j=0;j<(mobile?5:13);j++){
+    const y=y1+.02+pitch*j
+    quad([a,y,-.032],[b,y,-.032],[b,y+.55*pitch,-.06],[a,y+.55*pitch,-.06],trim)
+   }
+   quad([mid-.012,y1+.02,-.062],[mid+.012,y1+.02,-.062],[mid+.012,6.7,-.062],[mid-.012,6.7,-.062],trim)
+   // 底砂の明暗。魚種・展示物は各槽への対応が確定するまで配置しない。
+   const r=dice(4400+i*37),gravel=[0x99837e,0xe4d5bf,0x706674,0xc8ad9f]
+   for(let j=0;j<(mobile?18:90);j++){
+    const u=a+.02+(w-.04)*r(),z=.02+(deep-.04)*r(),s=.006+.01*r()
+    quad([u-s,y0+.002,z],[u,y0+.004,z-s*.7],[u+s,y0+.006,z],[u,y0+.003,z+s*.7],gravel[j%4])
+   }
    if(cells&&!i)quad([a+.18,y0+.4,deep-.01],[a+1.2,y0+.4,deep-.01],[a+1.2,y0+.636,deep-.01],[a+.18,y0+.636,deep-.01],0xffffff,5,cells.plate)
    k.pane(a,b,y0,y1,-.002)
    if(i<2){box(b+.24,b+.56,floor+1.3,floor+1.76,-.025,0,paint(.07,.09,.25),8,'k');quad([b+.29,floor+1.56,-.028],[b+.51,floor+1.56,-.028],[b+.51,floor+1.7,-.028],[b+.29,floor+1.7,-.028],paint(.6,.42,.3));for(let j=0;j<3;j++)quad([b+.29,floor+1.36+.05*j,-.028],[b+.5-.04*j,floor+1.36+.05*j,-.028],[b+.5-.04*j,floor+1.375+.05*j,-.028],[b+.29,floor+1.375+.05*j,-.028],paint(.6,.64,.75))}
@@ -95,8 +106,19 @@ export function ashChair(k,x,d,rot){
 }
 const local=(f,a,b)=>[f.x+a*Math.cos(f.rot)-b*Math.sin(f.rot),f.d+a*Math.sin(f.rot)+b*Math.cos(f.rot)]
 function top(k,l,r,a,b){const y=floor+.7;k.box(l,r,y,y+.03,a,b,ash,23,'b');k.box(l+.02,r-.02,y-.025,y,a+.02,b-.02,ashSide,0,'tb');const m=(l+r)/2,n=(a+b)/2;k.box(m-.03,m+.03,floor,y-.025,n-.03,n+.03,0x18191b,8,'tb');k.box(m-.24,m+.24,floor,floor+.015,n-.24,n+.24,0x18191b,8,'b')}
-// 卓上の注文用の板と、急須・調味料の盆
-function ware(k,a,b,turn=0){k.within(a,b,turn,()=>{const y=floor+.73;k.quad([-.12,y,-.02],[.12,y,-.02],[.12,y+.155,.05],[-.12,y+.155,.05],0x101216,8);if(k.mobile)return;k.box(.16,.42,y,y+.012,-.05,.08,0x26211d,8,'b');k.post(.23,.015,y+.012,y+.085,.035,0xe9e5dc,8,.03,7);k.post(.33,.01,y+.012,y+.075,.022,0xe9e5dc,8,.02,6);k.post(.385,.02,y+.012,y+.07,.018,0xcfc6b5,8,.016,6)})}
+// 卓上端末の縁と暗い表示面。画面の内容は描かない。
+function ware(k,a,b,turn=0){k.within(a,b,turn,()=>{
+ const y=floor+.73
+ const panel=(w,t,z,c)=>k.quad([-w,y+t,-.02+t*.45+z],[w,y+t,-.02+t*.45+z],[w,y+.155-t,-.02+(.155-t)*.45+z],[-w,y+.155-t,-.02+(.155-t)*.45+z],c,8)
+ panel(.12,0,0,0x101216)
+ if(k.mobile)return
+ for(const z of [-.002,.002])panel(.109,.011,z,0x263342)
+ // 端末の横の黒い盆。回転後も幅70cmの天板内に収める。
+ k.box(.14,.34,y,y+.012,-.05,.08,0x201e1d,8,'b')
+ k.post(.185,.015,y+.012,y+.085,.035,0xe9e5dc,8,.03,7)
+ k.post(.255,.01,y+.012,y+.075,.022,0xe9e5dc,8,.02,6)
+ k.post(.307,.02,y+.012,y+.07,.018,0xcfc6b5,8,.016,6)
+})}
 const draw={
  sofa2(k,f){k.within(f.x,f.d,f.rot,()=>{top(k,-.36,.36,-.52,.16);ware(k,-.12,-.36)});ashChair(k,...local(f,0,.42),f.rot)},
  sofa(k,f){k.within(f.x,f.d,f.rot,()=>{k.box(-f.a,f.a,floor+.08,floor+.43,-.27,.27,leather,8,'kbf');k.quad([-f.a,floor+.43,-.27],[f.a,floor+.43,-.27],[f.a,floor+.43,.27],[-f.a,floor+.43,.27],black,8);k.quad([f.a,floor+.08,.27],[-f.a,floor+.08,.27],[-f.a,floor+.43,.27],[f.a,floor+.43,.27],leather,8);k.box(-f.a,f.a,floor+.43,floor+.92,-.29,-.17,leather,8,'b')})},
@@ -108,7 +130,38 @@ const draw={
   // 青い光の筋が入るカウンターと、上の酒瓶・グラスの吊り棚、奥の棚
   const {box,quad,post,mobile}=k,l=f.x-f.a,r=f.x+f.a,a=f.d-f.b,b=f.d+f.b,y=floor;box(l,r,y,y+1,a+.12,b,paint(.05,.06,.075),13,'tb');quad([l,y+.72,a+.115],[r,y+.72,a+.115],[r,y+.95,a+.115],[l,y+.95,a+.115],glow(.08,.3,.5),4);box(l-.05,r+.05,y+1,y+1.05,a-.02,b+.04,ash,23,'b')
   const s=l+.75,e=r-.75,p=y+1.95,q=y+2.72;box(s,s+.32,p,q,a+.1,b,paint(.6,.45,.3),23);box(e-.32,e,p,q,a+.1,b,paint(.6,.45,.3),23);for(const h of [p+.34,q-.03])box(s+.32,e-.32,h,h+.03,a+.1,b,paint(.45,.33,.22),23,'lr');for(const x of [s+.05,e-.27])quad([x,p+.05,a+.095],[x+.22,p+.05,a+.095],[x+.22,q-.05,a+.095],[x,q-.05,a+.095],glow(.95,.82,.6),4)
-  const n=mobile?4:9;for(let i=0;i<n;i++){const x=s+.42+(e-s-.84)*i/(n-1);post(x,f.d,p+.37,p+.6,.032,[0x2a3a24,0x3a1d16,0x1f2a30][i%3],8,.02,mobile?5:7);if(!mobile){post(x,f.d,p+.12,p+.2,.03,0xc9d4d8,16,.022,7);post(x,f.d,p+.2,p+.33,.004,0xc9d4d8,16,.004,4)}}
+  // 吊り棚の両端は照明付きの一瓶用の枠。正面のラベルは無地。
+  const bottle=(x,z,h,H,w,c)=>{
+   if(mobile){
+    quad([x-w,h,z],[x+w,h,z],[x+w,h+.58*H,z],[x-w,h+.58*H,z],c,8)
+    quad([x-w,h+.58*H,z],[x+w,h+.58*H,z],[x+.32*w,h+.78*H,z],[x-.32*w,h+.78*H,z],c,8)
+    quad([x-.32*w,h+.78*H,z],[x+.32*w,h+.78*H,z],[x+.32*w,h+H,z],[x-.32*w,h+H,z],c,8)
+    const label=z-.002
+    quad([x-.8*w,h+.07*H,label],[x+.8*w,h+.07*H,label],[x+.8*w,h+.4*H,label],[x-.8*w,h+.4*H,label],0xefe3cf,8)
+   }else{
+    // 隣り合う段の境界に蓋を作らず、外周だけをつなぐ。
+    const profile=[[0,1],[.07,1],[.4,1],[.58,1],[.78,.32],[1,.32]]
+    const edge=t=>profile.map(([u,r])=>[x+w*r*Math.cos(t),h+H*u,z+w*r*Math.sin(t)])
+    let prev=edge(0)
+    for(let j=1;j<=6;j++){
+     const next=edge(tau*j/6)
+     for(let m=0;m<5;m++)quad(prev[m],prev[m+1],next[m+1],next[m],m===1?0xefe3cf:c,8)
+     prev=next
+    }
+    disc(k,x,z,.32*w,h+H,c,8,6)
+   }
+  }
+  for(const x of [s+.16,e-.16])bottle(x,a+(mobile?.091:.029),p+.055,.46,.064,0x132e7c)
+  const n=mobile?4:10
+  for(let i=0;i<n;i++){
+   const x=s+.32+(e-s-.64)*(i+.5)/n
+   bottle(x,a+.16,p+.37,.32,Math.min(.042,(e-s-.64)*.44/n),0x232150)
+   if(!mobile){
+    post(x,f.d,p+.12,p+.2,.03,0xc9d4d8,16,.022,7)
+    post(x,f.d,p+.2,p+.338,.004,0xc9d4d8,16,.004,4)
+    disc(k,x,f.d,.026,p+.338,0xc9d4d8,16,6)
+   }
+  }
   const back=32.72;quad([28,floor,back],[32.4,floor,back],[32.4,roof,back],[28,roof,back],paint(.2,.125,.075),22);for(const h of [1.15,1.5]){box(28.5,31.9,y+h,y+h+.03,back-.3,back,ashSide,23,'k');const m=mobile?6:15;for(let i=0;i<m;i++)post(28.7+3*i/(m-1),back-.16,y+h+.03,y+h+.28,.036,[0x3a2413,0x22331f,0x7a4a1c,0xd4cfc0,0x40201c][i%5],8,.02,mobile?5:7)}box(28.5,31.9,y,y+.95,back-.5,back,paint(.13,.1,.08),13,'kb');quad([28.6,y+1.13,back-.31],[31.8,y+1.13,back-.31],[31.8,y+1.15,back-.31],[28.6,y+1.15,back-.31],glow(1,.75,.42),4)
  },
  stall(k,f){

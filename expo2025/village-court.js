@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {fixedPrint} from './static-memory.js'
@@ -166,7 +167,7 @@ function mapMount(part){
 function villageMapFace(parent,light){
  const tex=new T.Texture(),mobile=innerWidth<800||navigator.maxTouchPoints>1
  tex.anisotropy=mobile?4:8
- const material=light.material(10,tex,[1,1,1])
+ const material=follow(light.material(10,tex,[1,1,1]),tex)
  const face=new T.Mesh(new T.PlaneGeometry(.9,.45),material)
  face.name='ヴィレッジ・蛇籠に掛けた案内図'
  face.position.set(...site(...mapPoint(0,.0012),mapHeight))
@@ -192,11 +193,8 @@ function villageMapFace(parent,light){
  attachDetail(parent,face)
 }
 // 左上の矩形内は和英二段の文字形。撮影画素だけで建物名を確定しない。
-function smallOffice(p){
- p.save();p.translate(93,108.6);p.scale(.6,.6)
- p.fillStyle='#fcfcfe';p.globalAlpha=.27
- for(const s of ["M5 26 6 30 13 31 15 30 62 30 66 28 66 26 64 24 53 24 52 23 47 24 8 23ZM19 10 19 19 22 20 50 19 53 16 52 15 53 12 50 9 21 9Z", "M6 28 13 30 15 29 61 29 64 26 52 24 47 25 9 24ZM19 13 20 17 22 19 29 17 34 19 50 18 51 16 51 11 49 10 21 10Z", "M8 28 19 28 20 27 25 28 30 27 59 28 61 26 24 26 22 27 16 25 12 26 10 25ZM20 13 22 18 25 18 28 16 31 16 34 18 38 17 47 18 50 16 49 11 29 12 23 10Z", "M33 13 34 16 38 16 39 14 38 12ZM49 12 48 11 44 12 42 14 42 16 48 17ZM23 11 21 13 23 17 25 17 27 13 25 11Z", "M44 13 45 16 48 16 47 12ZM23 12 22 13 25 16 25 12Z"])p.fill(new Path2D(s),'evenodd')
- p.restore()
+function smallOffice(){
+ // 和英2段とも写真で読めないので描かない。
 }
 // フューチャーライフヴィレッジ入口。公式 Kaze-13 と来場者の2025/9/15撮影の横長板。
 // 「現在地」はこの蛇籠の板に固有。入口を移すときは左右の区画記号を反転しない。
@@ -204,7 +202,7 @@ function villageFloorPlan(quality,mobile){
  const a=document.createElement('canvas')
  a.width=quality===1?(mobile?2048:3072):480
  a.height=Math.round(a.width*397/850)
- const p=a.getContext('2d',{alpha:false})
+ const p=record(a,a.getContext('2d',{alpha:false}))
  p.scale(a.width/850,a.height/397)
  const white='#f8f9fc',dark='#23252b',board='#525b69',pale='#c7d0d9'
  const A='#95c6f8',D='#bbd9ed',FLE='#4c6099',TE='#e8beda',stage='#dc8ba8',BP='#91d096'

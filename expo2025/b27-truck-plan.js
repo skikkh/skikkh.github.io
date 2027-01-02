@@ -19,11 +19,14 @@ export const spot=(id,a,c)=>{const o=cars[id];return [o.u-a*cos(o.turn)+c*sin(o.
 export const intoCar=(id,u,v)=>{const o=cars[id],x=u-o.u,y=v-o.v;return [-x*cos(o.turn)-y*sin(o.turn),x*sin(o.turn)-y*cos(o.turn)]}
 // くくるの列。5月28日の写真の脚の接地点。前の列と奥の列の間が体の幅より狭くならないよう、測定の幅（±0.2m）の中で広い側を採る。
 export const queue={
- front:[[-.52,.72],[.18,1.3],[1.5,1.77],[2.82,2.06]],
+ front:[[-.52,.72],[.27,1.24],[1.5,1.77],[2.82,2.06]],
  back:[[1.04,.95],[1.71,1.22],[3.08,1.32]],
- sign:[2.82,2.06]
+ sign:[2.82,2.06],
+ // 台座の切り欠きが開く向き（度。0は客から見て右、90は客の側）。IMG_5223 で開口と外縁をともに追える4本。
+ notch:{'-0.52,0.72':0,'0.27,1.24':-24,'1.04,0.95':175,'1.71,1.22':-155}
 }
-export const till={a0:1.92,a1:2.8,c0:.2,c1:.67,h:.78}
+// 会計台。天板の手前の縁の3つの画素と、左の短い辺の両端が、天板の高さ0.73mでそろう。
+export const till={a0:1.92,a1:2.71,c0:.2,c1:.67,h:.715}
 // らぽっぽの折り畳み卓。赤い布は客側へ斜めに張る。
 export const stall={a0:1.24,a1:3.12,c0:.08,c1:.68,h:.72,cloth:[.72,1.18]}
 export const stand={a0:3.62,a1:4.52,c0:.5,c1:1.02,h:.86}
@@ -68,7 +71,7 @@ onCar('lapoppo',stand.a0,stand.a1,.1,stand.c1,'右の台');onCar('lapoppo',3.9,5
 onCar('krungtep',3.08,3.86,-.04,.07,'後ろ戸');onCar('krungtep',-1.8,-.02,-.04,.2,'大幕');onCar('krungtep',-1.72,-1.38,-.02,.24,'重し')
 onCar('red',.0,2.7,0,.34,'木の台')
 // 口の下の受け棚と、後写鏡。胸から目の高さに出ているので、体が重ならない所で止める。
-onCar('kukuru',.2,2.92,0,.2,'受け棚');onCar('kukuru',.19,.24,0,.27,'庇の支え');onCar('lapoppo',1.95,3.95,0,.3,'受け棚');onCar('krungtep',.13,2.56,0,.28,'受け棚')
+onCar('kukuru',.2,2.92,0,.2,'受け棚');onCar('kukuru',.28,.33,0,.38,'庇の支え');onCar('kukuru',2.78,2.84,0,.42,'庇の支え 右');onCar('lapoppo',1.95,3.95,0,.3,'受け棚');onCar('krungtep',.13,2.56,0,.28,'受け棚')
 for(const [id,a] of [['kukuru',-1.325],['lapoppo',-.525],['krungtep',-1.295],['red',-1.395]]){const w=cars[id].width;onCar(id,a-.04,a+.04,0,.24,'後写鏡');onCar(id,a-.04,a+.04,-w-.24,-w,'後写鏡')}
 // 車と車の間、荷物、配線は従業員の場所。置いた物で道がふさがるように組み、残るすき間だけをここで閉じる。
 const staff=(...o)=>{onCar(...o);zones.push(stops.at(-1))}

@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 import {buildVenueNormals} from './normal-fast.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
@@ -204,7 +205,7 @@ export function journey(ride,eye,time){
   }
   return {begin,finish,done,yaw,point,landing,id}
 }
-const aluminum=0xc0c5c9,bright=0xd3d7d8,edge=0x788188,graphite=0x45494f,black=0x202328
+const aluminum=0xc0c5c9,bright=0xd3d7d8,edge=0x788188,graphite=0x45494f,black=0x202328,plinth=0x4c4e52,ledge=0x5a5d62
 // 頂点の U.x は仕上げ、U.y はベルトの弧長または踏面の幅座標。
 function finish(light,glass){
   const material=new T.ShaderMaterial({
@@ -239,7 +240,21 @@ function finish(light,glass){
       float pitch=below?d:s-.397;
       float joint=pitch/.435;
       float fw=max(fwidth(joint),.001);
-      if(U.x<.5){
+      // 41（南東）、871・872（西）。縦の細かい波のステンレス板。上半分は空、下は舗装と木組みを映す。
+      vec3 level=normalize(vec3(-n.z,.0001,n.x));
+      float across=dot(P,level),wave=across/.048,wide=fwidth(wave);
+      if(U.x>9.5){
+        float ripple=sin(6.2831853*wave)*(1.-smoothstep(.22,.55,wide));
+        vec3 bent=normalize(ray+level*.16*ripple);
+        vec3 sky=atmosphere(normalize(vec3(bent.x,max(bent.y,.03),bent.z)));
+        // 細かい波で映り込みはぼける。雲の形や濃い青をそのまま写さない。
+        sky=mix(sky,vec3(dot(sky,vec3(.3,.55,.15)))*vec3(.96,1.,1.07),.52);
+        vec3 land=mix(vec3(.47,.475,.50),vec3(.45,.33,.255),.45*smoothstep(-.35,.0,bent.y))*mix(1.,.17,dark);
+        vec3 image=mix(land,sky,smoothstep(-.05,.30,bent.y+.05*ripple));
+        // 板ごとのわずかな歪みで、映り込みが縦の帯に割れる。
+        float sheetId=floor(across/.59),tilt=fract(sin(sheetId*12.9898)*43758.5453)-.5;
+        color=image*(.63+.035*tilt+.10*ripple)+col*lit*(.25+.02*tilt)+spec*.30;
+      }else if(U.x<.5){
         color+=env*(.042+.14*grazing)+spec*.38;
       }else if(U.x<1.5){
         color+=env*(.115+.31*grazing)+spec*.58+white*dark*.077;
@@ -433,7 +448,7 @@ function eastUnderside(body,detail){
 function landingPrint(){
   const page=document.createElement('canvas')
   page.width=512;page.height=512
-  const c=page.getContext('2d')
+  const c=pen2d(page)
   const white='#faf9ee',ink='#30333a',red='#bd352e'
   function line(color,w,...p){
     c.beginPath()
@@ -456,7 +471,7 @@ function landingPrint(){
     c.fillStyle=white;c.font='bold 34px sans-serif';c.fillText(String(n),0,46)
     c.restore()
   }
-  // 右の透明柵の三図。判読できない注記は字列の明暗と長さだけ。
+  // 右の透明柵の三図。注記の字は読めないため描かない（未確認）。
   rect(132,132,244,112,'#efeee8')
   function person(x,y,h){
     circle(x,y,h*.094,ink);line(ink,h*.16,x,y+h*.2,x,y+h*.55)
@@ -468,14 +483,9 @@ function landingPrint(){
     circle(x,177,27,red,5)
     line(red,5,x-19,158,x+19,196)
   }
-  for(const x of [169,251,333]){
-    rect(x-27,215,54,3,'#757772');rect(x-21,223,42,2,'#898b88')
-  }
   // 側板の白い二段組、上段3群・下段2群。細字や禁止対象の推測はしない。
   for(const [x,y,w] of [[23,293,91],[160,293,146],[343,293,127],[23,343,86],[160,343,150]]){
     circle(x,y,15,white);circle(x,y,13,red,3);line(red,3,x-9,y-9,x+9,y+9)
-    rect(x+21,y-10,w,6,'#e3e2da')
-    rect(x+21,y+1,w*.92,4,'#c6c8c7')
   }
   // RU-in30の左右二面。夜の接写「旅人のブログ」IMG_7603 と照合。
   rect(4,388,250,120,'#f4f4ef')
@@ -549,10 +559,10 @@ function landingMarks(b,body,detail,material){
     if(up)for(const side of [-1,1]){
       const inner=side*(outer-.30),lip=side*outer
       const endU=b.comb-.54,cap=[[start,0],[endU,0]]
-      body.strip(cap,lip,inner,.46,.46,0x3b3c42)
-      body.strip(cap,inner,inner,.46,0,0x393a3e)
+      body.strip(cap,lip,inner,.46,.46,id===2?0x3b3c42:0x5a5d62)
+      body.strip(cap,inner,inner,.46,0,id===2?0x393a3e:0x4c4e52)
       for(const u of [start,endU])
-        body.face([u,0,lip],[u,0,inner],[u,.46,inner],[u,.46,lip],0x303136)
+        body.face([u,0,lip],[u,0,inner],[u,.46,inner],[u,.46,lip],id===2?0x303136:0x4c4e52)
     }else for(const side of [-1,1]){
       const p=(u,k)=>[u,h+.018+k*.444,side*(foot+(outer-foot)*k)]
       const lip=b.exit+.63
@@ -600,7 +610,7 @@ function landingMarks(b,body,detail,material){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  g.setIndex(idx);g.computeVertexNormals()
+  g.setIndex(idx);buildVenueNormals(g)
   const m=new T.Mesh(g,material)
   m.name=plazas[id]+'・エスカレーターの床印と注意表示'
   m.visible=false
@@ -621,16 +631,22 @@ function casing(b,rail,body,glass,detail){
   const {heel,crown}=b,soffit=u=>b.base*T.MathUtils.clamp((u-heel)/(crown-heel),0,1)
   const base=[[start,0],[heel,0],[crown,soffit(crown)],[end,soffit(end)]]
   const east=b===sites[2]
-  strip(base.slice(1),-w,w,0,0,edge,east?8:0)
+  strip(base.slice(1),-w,w,0,0,east?edge:aluminum,east?8:10)
   const joints=[start,heel,crown,end,...rail.profile.map(p=>p[0])].sort((a,b)=>a-b)
   const fields=Math.round((end-start)/.59)
   for(const sign of [-1,1]){
     const z=sign*w,v=sign*guard
     for(let j=1;j<joints.length;j++){
       const x=joints[j-1],X=joints[j]
-      face([x,soffit(x),z],[X,soffit(X),z],[X,level(X)+.46,z],[x,level(x)+.46,z],aluminum,east?9:0)
+      face([x,soffit(x),z],[X,soffit(X),z],[X,level(X)+.46,z],[x,level(x)+.46,z],aluminum,east?9:10)
     }
-    if(!east)strip(base,z+.003*sign,z+.003*sign,0,.08,graphite)
+    if(!east){
+      // 側板の上端と下端の黒い見切り、足元の黒い幅木（33-4、41、871）。
+      const t=z+sign*.008,x=heel+.34*(crown-heel)/b.base,tip=[x,soffit(x),t]
+      strip(base,z,t,0,0,black);strip(base,t,t,0,.085,black);strip(path,t,t,.40,.462,graphite)
+      face([start,0,t],[heel,0,t],[heel,.34,t],[start,.34,t],plinth)
+      face([heel,0,t],tip,tip,[heel,.34,t],plinth)
+    }
     if(east){
       const corner=[9.88,soffit(9.88),z]
       face([heel,0,z],[9.88,0,z],corner,corner,0x57585b)
@@ -650,10 +666,10 @@ function casing(b,rail,body,glass,detail){
     }else for(let j=1;j<fields;j++){
       const x=start+j*(end-start)/fields,t=z+sign*.002
       detail.face([x,soffit(x)+.08,t],[x+.012,soffit(x+.012)+.08,t],
-                  [x+.012,level(x+.012)+.46,t],[x,level(x)+.46,t],0x979ea3)
+                  [x+.012,level(x+.012)+.40,t],[x,level(x)+.40,t],0x7d858b)
     }
     const breakU=b.comb-.54
-    strip([[start,0],[breakU,0]],z,v-sign*.08,.46,.46,0x3b3c42)
+    strip([[start,0],[breakU,0]],z,v-sign*.08,.46,.46,east?0x3b3c42:ledge)
     strip([[breakU,0],...path.slice(1)],z,v-sign*.08,.46,.46,bright,1)
     strip(path,v-sign*.08,v-sign*.08,.46,0,aluminum)
     strip(sill,v-sign*.08,sign*(b.lane+.502),0,0,edge)
@@ -662,18 +678,24 @@ function casing(b,rail,body,glass,detail){
     const stop=Math.sqrt(307.35**2-cross**2)-side
     const cap=[...path,[stop,h]]
     glass.strip(cap,v,v,.46,1.155,0xb9d1d2)
-    strip(cap,v-sign*.024,v+sign*.024,1.155,1.155,graphite)
-    strip(cap,v-sign*.024,v-sign*.024,1.126,1.155,graphite)
-    strip(cap,v+sign*.024,v+sign*.024,1.126,1.155,graphite)
+    const thin=(line,r,low,tone)=>{
+      strip(line,v-sign*r,v+sign*r,1.155,1.155,tone);strip(line,v-sign*r,v-sign*r,low,1.155,tone);strip(line,v+sign*r,v+sign*r,low,1.155,tone)
+    }
+    if(east)thin(cap,.024,1.126,graphite)
+    else{
+      thin(cap,.011,1.140,0xa9b2b6)
+      if(b===sites[1])thin([[start,0],[breakU,0]],.024,1.126,graphite)
+    }
     strip(cap,v-sign*.026,v+sign*.026,.48,.48,graphite)
     strip(cap,v,v,.44,.48,graphite)
     solid(end,h-.024,v-.04,stop,h+.46,v+.04,aluminum)
     const bays=Math.round((stop-start)/1.65)
     for(let j=0;j<=bays;j++){
       const u=start+(stop-start)*j/bays,y=level(u)
-      solid(u-.011,y+.448,v-.018,u+.011,y+1.15,v+.018,edge)
+      if(east||b===sites[1]&&u<breakU)solid(u-.011,y+.448,v-.018,u+.011,y+1.15,v+.018,edge)
+      else solid(u-.005,y+.448,v-.009,u+.005,y+1.15,v+.009,0x93a0a4)
     }
-    solid(start,0,sign*(guard-.08),start+.035,.46,z,0x303136)
+    solid(start,0,sign*(guard-.08),start+.035,.46,z,east?0x303136:plinth)
     solid(end-.025,b.base,sign*(guard-.08),end,h+.46,z,aluminum)
     const c=sign*span
     if(east){

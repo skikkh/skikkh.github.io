@@ -1,9 +1,9 @@
 // セブン‐イレブン 西ゲート店（J-101）とウォータープラザ店（L-102）。
 // 平面は公募図17・19頁の区画、公式発表の店内俯瞰図を区画の四隅で透視から戻した位置。
 // 色・商品の並び・掲示は会期中の店内写真。読めない札は図形だけで、値段や品名を補わない。
-import {fill,words,shape,dot,curve,latin,shelfGoods,shell,matAt,umbrellas,basketStack,screen} from './convenience-kit.js?v=171a'
-import {cuts,front,ribWall,entry,upstairs,outside} from './convenience-water-shell.js?v=230au'
-import {waterCells} from './convenience-water-print.js?v=230a'
+import {fill,words,shape,dot,curve,latin,shelfGoods,shell,matAt,umbrellas,basketStack,screen} from './convenience-kit.js?v=0dacb4685f'
+import {cuts,front,ribWall,entry,upstairs,outside} from './convenience-water-shell.js?v=621786c3d1'
+import {waterCells} from './convenience-water-print.js?v=de258fb435'
 import {ready,plate} from './convenience-water-art.js?v=191a'
 const green='#0b8f5c',orange='#f08a2c',red='#d8283c',ink='#23262a',PI=Math.PI
 export const lamp=id=>id==='W'?[1.02,.965,.86]:[1.04,.975,.86]
@@ -219,13 +219,12 @@ function goods(cell){
  cell('box7',72,120,(c,w,h)=>{fill(c,0,0,w,h,'#f4f3ef');stripes(c,0,h*.16,w,h*.12,[[.34,orange],[.33,green],[.33,red]]);words(c,'SEVENCAFÉ',w*.5,h*.4,h*.07,ink,{align:'center',weight:700,face:latin,max:w*.8})})
  cell('pots',128,72,(c,w,h)=>{fill(c,0,0,w,h,'#f4eed8');stripes(c,0,0,w,h*.28,[[.33,orange],[.33,green],[.34,red]]);mark(c,w*.08,h*.4,h*.3);fill(c,w*.4,h*.45,w*.48,h*.08,'#5f5b50');fill(c,w*.4,h*.64,w*.32,h*.07,'#9b9585')})
 }
-// 右の縦リブ壁に付く黒い案内板。公式VRでは地図の形までが見え、文字は読めないので線の濃淡に留める。
+// 右の縦リブ壁に付く黒い案内板。公式VRでは地図の形までが見え、文字は読めないので描かない（未確認）。
 function plazaMap(c,w,h){
  const at=list=>list.map(([x,y])=>[x*w,y*h])
  fill(c,0,0,w,h,'#201d23');shape(c,at([[.122,.613],[.312,.273],[.353,.2],[.765,.197],[.792,.513],[.611,.867],[.321,.867],[.262,.803]]),'#a39da6')
  shape(c,at([[.38,.227],[.529,.227],[.529,.54],[.588,.547],[.588,.562],[.403,.562],[.394,.733],[.38,.733]]),'#2b272d');shape(c,at([[.566,.307],[.674,.307],[.683,.367],[.747,.373],[.742,.413],[.566,.416]]),'#efedf2');dot(c,w*.557,h*.76,h*.034,h*.034,'#ece8e4')
- fill(c,w*.835,h*.62,w*.034,h*.273,'#c3dce1');for(let i=0;i<5;i++)fill(c,w*.885,h*(.63+.056*i),w*(.05+.012*(i%3)),h*.014,'#77727b')
- for(let i=0;i<9;i++)fill(c,w*(.041+.0215*i),h*.075,w*.0165,h*.062,i%3===1?'#cfccd2':'#e6e4e8');fill(c,w*.041,h*.16,w*.195,h*.02,'#a9a6ad')
+ fill(c,w*.835,h*.62,w*.034,h*.273,'#c3dce1');
 }
 // ウォータープラザ店で使わない版。棟の正面と2階の版を足すため、この店だけ省いて背の高い順に詰める。
 const spare=['avatar','band','pet','self','zaku','gunpla','carton']
@@ -249,7 +248,7 @@ function sheet(cell,id){
  cell('future',436,190,future)
  cell('till',64,96,(c,w,h)=>{stripes(c,0,0,w,h,till);fill(c,w*.18,h*.13,w*.64,h*.74,'#33383d')})
  cell('tillSide',40,96,(c,w,h)=>stripes(c,0,0,w,h,till))
- cell('tillScreen',72,96,(c,w,h)=>{fill(c,0,0,w,h,'#dfe6ec');fill(c,0,0,w,h*.34,'#a9b7d4');for(let i=0;i<9;i++)dot(c,w*(.08+.11*i),h*(.24+.04*(i%2)),w*.05,h*.05,['#c9a3b8','#6f86b8','#e4d6a8'][i%3]);fill(c,0,h*.34,w,h*.24,'#d9a6cc');for(let i=0;i<3;i++)fill(c,w*.1,h*(.38+.06*i),w*(.7-.16*i),h*.03,'#7a4a76');for(let i=0;i<12;i++)fill(c,w*(.08+.145*(i%6)),h*(.72+.11*Math.floor(i/6)),w*.1,h*.06,['#5b87c9','#e08a4a','#6fae7a'][i%3])})
+ cell('tillScreen',72,96,(c,w,h)=>{fill(c,0,0,w,h,'#dfe6ec');fill(c,0,0,w,h*.34,'#a9b7d4');for(let i=0;i<9;i++)dot(c,w*(.08+.11*i),h*(.24+.04*(i%2)),w*.05,h*.05,['#c9a3b8','#6f86b8','#e4d6a8'][i%3]);fill(c,0,h*.34,w,h*.24,'#d9a6cc');for(let i=0;i<12;i++)fill(c,w*(.08+.145*(i%6)),h*(.72+.11*Math.floor(i/6)),w*.1,h*.06,['#5b87c9','#e08a4a','#6fae7a'][i%3])})
  cell('sign',760,204,(c,w,h)=>{fill(c,0,0,w,h,'#f3f2f7');logo(c,w*.13,h*.23,h*.45)})
  cell('avatar',120,196,(c,w,h)=>{fill(c,0,0,w,h,'#dfeaf2');c.save();c.translate(w*.15,h*.62);c.rotate(-PI/2);words(c,'newme ×',0,0,h*.085,ink,{weight:500,face:latin,max:h*.55});c.restore();fill(c,w*.72,h*.06,w*.18,h*.07,'#31353a');fill(c,0,h*.94,w,h*.06,'#1b1d20')})
  cell('band',760,92,(c,w,h)=>{fill(c,0,0,w,h,'#e6ecec');fill(c,0,0,w*.33,h,'#1f9a55');fill(c,w*.33,0,w*.02,h,'#75c36d');mark(c,w*.05,h*.25,h*.5);words(c,'選んで',w*.15,h*.66,h*.44,'#fff',{weight:800});c.strokeStyle='#8c989a';c.lineWidth=3;for(const [x,y,a,b] of [[.6,.3,.045,.46],[.635,.2,.06,.4]])c.strokeRect(w*x,h*y,w*a,h*b)
@@ -260,8 +259,8 @@ function sheet(cell,id){
  cell('stop',84,84,(c,w,h)=>{c.clearRect(0,0,w,h);dot(c,w/2,h/2,w*.47,h*.47,'#e23a32');fill(c,w*.18,h*.41,w*.64,h*.18,'#f7f3ee')})
  cell('self',116,170,(c,w,h)=>{fill(c,0,0,w,h,'#f4efe4');words(c,'セルフレジ',w*.5,h*.16,h*.09,ink,{align:'center',weight:700,max:w*.85});dot(c,w*.36,h*.62,w*.13,w*.13,'#b13230');dot(c,w*.62,h*.6,w*.13,w*.13,'#3a2a26');fill(c,w*.2,h*.76,w*.6,h*.08,'#c9372f')})
  if(id==='W'){
-  // 注文端末の横の発電床。黒い板に山形の線、縁に白い文字列（判読できない）。
-  cell('step',128,128,(c,w,h)=>{fill(c,0,0,w,h,'#17181a');for(let i=0;i<40;i++)fill(c,(i*37)%w,(i*53)%h,3,1,'#24262a');c.lineJoin='miter';c.beginPath();c.moveTo(w*.62,h*.2);c.lineTo(w*.32,h*.5);c.lineTo(w*.62,h*.8);c.strokeStyle='#3f6b55';c.lineWidth=w*.075;c.stroke();for(let i=0;i<17;i++)fill(c,w*(.08+.05*i),h*.915,w*.034,h*(i%3?.035:.028),'#e2e2de')})
+  // 注文端末の横の発電床。黒い板に山形の線、縁の白い文字列は判読できないので描かない（未確認）。
+  cell('step',128,128,(c,w,h)=>{fill(c,0,0,w,h,'#17181a');for(let i=0;i<40;i++)fill(c,(i*37)%w,(i*53)%h,3,1,'#24262a');c.lineJoin='miter';c.beginPath();c.moveTo(w*.62,h*.2);c.lineTo(w*.32,h*.5);c.lineTo(w*.62,h*.8);c.strokeStyle='#3f6b55';c.lineWidth=w*.075;c.stroke();})
   // 菓子棚の札。2025年9月の写真で読めた文言だけを書く。
   cell('cacao',520,54,(c,w,h)=>{fill(c,0,0,w,h,'#eef0ea');fill(c,w*.03,h*.13,w*.39,h*.74,'#6b4a2c');words(c,'カカオ感のあるチョコ',w*.225,h*.66,h*.46,'#fff',{align:'center',weight:800,max:w*.36});words(c,'と',w*.445,h*.66,h*.36,'#5c5348',{weight:600});words(c,'上品な甘さと豊かな風味のシャインマスカット',w*.485,h*.66,h*.36,'#8f7f3c',{weight:700,max:w*.4});words(c,'が相性抜群！',w*.895,h*.65,h*.27,'#5c5348',{weight:600,max:w*.095})})
   cell('gummy',88,108,(c,w,h)=>{fill(c,0,0,w,h,'#dccb2e');shape(c,[[w*.5,h*.3],[w*.2,h*.04],[w*.38,h*.12],[w*.5,0],[w*.62,h*.12],[w*.8,h*.04]],'#4d7a2c');dot(c,w*.5,h*.6,w*.34,h*.32,'#d9782d');dot(c,w*.5,h*.45,w*.33,h*.2,'#3a2016');words(c,'チョコっとグミ',w*.5,h*.62,h*.15,'#fff8e0',{align:'center',weight:900,line:'#3a2016',width:4,max:w*.92});fill(c,w*.1,h*.86,w*.8,h*.05,'#7d8f2c')})

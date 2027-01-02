@@ -1,6 +1,6 @@
 // ファミリーマート 大阪・関西万博店（M-103）。公募図21頁の間口、公式VR Chowa-36、2025年の現地写真を照合。
 // 売場名の並びは左壁の手前から OMUSUBI・BENTO・SANDWICH・DRINK。奥行き方向の什器位置は写真の視線からの推定。
-import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,basketStack,screen} from './convenience-kit.js?v=171a'
+import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,basketStack,screen} from './convenience-kit.js?v=0dacb4685f'
 const ink='#25292d',green='#17a53f',blue='#1587d2',navy='#17406f',PI=Math.PI
 export const lamp=()=>[1.0,.985,.94]
 function brand(c,x,y,h,color,max){c.font='800 '+h+'px '+latin;c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=color;c.fillText('FamilyMart',x,y,max)}
@@ -12,7 +12,6 @@ function eco(c,w,h){
  for(const [x,n] of [[.33,'50'],[.505,'100']]){fill(c,w*(x-.028),h*.12,w*.056,h*.075,'#7e8aa8');words(c,n,w*x,h*.62,h*.46,'#1d4f9f',{align:'center',weight:800,face:latin});words(c,'%',w*(x+(n==='50'?.032:.044)),h*.62,h*.2,'#1d4f9f',{weight:800,face:latin});words(c,'削減',w*x,h*.86,h*.17,'#1d4f9f',{align:'center',weight:700})}
  shape(c,[[w*.405,h*.4],[w*.42,h*.4],[w*.42,h*.31],[w*.44,h*.5],[w*.42,h*.69],[w*.42,h*.6],[w*.405,h*.6]],'#7e9ac8')
  dot(c,w*.66,h*.5,h*.29,h*.29,'#1d66b8');dot(c,w*.66,h*.5,h*.2,h*.13,'#fff');words(c,'CO₂',w*.66,h*.55,h*.13,'#1d66b8',{align:'center',weight:800,face:latin})
- for(const [y,l] of [[.33,.23],[.56,.2]])for(let i=0;i<16;i++)fill(c,w*(.72+l*i/16),h*y,w*l/16*.72,h*.11,i%5===2?'#6e7688':'#465069')
 }
 function vision(c,w,h){
  // 会計上の画面。会期中の映像から売場の背景と vol.2 の表示だけを残し、出演者は再現しない。
@@ -22,7 +21,7 @@ function vision(c,w,h){
  dot(c,w*.93,h*.4,h*.24,h*.24,'#3bb6d6');dot(c,w*.93,h*.4,h*.21,h*.21,'#f1f6f7')
 }
 function notice(c,w,h){
- // 右窓の環境活動の掲示。上段の絵と先頭行を判読。先頭行の窓枠に隠れた部分と以降の行は濃淡だけ。
+ // 右窓の環境活動の掲示。上段の絵と先頭行を判読。先頭行の窓枠に隠れた部分と以降の行は未確認で、描かない。
  fill(c,0,0,w,h,'#f3f1ec');fill(c,0,h*.215,w,h*.075,'#0f9a3b')
  for(const [x,a,b] of [[.3,.05,.15],[.34,.04,.19],[.42,.05,.1],[.94,.06,.17]])fill(c,w*(x-a/2),h*(.225-b),w*a,h*b,'#a8d3c1');shape(c,[[w*.13,h*.225],[w*.18,h*.15],[w*.24,h*.225]],'#b9d9bf');fill(c,w*.6,h*.115,w*.15,h*.105,'#7fbfae');fill(c,w*.595,h*.1,w*.16,h*.02,green);fill(c,w*.6,h*.124,w*.15,h*.008,blue);curve(c,[[w*.865,h*.225],[w*.868,h*.05]],'#9ccfbe',w*.012);dot(c,w*.867,h*.09,w*.014,h*.018,'#9ccfbe')
  for(const x of [.265,.51,.79,.88]){dot(c,w*x,h*.165,w*.018,h*.03,'#79b863');fill(c,w*x-1,h*.18,2,h*.045,'#8a7350')}
@@ -32,15 +31,13 @@ function notice(c,w,h){
  // 下段。左に黄の絵、中央に説明、右に小さい絵の升。
  const rows=[.305,.54,.77]
  rows.forEach((y,i)=>{fill(c,0,h*y,w*.155,h*.22,['#f2c228','#7cb63d','#eab843'][i]);dot(c,w*.078,h*(y+.11),w*.045,h*.07,['#4d8f3b','#f1e6b4','#bd7a35'][i]);fill(c,w*.165,h*y,w*.42,h*.22,'#fbfaf6')
-  if(i===0){words(c,'環境目標「ファミマecoビジョン',w*.18,h*.375,h*.036,ink,{weight:500,max:w*.245});for(let k=0;k<4;k++)fill(c,w*(.43+.0195*k),h*.351,w*.0155,h*.022,'#5e6266');words(c,'基づき、',w*.511,h*.375,h*.036,ink,{weight:500,max:w*.07})}
-  for(let j=i?0:1;j<4;j++)for(let k=0;k<(j===3?9:17);k++)fill(c,w*(.18+.0225*k),h*(y+.042+.046*j),w*.018,h*.022,k%6===4?'#c9c8c1':'#5e6266')})
+  if(i===0){words(c,'環境目標「ファミマecoビジョン',w*.18,h*.375,h*.036,ink,{weight:500,max:w*.245});words(c,'基づき、',w*.511,h*.375,h*.036,ink,{weight:500,max:w*.07})}})
  const tiles=['#e7de3e','#f0c14a','#e9b06c','#d6cda2','#7cc0dd','#e9b43c'];tiles.forEach((t,i)=>{const x=.6+.2*(i%2),y=rows[Math.floor(i/2)];fill(c,w*x,h*y,w*.195,h*.22,t);if(i===0)for(let q=0;q<12;q++)shape(c,[[w*(x+.05+.025*(q%4)),h*(y+.05+.035*Math.floor(q/4))],[w*(x+.07+.025*(q%4)),h*(y+.056+.035*Math.floor(q/4))],[w*(x+.066+.025*(q%4)),h*(y+.082+.035*Math.floor(q/4))],[w*(x+.046+.025*(q%4)),h*(y+.076+.035*Math.floor(q/4))]],ink);else for(let q=0;q<5;q++)dot(c,w*(x+.06+.02*q),h*(y+.1+.03*(q%2)),w*.018,h*.03,['#b06a3c','#f4ead0','#5c8e45','#ffffff','#c25b3d'][(q+i)%5])})
 }
 // 左端の窓の奥に立つ青い面。公式の完成予想図の文言と、VRで見える右端の文字・矢印が一致した範囲だけを書く。
 function future(c,w,h){
  fill(c,0,0,w,h,'#0b84c8');words(c,'EXPO 2025',w*.07,h*.248,w*.105,'#f2e24a',{weight:800,face:latin,max:w*.56})
  ;['FUTURE','SUSTAINABLE','STORE'].forEach((s,i)=>words(c,s,w*.07,h*(.284+.036*i),w*.105,'#f4f9fc',{weight:800,face:latin,max:w*.76}))
- for(let j=0;j<4;j++)for(let i=0;i<13;i++)fill(c,w*(.07+.058*i),h*(.378+.0125*j),w*(i%4===2?.03:.047),h*.0042,'#a9d6ee')
  curve(c,[[w*.74,h*.252],[w*.92,h*.196]],'#e8f4fb',w*.012);curve(c,[[w*.75,h*.193],[w*.925,h*.193],[w*.925,h*.247]],'#e8f4fb',w*.012)
 }
 export function print(cell){
@@ -52,11 +49,11 @@ export function print(cell){
  cell('chicken',150,52,(c,w,h)=>{fill(c,0,0,w,h,'#f4e8a7');for(let i=0;i<9;i++)fill(c,i*w/4.5,0,w/9,h*.16,'#edc83a');words(c,'ファミチキ（骨なし）',w*.04,h*.55,h*.28,ink,{max:w*.66});words(c,'223',w*.05,h*.9,h*.27,ink,{weight:700,face:latin});dish(c,w*.84,h*.56,h*.3)})
  cell('dore',210,56,(c,w,h)=>{fill(c,0,0,w,h,'#f0ebe0');words(c,'どれ はさむ?',w*.08,h*.82,h*.42,ink,{weight:900,max:w*.64});dot(c,w*.86,h*.5,w*.09,h*.34,'#c4452e')})
  // 商品
- cell('omu',120,110,(c,w,h)=>{fill(c,0,0,w,h,'#d9dcda');shape(c,[[w*.12,h*.95],[w*.18,h*.3],[w*.5,h*.12],[w*.82,h*.3],[w*.88,h*.95]],'#23291f');shape(c,[[w*.22,h*.42],[w*.5,h*.2],[w*.78,h*.42]],'#efeee6');fill(c,w*.26,h*.4,w*.48,h*.42,'#fbfaf5');dot(c,w*.62,h*.53,w*.1,h*.08,'#e4803e');fill(c,w*.3,h*.68,w*.28,h*.035,'#555b57');fill(c,w*.3,h*.75,w*.2,h*.03,'#8f9591')})
+ cell('omu',120,110,(c,w,h)=>{fill(c,0,0,w,h,'#d9dcda');shape(c,[[w*.12,h*.95],[w*.18,h*.3],[w*.5,h*.12],[w*.82,h*.3],[w*.88,h*.95]],'#23291f');shape(c,[[w*.22,h*.42],[w*.5,h*.2],[w*.78,h*.42]],'#efeee6');fill(c,w*.26,h*.4,w*.48,h*.42,'#fbfaf5');dot(c,w*.62,h*.53,w*.1,h*.08,'#e4803e');})
  cell('spam',120,96,(c,w,h)=>{fill(c,0,0,w,h,'#1d2f82');words(c,'SPAM',w*.5,h*.45,h*.28,'#f3c33a',{align:'center',weight:900,face:latin});words(c,'むすび',w*.5,h*.76,h*.25,'#fff',{align:'center',weight:800})})
- cell('sand',120,96,(c,w,h)=>{fill(c,0,0,w,h,'#ece7da');shape(c,[[0,h],[w,h],[w*.92,h*.2]],'#f7f1df');shape(c,[[w*.08,h*.95],[w*.95,h*.86],[w*.92,h*.45]],'#7ea844');shape(c,[[w*.2,h*.92],[w*.95,h*.75],[w*.93,h*.6]],'#e98a6d');fill(c,w*.08,h*.1,w*.38,h*.36,'#fdfcf8');fill(c,w*.12,h*.18,w*.28,h*.05,green);fill(c,w*.12,h*.3,w*.24,h*.04,'#6b7074')})
- cell('pots',128,72,(c,w,h)=>{fill(c,0,0,w,h,'#f1efe8');fill(c,0,0,w,h*.12,green);fill(c,0,h*.14,w,h*.1,blue);fill(c,w*.1,h*.42,w*.5,h*.1,ink);fill(c,w*.1,h*.62,w*.36,h*.08,'#8d9090')})
- const loaf=(n,a,b,s)=>cell(n,128,96,(c,w,h)=>{fill(c,0,0,w,h,'#e9e5da');dot(c,w*.5,h*.56,w*.38,h*.36,a);dot(c,w*.46,h*.46,w*.28,h*.18,b);fill(c,w*.28,h*.1,w*.44,h*.24,'#fbfaf4');fill(c,w*.32,h*.14,w*.2,h*.05,s);fill(c,w*.32,h*.24,w*.32,h*.035,'#62665f')})
+ cell('sand',120,96,(c,w,h)=>{fill(c,0,0,w,h,'#ece7da');shape(c,[[0,h],[w,h],[w*.92,h*.2]],'#f7f1df');shape(c,[[w*.08,h*.95],[w*.95,h*.86],[w*.92,h*.45]],'#7ea844');shape(c,[[w*.2,h*.92],[w*.95,h*.75],[w*.93,h*.6]],'#e98a6d');fill(c,w*.08,h*.1,w*.38,h*.36,'#fdfcf8');fill(c,w*.12,h*.18,w*.28,h*.05,green);})
+ cell('pots',128,72,(c,w,h)=>{fill(c,0,0,w,h,'#f1efe8');fill(c,0,0,w,h*.12,green);fill(c,0,h*.14,w,h*.1,blue);})
+ const loaf=(n,a,b,s)=>cell(n,128,96,(c,w,h)=>{fill(c,0,0,w,h,'#e9e5da');dot(c,w*.5,h*.56,w*.38,h*.36,a);dot(c,w*.46,h*.46,w*.28,h*.18,b);fill(c,w*.28,h*.1,w*.44,h*.24,'#fbfaf4');fill(c,w*.32,h*.14,w*.2,h*.05,s);})
  loaf('bread1','#b9722f','#dc9f55',green);loaf('bread2','#8a4a26','#b87342','#d23c36');loaf('bread3','#dcb776','#f0dcae',blue)
  const label=(n,s,bg,fg,strip)=>cell(n,120,64,(c,w,h)=>{fill(c,0,0,w,h,bg);fill(c,0,h*.86,w,h*.14,strip);dot(c,w*.32,h*.2,h*.09,h*.09,'#2b9fa8');words(c,s,w*.5,h*.68,h*.42,fg,{align:'center',weight:800,max:w*.6})})
  label('tea','緑茶','#f3f3ec','#2c3b2c','#7fae3c');label('mugi','麦茶','#f4f2ea','#3a2a20','#a3522b');label('water','','#dfeef5','#1e63a9','#5fb1dd');label('dark','','#20262d','#fff','#c8a44c');label('cola','','#b81f2a','#fff','#8f1420')
@@ -98,7 +95,7 @@ export function build(k){
   for(let j=0;j<(mobile?1:2);j++)for(let i=0;i<7;i++){const x=u+.06+i*.097,d=.43+j*.1;tube([x,.16,d],[x+.004,.93,d],.012,0xf1f1ee,8,5,false,.03);tube([x+.004,.93,d],[x+.004,1.07,d],.008,0xe8e8e4,8,5)}
  }
  // 白い案内の立て札。上端は山形、文字は読めない。
- quad([3.15,.05,.5],[3.41,.05,.5],[3.41,1.07,.5],[3.15,1.07,.5],0xf0f0ed,8);k.tri([3.15,1.07,.5],[3.41,1.07,.5],[3.28,1.19,.5],0xf0f0ed,8);box(3.13,3.43,.03,.05,.4,.62,0xd8d9d7,8,'b');for(let i=0;i<4;i++)quad([3.19,.9-.05*i,.497],[3.37-.03*(i%2),.9-.05*i,.497],[3.37-.03*(i%2),.915-.05*i,.497],[3.19,.915-.05*i,.497],0x9a9d9e)
+ quad([3.15,.05,.5],[3.41,.05,.5],[3.41,1.07,.5],[3.15,1.07,.5],0xf0f0ed,8);k.tri([3.15,1.07,.5],[3.41,1.07,.5],[3.28,1.19,.5],0xf0f0ed,8);box(3.13,3.43,.03,.05,.4,.62,0xd8d9d7,8,'b')
  // 吊り下げの発光看板。昼も点灯し、夜は庇の裏へ緑が映る。
  for(const x of [4.98,7.76]){
   for(const s of [-.15,.15])tube([x+s,1.84,.2],[x+s,top,.2],.006,0x1b1c1e,0,5)

@@ -3,7 +3,7 @@
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {LAMPS,LIFE_SPAN,LIFE_SCENES,lifeLook,screen} from './hall-w02-screens.js'
-import {print,paintings,region} from './hall-w02-print.js'
+import {print,paintings,region,menus,menuRegion} from './hall-w02-print.js'
 import {F1,F2,F3,F4,LAND,origin,toWorld,toLocal,life,lift,nature,lobby,table,desk,rampA,rampB,orchid,gallery,down3,down2,chips,side,future,led,kiosks,hall,shop,counter,exit,entry,terminals,exitPoint,level} from './hall-w02-plan.js'
 const V=(...a)=>new T.Vector3(...a)
 const black=0x0a0b0d,coal=0x15161a,slate=0x2a2c32,grey=0x55585e,silver=0xb9bdc3,white=0xe8e9ea,navy=0x11142c
@@ -139,7 +139,7 @@ export function tabletSeats(){
 const fieldY=r=>1.02+(life.field1-r)*.155
 export function installHall({meshes,light,mobile}){
  const clock={value:0},tint={value:V(...lifeLook[0].wall)},cloth={value:new T.Vector4(...lifeLook[0].cloth)},cloth2={value:new T.Vector4(...lifeLook[0].other)},shared={...light.uniforms,clock}
- const letterMap=print(),pictureMap=paintings(mobile)
+ const letterMap=print(),pictureMap=paintings(mobile),menuMap=menus()
  const zones={},parts=[],moving=[],instanced=[]
  const none=Array.from({length:LAMPS},()=>new T.Vector4(0,-99,0,.01))
  function lampset(list){
@@ -591,7 +591,7 @@ export function installHall({meshes,light,mobile}){
   // 竹と蒸籠の飾り台
   const bu=11.05,bv=15.15,wood=0xb9793c,pale=0xd3a365;s.cylinder(bu,bv,.46,.46,y,y+.5,28,0x8a5426);s.disc(bu,bv,0,.5,y+.5,28,wood);s.cylinder(bu,bv,.5,.5,y+.44,y+.5,28,wood);s.disc(bu,bv,0,.48,y+2.2,28,wood,-1);s.cylinder(bu,bv,.48,.48,y+2.2,y+2.28,28,wood);s.disc(bu,bv,0,.48,y+2.28,28,wood)
   for(const [a,q,h0,h1,rr]of [[.2,.36,.5,2.2,.055],[2.3,.36,.5,2.2,.055],[4.4,.36,.5,2.2,.055],[1.2,.17,.5,1.0,.13],[3.2,.2,.5,.86,.12],[5.3,.2,.5,1.28,.10],[.2,.05,1.02,1.62,.11]]){const u=bu+q*Math.sin(a),v=bv+q*Math.cos(a);s.cylinder(u,v,rr,rr,y+h0,y+h1,16,pale);s.disc(u,v,0,rr,y+h1,16,0x8a5426);for(let h=h0+.12;h<h1;h+=.24)s.cylinder(u,v,rr+.005,rr+.005,y+h,y+h+.022,16,0x7d4d22)}
-  // 軽食の対面台(ozd_uvGB3d8 32:30・32:40、z1t5DKdIqQ0 29:40)。客は+u側に立つ。献立・値段・商品は読めないため描かない。
+  // 軽食の対面台(ozd_uvGB3d8 32:30・32:40、z1t5DKdIqQ0 29:40)。客は+u側に立つ。献立は写真で読めた画面5枚と、台の品書き。
   const K=counter,g=new Shape(),menu=new Shape(),steel=0xb4b8bd
   {const s=new Shape() // 台の周りは専用の灯で照らす
   s.box(K.u0,K.u1,y,y+.70,K.cases,K.v1,0x7b7570);s.box(K.u0,K.u1-.05,y+.70,y+.90,K.cases,K.v1,0x25262a);s.box(K.u0-.02,K.u1+.02,y+.90,y+.94,K.cases,K.v1,0x1c1d20,2,.35)
@@ -611,14 +611,15 @@ export function installHall({meshes,light,mobile}){
   s.box(S.u0+.02,K.u1+.03,y+2.35,y+2.43,K.v0,K.v1,0xe6e8e9);for(const [u,a,b]of [[8.35,14.9,17.2],[8.35,17.6,19.9],[9.12,15.2,17.4],[9.12,17.8,20.0]])s.box(u-.02,u+.02,y+2.335,y+2.35,a,b,0xf7faff,1,2.0)
   s.box(K.u1-.10,K.u1+.03,y,y+2.35,K.v1,K.v1+.09,0x3a3c41);s.box(K.u0,K.u1+.03,y,y+2.9,K.v0-.10,K.v0-.02,0x33353a)
   // 斜めに起きた献立画面五枚
-  {const b0=[K.u1+.05,y+2.42],b1=[K.u1+.21,y+3.02],n=5,L=(K.v1-K.v0)/n;s.quad([b0[0]-.02,b0[1],K.v1],[b0[0]-.02,b0[1],K.v0],[b1[0]-.02,b1[1],K.v0],[b1[0]-.02,b1[1],K.v1],0x0c0d10,2,.5);for(let i=0;i<n;i++){const a=K.v0+i*L+.02,b=a+L-.04;menu.quad([b0[0],b0[1]+.02,b],[b0[0],b0[1]+.02,a],[b1[0]-.005,b1[1]-.02,a],[b1[0]-.005,b1[1]-.02,b],0xffffff,6)}}
+  {const b0=[K.u1+.05,y+2.42],b1=[K.u1+.21,y+3.02],n=5,L=(K.v1-K.v0)/n;s.quad([b0[0]-.02,b0[1],K.v1],[b0[0]-.02,b0[1],K.v0],[b1[0]-.02,b1[1],K.v0],[b1[0]-.02,b1[1],K.v1],0x0c0d10,2,.5);for(let i=0;i<n;i++){const a=K.v0+i*L+.02,b=a+L-.04;menu.quad([b0[0],b0[1]+.02,b],[b0[0],b0[1]+.02,a],[b1[0]-.005,b1[1]-.02,a],[b1[0]-.005,b1[1]-.02,b],0xffffff,7,.95,menuRegion(['board','snack','tea','drink','ice'][i]))}
+  menu.quad([K.u1-.02,y+.944,18.14],[K.u1-.02,y+.944,17.70],[K.u1-.284,y+.944,17.70],[K.u1-.284,y+.944,18.14],0xffffff,7,.6,menuRegion('sheet'))}
   for(const v of [17.2,18.3,19.4]){s.block(K.u0+.40,y+1.03,v,.24,.18,.26,0x17181b,2,.4,.1);s.block(K.u1-.12,y+1.03,v+.42,.01,.18,.13,0xf1f1ee,0,0,-Math.PI/2)}
   add('shop','軽食の対面台',s,{ambient:[.27,.275,.285],outside:setup.outside,lights:lampset([[8.4,2.75,15.9,3.2,0xf4f8ff,1.1],[8.4,2.75,18.8,3.2,0xf4f8ff,1.1],[10.1,3.0,16.1,3.4,0xfff4e6,1.0],[10.1,3.0,18.9,3.4,0xfff4e6,1.0]])})}
   // 天井の線状の灯と黒い空調機(IMG_4856)
   for(const v of [5.2,7.6,10,12.4])s.box(10.0,10.04,3.86,3.9,v,v+1.5,0xfff8ea,1,1.7);s.box(11.6,12.5,3.72,4.02,6.6,7.5,0x141518);for(let i=0;i<5;i++)s.box(11.68,12.42,3.712,3.72,6.7+i*.16,6.76+i*.16,0x2c2e33,2,.4)
   // 出口前の仕切り柱
   for(const v of [18.7,20.1]){s.cylinder(10.0,v,.15,.15,y,y+.02,16,0x101114);s.tube([[10.0,y,v],[10.0,y+.95,v]],.025,0x101114,0,0,8)}s.box(9.99,10.01,y+.84,y+.89,18.7,20.1,0x0b0c0e)
-  add('shop','出口の広間と売店',s,setup);show('shop','献立画面','panel',menu);show('shop','陳列箱のガラス','glass',g,{},{transparent:true,depthWrite:false})
+  add('shop','出口の広間と売店',s,setup);show('shop','献立画面','panel',menu,{atlas:{value:menuMap}});show('shop','陳列箱のガラス','glass',g,{},{transparent:true,depthWrite:false})
  }
  meshes.push(...parts)
  // ---- 動作
@@ -701,7 +702,7 @@ export function installHall({meshes,light,mobile}){
    return level(u,v,eye,car)
   },
   update,
-  dispose(){for(const m of instanced)m.dispose();letterMap.dispose();pictureMap.dispose();for(const t of [letterMap,pictureMap])if(t.image?.getContext)t.image.width=t.image.height=1},
+  dispose(){for(const m of instanced)m.dispose();letterMap.dispose();pictureMap.dispose();menuMap.dispose();for(const t of [letterMap,pictureMap,menuMap])if(t.image?.getContext)t.image.width=t.image.height=1},
   car,zones
  }
 }

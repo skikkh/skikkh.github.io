@@ -1,4 +1,7 @@
+import {clearEarthBeds,earthPlanterBlocked} from './ext-c-earth-planters.js'
+import {record,follow} from './ext-l-ink.js'
 import {registerRails,eastLanding,railPlanting} from './woods-ascent.js'
+import {restSolids} from './ext-g-rest3-plan.js'
 import {outlines as inochiOutlines,catalog as inochiCatalog} from './venue-outlines.js'
 import {innerAxes} from './wind-inner.js'
 import {playRise} from './playground-stems.js'
@@ -121,11 +124,18 @@ for(let i=1;i<canyonSections.length;i++){
  for(const t of [.19,.81])sections.push(a.map((v,j)=>v+(b[j]-v)*t))
 }
 sections.push(canyonSections[canyonSections.length-1])
-const slices=sections.map(([u,v,s,t,h,a,b])=>{
+const slicing=list=>list.map(([u,v,s,t,h,a,b])=>{
  const [x,z]=canyonPoint(u,v),[y,w]=canyonPoint(s,t)
  const l=Math.hypot(y-x,w-z),c=(y-x)/l,d=(w-z)/l
  return {x,z,c,d,l,h,a,b,at:(q,k)=>[x+q*c,k,z+q*d]}
 })
+const slices=slicing(sections)
+// 描く胴だけは、断面の間をなめらかな曲線でつなぐ（実物の鉢は丸く、平らな面の折れ目が無い）。通行を止める外周は元の断面のまま。
+const rounded=()=>slicing(sections.flatMap((p,i)=>{
+ const q=sections[i+1];if(!q)return [p]
+ const o=sections[Math.max(0,i-1)],n=sections[Math.min(sections.length-1,i+2)]
+ return [0,1/3,2/3].map(t=>p.map((v,j)=>v+.5*t*(q[j]-o[j]+t*(2*o[j]-5*v+4*q[j]-n[j]+t*(3*(v-q[j])+n[j]-o[j])))))
+}))
 const canyonOuter=slices.map(t=>t.at(-t.a,0)).concat(slices.map(t=>t.at(t.l+t.b,0)).reverse())
 function canyonBlocked(x,z,margin=.22){
  if(x< -240||x> -230||z< -256||z> -246)return false
@@ -147,9 +157,13 @@ function canyonMesh(scene,light){
    float rib=1.-smoothstep(.04,.24,abs(fract(band)-.5));
    if(abs(n.y)<.71)base*=1.-detail*(.18*rib+.08*tile.r);
    else if(base.r<.19)base*=.70+.44*tile.r;
+   if(abs(n.y)<.71){
+    float layer=texture2D(grain,vec2(P.y*1.7,(P.x+P.z)*.013)).r-texture2D(grain,vec2(P.y*.21+.37,(P.x+P.z)*.013)).r;
+    base*=1.+clamp(layer*.55,-.16,.16);
+   }
  `)
 
- const group=new T.Group(),f=form(),contact=contacts(group)
+ const slices=rounded(),group=new T.Group(),f=form(),contact=contacts(group)
  group.name='土の峡谷前・ベンチ一体型プランター'
  let last
  for(const [i,t]of slices.entries()){
@@ -157,14 +171,14 @@ function canyonMesh(scene,light){
    const lip=Math.min(.091,.18*l)
    const path=[at(-a,-.012),at(-a,.323),at(0,.332),at(.017,h-.024),at(.032,h),at(lip,h),at(lip,h-.038),
      at(l-lip,h-.038),at(l-lip,h),at(l-.032,h),at(l-.017,h-.024),at(l,.332),at(l+b,.323),at(l+b,-.012)]
-   const clay=0xa86d53,burnt=0x95604b,cap=0xb78064
+   const clay=0x8d6a56,burnt=0x7f5e4c,cap=0xa88571
    const colors=[burnt,cap,clay,clay,cap,burnt,0x57432e,burnt,cap,clay,clay,cap,burnt]
    if(last)for(let j=0;j<path.length-1;j++)f.face([path[j],last[j],last[j+1],path[j+1]],colors[j])
    if(i===0||i===slices.length-1){
      for(let j=0;j<6;j++)f.face([path[j],path[j+1],path[12-j],path[13-j]],clay)
    }
    const [u,,v]=at(l*.5,0)
-   if(i%2===0)contact(u,v,l+.08,.52,.17,-Math.atan2(d,c),.004,.14)
+   if(i%6===0)contact(u,v,l+.08,.52,.17,-Math.atan2(d,c),.004,.14)
    last=path
  }
  const mesh=new T.Mesh(f.finish(),material)
@@ -175,6 +189,7 @@ function canyonMesh(scene,light){
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
+ clearEarthBeds(cells,key)
  // 146-2。接触陰影だけを幹の新位置へ。従来の下草の抽選に使う陰影は元のまま。
  // 新しい幹の直近 X383.8 Z−135.4 が補正済みのときだけ。セルの159番は4行目の末尾。
  const eastIsland=cells.get(key(47,-17))
@@ -249,6 +264,11 @@ export function prepareCanyon(cells,key){
 }
 // 実測の緑色の高さ（横断間の94パーセンタイル、cm）。本数、個々の葉、向きは描画近似。
 const tops=[45,76,89,87,85,96,91,76,50,50,47,58,69,66,68,58,61,65,69,39,38,37,55,58,42,43,48,66,82,89,106,110,110,0]
+// 中央の輪の鉢の土の上の点 [X, 土の高さ, Z, 幅, 緑の丈]。離れて見る株（ext-c-earth-planters.js）が使う。
+export const canyonBed=()=>tops.flatMap((top,j)=>{
+ const a=slices[2*j+1],b=slices[2*j+2],[u,,v]=a.at(a.l*.5,0),[x,,z]=b.at(b.l*.5,0),l=(a.l+b.l)*.5
+ return top<18||l<.3?[]:[[(u+x)*.5,(a.h+b.h)*.5-.065,(v+z)*.5,l,top*.01]]
+})
 function canyonFoliage(t,rows){
  if(t.x!==-240||t.z!==-256)return rows
  const extra=[]
@@ -444,6 +464,7 @@ for(const [x,z] of solidFootings){
 // 日本興業の会場納入仕様 φ2400。座面の外半径に合わせる。
 const seatRadius=1.20
 westEdges(register)
+restSolids(register)
 for(const [x,z] of seats)register(x,z,seatRadius+.22)
 for(const [x,z,,r] of openPlots.concat(northOpen))register(x,z,r+.22)
 // Inochi-30。植穴南側に張り出す低い細枝（地上約1.35〜1.7m）の下だけを避ける。
@@ -635,7 +656,7 @@ export function parkSeatBlocked(x,z){
  if(tipBlocked(x,z)||peruBlocked(x,z))return true
  if(x>526.88&&x<532&&z> -85&&z< -82.18&&guideSlope(x,z))return true
  if(austriaPotsBlocked(x,z))return true
- if(westKiosksBlocked(x,z)||springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
+ if(westKiosksBlocked(x,z)||springBlocked(x,z)||canyonBlocked(x,z)||earthPlanterBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
  const group=cells.get(cell(x,z))
  if(group)for(const [u,v,r,foot] of group){
    const a=x-u,b=z-v
@@ -726,6 +747,19 @@ function form(){
      face([r[i],r[j],s[j],s[i]],color)
    }
  }
+ // 中心から半径r、角度aに立つ板。radialは半径の向き、alongは輪に沿う向きの寸法。
+ function plate(r,a,h,radial,along,color){
+   const at=y=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>{
+     const p=pt(r+x*radial/2,y,a),k=z*along/2
+     return [p[0]-sn(a)*k,y,p[2]+cs(a)*k]
+   })
+   const b=at(0),t=at(h)
+   face(b,color);face(t,color)
+   for(let i=0;i<4;i++){
+     const j=(i+1)%4
+     face([b[i],b[j],t[j],t[i]],color)
+   }
+ }
  function finish(){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -733,26 +767,28 @@ function form(){
    g.setIndex(ids);g.computeVertexNormals()
    return g
  }
- return {face,bar,finish}
+ return {face,bar,plate,finish}
 }
-function circle(){
+export function circle(){
  const f=form(),step=tau/6,iron=0x333337
  for(let j=0;j<6;j++){
    const a=j*step
+   // 座面は床と同じ明るさの中立の灰色。協会の実写864-0と動画 lhGfq82y92s の1866秒は床より少し青いが、快晴の空の映り込みと見分けられないので青みは足さない。
    // 6枚の弧状の板。脚の上で小さな継ぎ目を設ける。
    for(let i=0;i<7;i++){
      const s=a+i*step/7+(i===0?.003:0),e=a+(i+1)*step/7-(i===6?.003:0)
      const edge=(r,h,d,y,col)=>f.face([pt(r,h,s),pt(r,h,e),pt(d,y,e),pt(d,y,s)],col)
-     edge(.85,.428,seatRadius-.008,.428,0x686e76)
-     edge(seatRadius-.008,.428,seatRadius,.42,0x5b5f68)
-     edge(seatRadius,.42,seatRadius,.377,0x484951)
-     edge(.85,.377,.85,.428,0x5f6064)
-     edge(.85,.377,seatRadius,.377,0x4a4b50)
+     edge(.85,.428,seatRadius-.008,.428,0x575c69)
+     edge(seatRadius-.008,.428,seatRadius,.42,0x4c4f5d)
+     edge(seatRadius,.42,seatRadius,.377,0x3c3d48)
+     edge(.85,.377,.85,.428,0x4f5059)
+     edge(.85,.377,seatRadius,.377,0x3e3e47)
    }
    for(const b of [a+.003,a+step-.003])
-     f.face([pt(.85,.377,b),pt(seatRadius,.377,b),pt(seatRadius-.008,.428,b),pt(.85,.428,b)],0x535458)
+     f.face([pt(.85,.377,b),pt(seatRadius,.377,b),pt(seatRadius-.008,.428,b),pt(.85,.428,b)],0x45464f)
    for(const h of [.012,.366])f.bar(pt(.881,h,a),pt(1.15,h,a),.024,.024,iron)
-   for(const r of [.894,1.137])f.bar(pt(r,0,a),pt(r,.379,a),.044,.046,iron)
+   // 脚は輪に沿う向きに幅11cmの板。協会の実写864-0と、別の撮影者の動画 lhGfq82y92s（1545秒、1866秒）で読んだ幅9〜12.5cmの中ほど。
+   for(const r of [.894,1.137])f.plate(r,a,.379,.044,.11,iron)
  }
  const g=f.finish(),uv=new Int8Array(2*g.attributes.position.count)
  uv.fill(-1)
@@ -827,7 +863,7 @@ function parkDirectionPage(id,scale){
  const west=id<2,rev=id===0||id===3
  const page=document.createElement('canvas')
  page.width=800*scale;page.height=2000*scale
- const c=page.getContext('2d',{alpha:false}),ink='#30323d',paper='#f5f5f6'
+ const c=record(page,page.getContext('2d',{alpha:false})),ink='#30323d',paper='#f5f5f6'
  c.scale(2*scale,2*scale)
  c.fillStyle=paper;c.fillRect(0,0,400,1000)
  function type(t,x,y,h,w,color=ink,align='left',weight=550){
@@ -982,7 +1018,7 @@ function parkDirectionFaces(group,light){
    }
    if(!face){
     tex=new T.Texture();tex.anisotropy=4
-    const mat=light.material(10,tex,[1,1,1])
+    const mat=follow(light.material(10,tex,[1,1,1]),tex)
     mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-3
     face=new T.Mesh(new T.PlaneGeometry(1.185,2.954),mat)
     face.name='いのちパーク案内・'+['206-3','219-2','213-2','228-0'][id]

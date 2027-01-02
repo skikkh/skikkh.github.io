@@ -72,7 +72,7 @@ export function nomoShell(meshes,light){
 
 }
 // 北・西の点群を円弧に展開。組の端、半径、積層角。奥行きは2列で一対。
-const arches=[
+export const arches=[
  [[-.31,1.87,4.35,7.15,9.95,12.12],[10.02,11.17,12.3,12.3,12.3],.108,20],
  [[-9.3,-4.57,-2.1,3.5,8.45,12.83,17.78,23.38,28.33],[7.96,9.19,10.53,9.19,7.96,9.19,10.53,9.19],.1235,17]
 ]
@@ -93,7 +93,7 @@ export function nomoFoot(x,z){
 // Panasonic 竣工発表 2025-02-14。鋼管1,404、膜730。割付は色別の点数と占有率から推定。
 // 北西隅の上端は西の鋼管から0.1～0.3mで重なるため、最後の4段4個を西側だけにする。
 // r 桃、s 銀、. 膜なし、- 鋼管なし。
-const sheets=[[[".r.r.r....","....rrrrrr","rrr.......","..rs.s.rss",".sssrrsrs.","..s.rsssrs",".srsssssss","ss...sssr.","s.sssrsss.","sssssssss.","ssssssssss","ss..sssss.","ssssss.ss.","..s.s.....","s.sss.....","..........",".....s..--","........--","........--",".s......--"],
+export const sheets=[[[".r.r.r....","....rrrrrr","rrr.......","..rs.s.rss",".sssrrsrs.","..s.rsssrs",".srsssssss","ss...sssr.","s.sssrsss.","sssssssss.","ssssssssss","ss..sssss.","ssssss.ss.","..s.s.....","s.sss.....","..........",".....s..--","........--","........--",".s......--"],
  [".r.rrrr...",".r.rrrrrr.","...s...r..","..rss.s...","..ssr.s.s.",".s.r.ssss.",".sss.rssr.","s.ssss.ss.","rsssssrsr.",".ssssssss.","sssssssss.","s...ssssss","sss....ss.","s.........","s.........","ss........","ss......--","s.......--","s.......--","s..sss..--"]],
  [["r.r....rrrr....r.r.rr..r.r...r",".......s.r.rrr.r.r.rr..r.rr...","....rs..ss..........r.rrs.r.r.",".......s.srs....rr.....s..s..r","r.s..s.r.ssss.....rssrrsss...s",".......rsss..r.r.s.rsrsr.s.s.s","ss.srrssssr.rrssssr.ssr.ssr.s.",".s.rs..s.rsss.ss.ss.s.ssrss.rr","s.s..srrsrsssssrsr.rsssr.s.rss","ssssss.ssss.r..r.rs.rs.s.r.ssr","ssss.rsssssssrr.r.sssrrsrss.rr",".s.ss..r.sssssss.ss.ssrsssr.ss","s.....ssssssss.....r..ssss.r.s","s......ssss...s..s..s..s.r.sss","......s.s..s.ss.s.ssssr.s.srss",".................ss.ssssssr.s.","....................ssss.sssss"],
  [".....r...r..rrr.....rr...rr...","......s.rr....r...rrr.sr.rr.r.","......rrrs...r.r.r...rr..r.r.r",".ss...s.rr.r.......r.rsrrs.r..","...sssssssssssr.r...ssrsr...s.",".s.sssrrss..sr....srsrssrs.srs","ssssssrssss.ss.....ss.rs.s.r.r","sss..srss..r.r..rr.rsrsrrr.rss","ss.sssrrrsrrss......s.ssrss.ss",".s.s.rs.rs.sssr...ssrrr.s.s.r.","s.s.s..ssrssss.s.ssss..s.s.s.s","..r..ss.s.ss.s.sr.sr.ssssrsr.r","......sss.s.ss...rs.s.srsss.r.","......ssss.sss..s.srssssss..ss",".........s.........ssssssss.ss","...................s.ssss..s..","......................ssssssss"]]]

@@ -1,6 +1,7 @@
-import {track,nearest,stations,stairs,banks,posts,inDoorway} from './chuo-trip.js'
+import {court} from './yumeshima.js'
+import {track,nearest,stations,stairs,yumeWells,posts,inDoorway} from './chuo-trip.js'
 
-const wells=[stairs[0][1],...banks[0]]
+const wells=yumeWells
 
 // 既存の歩行ボタンを押したときの経路。手動と同じ衝突判定を通す。到着・発車は別操作。
 export function guide(s){
@@ -19,6 +20,12 @@ export function guide(s){
    return offer(stations[s.station]+(s.station?'　進行右側へ降りる':'　進行左側へ降りる'))
  }
  const floor=!s.ramp&&s.level===0
+ const bend=(court.from+court.to)/2,front=stairs[0][1],rear=stairs[0][2]
+ const lobby=s.level===1&&!s.ramp&&s.z<court.wall+.53
+ // 開口内で止めてやり直しても、角を斜めに横切らない。
+ function across(z){
+   point(bend,s.z);point(bend,z)
+ }
  function toCenter(){
    if(!s.station){
      // 改札の中では同じ通路を抜ける。階段の横と奥からは、開口を回って上り口に戻る。
@@ -62,20 +69,31 @@ export function guide(s){
    if(s.returned){
      if(floor){
        platformLane(s.z<0?-3.25:3.25)
-       point(39.2,s.z<0?-3.25:3.25);point(39.2,0)
+       point(39.2,s.z<0?-3.25:3.25);point(39.2,front.z)
      }
-     if(floor||s.ramp?.to===0)point(55,0)
-     if(s.level===1&&!s.ramp)toCenter()
-     if(floor||s.level===1&&!s.ramp||s.ramp?.to===0)point(68.6,0)
-     point(95,s.ramp?.n===60?s.z:0)
+     if(s.ramp===rear){
+       point(rear.a+1,rear.z);point(rear.a+1,3.25);point(55,3.25);point(55,0)
+     }else if(floor||s.ramp===front){point(55,front.z);point(55,0)}
+     if(lobby)across(court.z)
+     else if(floor||s.level===1&&!s.ramp||s.ramp?.to===0){
+       if(s.level===1&&!s.ramp)toCenter()
+       point(bend,0);point(bend,court.z)
+     }
+     if(s.level===2&&!s.ramp)point(s.x,court.z)
+     point(stairs[0][0].a+3.3,s.ramp?.n===60?s.z:court.z)
      return offer('出口 1 から会場へ歩く')
    }
    if(!floor){
-     if(s.level===2&&!s.ramp)point(s.x,0)
-     if(s.ramp?.n===60)point(68.6,s.z)
-     if(s.level===2||s.ramp?.n===60)point(68.6,0)
+     if(s.level===2&&!s.ramp){
+       point(s.x,court.z);point(bend,court.z);point(bend,0)
+     }else if(lobby||s.ramp?.n===60)across(0)
      else if(!s.ramp)toCenter()
-     point(39.2,0);point(39.2,-3.25)
+     if(s.ramp===rear){
+       point(rear.b-1,rear.z);point(rear.b-1,-3.25)
+     }else{
+       if(s.ramp!==front){point(54,0);point(54,front.z)}
+       point(39.2,front.z);point(39.2,-3.25)
+     }
      point(40,-3.25);point(40,-track)
      return offer('1番線まで歩いて乗車')
    }

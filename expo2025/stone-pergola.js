@@ -7,9 +7,14 @@ import {place,mounted,glow,lit,pergolaLamps} from './pergola-light.js'
 import {chance,separate,thread,roughen,carryTone,stoneHead,stoneSurface,columnSurface,leafSurface,foliage,climbers,rods,washers,splices,lugs,collars,net} from './pergola-light-parts.js'
 import {yard} from './pergola-light-yard.js'
 const c=Math.cos(.574),s=Math.sin(.574)
+// 車路側で足元まで下る石の列を、点群の樹木判定が木と取り違えていた8本。360度実写536と空中写真のどちらにも木は無い。
+const columns=[[-229.92,-278.32],[-227.72,-278.34],[-226.72,-278.04],[-224.92,-277.86],[-223.81,-276.76],[-221.4,-273.98],[-217.78,-270.8],[-216.08,-270.61]]
+// 土の峡谷の屋根と鉢の若い木を、幹の太い木と取り違えた5本（鉢の2本は、park-seats.js が根元を移した後の位置も）。実物の若木は ext-c-earth-planters.js が植える。
+const canyon=[[-236.144,-265.186],[-237.334,-263.579],[-235.204,-258.692],[-233.276,-254.103],[-232.87,-253.106],[-233.7965,-253.6739],[-233.0984,-252.8536]]
 export function pergolaTree(x,z){
+  if(canyon.some(([a,b])=>Math.hypot(x-a,z-b)<.03))return true
   if(x< -247||x> -197||z< -314||z> -265)return false
-  return collisions.some(([a,b])=>x===a&&z===b)
+  return collisions.some(([a,b])=>x===a&&z===b)||columns.some(([a,b])=>Math.hypot(x-a,z-b)<.02)
 }
 const meters=v=>new T.Vector3(...v).multiplyScalar(.001)
 // 同一バッファを直接参照し、文字列や頂点の複製を残さない。
@@ -91,6 +96,20 @@ const bankRows=[
   [28,46.25,33.38,582,348,[523,504,483,462,441,422,401]],
   [29,47.64,33.55,584,334,[510,493,475,459,440,422,404]]
 ]
+// 車路側で足元に下る残りの列。360度実写536の高精細の切り出しで、梁の節点から石の列が通る線を読み、
+// 空中写真に写る列の下端の線と交わる所を足元とした。[梁上の節点の列番号, 下端 i,j, 石の中心の位置（0=足元、1=梁）]。
+// 節点20と21は柱の陰で読めないので作らない。
+const laneRows=[
+  [19,38.32,31.66,[.07,.124,.178,.232,.286,.34,.394,.448,.502,.556,.61,.664]],
+  [18,37.77,31.62,[.07,.124,.178,.232,.286,.34,.394,.448,.502,.556,.61,.664]],
+  [17,36.8,31.53,[.07,.132,.193,.255,.317,.378,.44,.502,.563,.625,.687]],
+  [16,36.44,31.55,[.07,.135,.201,.266,.331,.396,.462,.527,.592,.658]],
+  [15,35.01,31.67,[.07,.137,.204,.272,.339,.406,.473,.541,.608,.675]],
+  [14,33.81,31.88,[.07,.14,.209,.279,.348,.418,.487,.557,.627,.696]],
+  [13,32.95,32.05,[.07,.137,.204,.27,.337,.404,.471,.538,.605,.671]],
+  [12,31.47,32.45,[.07,.14,.21,.28,.35,.42,.49,.56,.63,.7]],
+  [11,30.4,32.76,[.07,.139,.207,.276,.345,.414,.482,.551,.62,.689]]
+].map(([row,i,j,t])=>[row,i,j,1,0,t.map(v=>1-v)])
 // 単独で特定できない割れ面は測量済みの石の形から近似。実測608個の配列には足さない。
 function estimateStones(pos,faces,stones,paths){
   const xyz=[],indices=[]
@@ -130,7 +149,7 @@ function estimateStones(pos,faces,stones,paths){
 }
 function bankStones(pos,faces,stones,ground){
   const blocked=[],guides=[],leaves=[],axes=[]
-  const paths=bankRows.map(([row,i,j,bottom,top,marks])=>{
+  const all=[...bankRows,...laneRows],paths=all.map(([row,i,j,bottom,top,marks])=>{
     const h=ground(...place(i,j))
     const low=new T.Vector3(i*1000,Math.max(0,h*1000-35),j*1000),high=new T.Vector3(...rows[row].at(-1))
     blocked.push([i,j,.23])
@@ -143,6 +162,7 @@ function bankStones(pos,faces,stones,ground){
   })
   // b6・b14 で照らされる列間のつる。葉の密度、巻き方は概略。既設の葉と同じ材質・距離制御。
   for(let k=1;k<paths.length;k++){
+    if(Math.abs(all[k][0]-all[k-1][0])>1)continue
     const mid=i=>new T.Vector3(...paths[k].at(i)).lerp(new T.Vector3(...paths[k-1].at(i)),.5)
     const start=mid(0),end=mid(-1),length=start.distanceTo(end)
     guides.push([start.toArray(),end.toArray()])
@@ -154,6 +174,17 @@ function bankStones(pos,faces,stones,ground){
       axes.push(size*.67*a,-size*.74,size*.67*b,-size*.81*b,0,size*.81*a)
     }
   }
+  // 梁と一番上の石の間に茂るつる。実写536では節点13〜19と25〜29で向こうがほぼ見えない。
+  for(let k=1;k<paths.length;k++){
+    if(all[k][0]<13||all[k][0]>21&&all[k][0]<26||Math.abs(all[k][0]-all[k-1][0])>1)continue
+    const [a,b]=[paths[k-1],paths[k]].map(p=>[new T.Vector3(...p[0]),new T.Vector3(...p.at(-1))])
+    for(let q=0,id=700001+k*20011;q<900;q++,id+=7){
+      const t=.97-.33*chance(id)**1.5,p=a[0].clone().lerp(a[1],t).lerp(b[0].clone().lerp(b[1],t),chance(id+1))
+      const turn=chance(id+2)*6.283,ca=Math.cos(turn),sb=Math.sin(turn),size=22+chance(id+3)*20,off=(chance(id+4)-.5)*170
+      leaves.push(p.x+off*ca,p.y+off*.6,p.z+off*sb)
+      axes.push(size*.67*ca,-size*.74,size*.67*sb,-size*.81*sb,0,size*.81*ca)
+    }
+  }
   return {...estimateStones(pos,faces,stones,paths),blocked,guides,growth:[leaves,axes]}
 }
 // 東端の手前の列。b7 と昼の b2 で、節点7と8の間の約1.38mにも石が並ぶ。
@@ -162,6 +193,19 @@ function eastStones(pos,faces,stones){
   const a=stones.find(s=>s.row===30&&s.node===7).leave,b=stones.find(s=>s.row===30&&s.node===8).enter
   const line=[0,.18,.51,.82,1].map(t=>a.map((v,i)=>v+(b[i]-v)*t))
   return estimateStones(pos,faces,stones,[line])
+}
+// 曲梁に巻き付くつるの留め紐。実写536で約0.5mおきに輪が見える。輪の太さは推定。
+function ties(){
+  const out=[]
+  for(const [radius,q]of [beams[3],beams[5]]){
+    const p=q.map(v=>new T.Vector3(...v));let run=300
+    for(let i=1;i<p.length;i++){
+      run+=p[i].distanceTo(p[i-1]);if(run<500)continue;run=0
+      const along=p[i].clone().sub(p[i-1]).normalize(),n=new T.Vector3(0,1,0).addScaledVector(along,-along.y).normalize(),b=new T.Vector3().crossVectors(along,n),skew=(chance(i*31+radius)-.5)*160
+      out.push([8,Array.from({length:17},(_,k)=>{const a=k/16*Math.PI*2;return p[i].clone().addScaledVector(n,Math.cos(a)*(radius+7)).addScaledVector(b,Math.sin(a)*(radius+7)).addScaledVector(along,skew*Math.cos(a)).toArray()})])
+    }
+  }
+  return out
 }
 export function stonePergola(scene,light,ground,buffer){
   const [positions,faces,meshPoints,growth,growthExtent]=sections(buffer)
@@ -176,6 +220,7 @@ export function stonePergola(scene,light,ground,buffer){
   uprights(g,own,ground)
   const iron=own(9,[.817,.824,.8],{gleam:.09}),zinc=own(9,[.45,.455,.45],{gleam:.09})
   sweep(beams,24,iron,'曲梁',g)
+  sweep(ties(),6,zinc,'曲梁のつるの留め紐',g)
   const stones=separate(positions,faces),{pipes,plates,wires}=thread(positions,faces,stones,rows)
   const cable=[rods(pipes,.0245,12,zinc,'吊り列・石の間の鋼管',true),rods(wires,.019,10,zinc,'吊り列・端の索'),lugs(wires,beams,iron),collars(posts,iron)]
   const metal=[washers(stones,zinc),...splices(plates,zinc)]

@@ -30,6 +30,19 @@ function aperture(D,phi){
   for(let i=0;i<7;i++)h=crown(D,sin(phi)*radiusAt(D,h))
   return h
 }
+// 入口側の、骨の透ける範囲。入口の向きから測った角度の余弦と、球の中心から見た高さの正弦。
+export const sector={cos:.42,top:.90}
+const dome=D=>[D.x,D.y,D.z].map(v=>v.toFixed(4)).join(',')
+export const clear=(D,n,e=0)=>{const l=Math.hypot(n.x,n.z)||1;return (n.x*sin(D.a)-n.z*cos(D.a))/l>sector.cos-e&&n.y<sector.top+e}
+// 骨の節が膜を内から押す小さな出っ張り。節は pipes と同じ正二十面体の分割から取る。
+export function bosses(D){
+  const g=new T.IcosahedronGeometry(1,D.bamboo?3:4),p=g.attributes.position,all=new Map()
+  const at=j=>V().fromBufferAttribute(p,j).applyAxisAngle(V(1,0,0),.55357).normalize()
+  const add=v=>{const k=[v.x,v.y,v.z].map(x=>Math.round(x*2000)).join(':');if(D.radius*v.y+D.y>.55&&!clear(D,v))all.set(k,v)}
+  for(let j=0;j<p.count;j+=3){const P=[at(j),at(j+1),at(j+2)];for(let i=0;i<3;i++)add(D.bamboo?P[i].clone().lerp(P[(i+1)%3],.5).normalize():P[i])}
+  g.dispose();return [...all.values()]
+}
+export const boss={high:.13,wide:.34}
 function luminous(S,small){
   const m=brushed(S,[.956,.949,.922],`
     vec3 pq=localP;
@@ -44,7 +57,14 @@ function luminous(S,small){
     float ridgeD=(1.-smoothstep(.0014,footprint+.004,stitch))*min(1.,.006/footprint);
     n=normalize(n+(raised+.0016*sin(pq.y*17.1))*vec3(-.875,.082,.457));
     float clothNoise=texture2D(grain,vec2(bandD,pq.y)*.218).r;
-    base*=.981+.04*clothNoise-.156*ridgeD;
+    base*=.981+.04*clothNoise-${small?'0.':'.156'}*ridgeD;
+    ${small?`// 入口側だけ膜が一枚で、骨の三角が透ける。ほかは白い膜。
+    vec3 domeQ=pq.x>0.?pq-vec3(${dome(profiles[0])}):pq-vec3(${dome(profiles[2])});
+    float frontQ=dot(normalize(domeQ.xz+vec2(1e-5)),pq.x>0.?vec2(0.,-1.):vec2(${sin(profiles[2].a).toFixed(4)},${(-cos(profiles[2].a)).toFixed(4)}));
+    float riseQ=domeQ.y/length(domeQ),clearQ=smoothstep(${(sector.cos-.012).toFixed(3)},${sector.cos},frontQ)*(1.-smoothstep(${sector.top},${sector.top+.006},riseQ))*step(.006,abs(length(domeQ)-(pq.x>0.?${profiles[0].radius.toFixed(4)}:${profiles[2].radius.toFixed(4)})-.02));
+    base*=1.-.20*clearQ;
+    // 裾の白い帯の上の縫い目。
+    base*=1.-.13*(1.-smoothstep(.006,.014+fwidth(pq.y),abs(pq.y-.47)));`:''}
     gloss=.167;
   `,`
     float duskHalo=pow(1.-sat(abs(dot(n,view))),3.);
@@ -81,15 +101,19 @@ function luminous(S,small){
   `,10)
   m.fragmentShader=seaColourHeader(m.fragmentShader)
   if(small){
-    m.transparent=true;m.depthWrite=false;m.side=T.FrontSide
-    m.fragmentShader=m.fragmentShader.replace('vec4(clamp(haze(result,P),0.,16.),1.)','vec4(clamp(haze(result,P),0.,16.),.571+.246*duskHalo+.051*power)')
+    // 奥行きを書く。書かないと、仕上げの隅の陰影が膜の裏の骨組みを拾い、膜に灰色のまだらが出る。
+    m.transparent=true;m.depthWrite=true;m.side=T.FrontSide
+    // 膜のすぐ内側にある骨組みの影を、日の当たる外側の面に落とさない。大ドームや周りの建物の影は残す。
+    if(!m.fragmentShader.includes('lightAt(P,'))throw Error('膜の影を分けられません')
+    m.fragmentShader=m.fragmentShader.replaceAll('lightAt(P,','lightAt(P+n*.9,')
+    m.fragmentShader=m.fragmentShader.replace('vec4(clamp(haze(result,P),0.,16.),1.)','vec4(clamp(haze(result,P),0.,16.),mix(.985-.045*clearQ,.571,power)+.150*duskHalo+.051*power)')
   }
   return m
 }
 function seaColourHeader(f){return f.replace('void main(){',seaColour+'\nvoid main(){')}
 // 球冠の水平半径と高さを同時に固定する。入口は下端の緯度を変えて開ける。
 function membrane(S,D,mat){
-  const A=D.w?124:184,B=D.w?38:58,pos=[],norm=[],idx=[],uv=[]
+  const A=D.w?400:184,B=D.w?110:58,pos=[],norm=[],idx=[],uv=[],knots=D.w?bosses(D):[]
   const center=V(D.x,D.y,D.z)
   for(let j=0;j<=A;j++){
     const phi=tau*j/A-Math.PI,a=D.a+phi
@@ -99,6 +123,14 @@ function membrane(S,D,mat){
       const elevation=start+(half-start)*(k/B)
       const n=V(sin(a)*cos(elevation),sin(elevation),-cos(a)*cos(elevation))
       const p=center.clone().addScaledVector(n,D.radius)
+      const flat=D.w&&clear(D,n,.045),face=n.clone()
+      if(!flat)for(const q of knots){
+        const c=face.dot(q);if(c<.985)continue
+        const l=D.radius*Math.sqrt(Math.max(0,2-2*c)),h=boss.high*Math.exp(-l/boss.wide)
+        if(h<.0008)continue
+        p.addScaledVector(face,h);n.addScaledVector(q.clone().addScaledVector(face,-c).normalize(),-h/boss.wide*Math.min(1,l/.12))
+      }
+      n.normalize()
       const b=pos.length/3
       pos.push(...p.toArray());norm.push(...n.toArray());uv.push(j/A,k/B)
       if(j&&k)idx.push(b-B-2,b-B-1,b-1,b-1,b-B-1,b)
@@ -154,7 +186,9 @@ function carbon(S,D,o){
     }
   }
 }
-function tunnel(S,D,o){
+// 連絡部の膜の半径。中ほどで約4.85m。
+export const saddle=v=>6.1-1.25*Math.sin(Math.PI*v)**2
+function tunnel(S,D,o,cloth){
   const sg=D.x>0?1:-1,center=profiles[1]
   const end=center.x+sg*17.76,start=D.x-sg*5.071
   const surface=(u,v)=>{
@@ -164,13 +198,20 @@ function tunnel(S,D,o){
     return [x,.063+rad*sin(theta),-.67+rad*cos(theta)]
   }
   o.grid(44,31,surface,0xddcbb2)
+  // 外の白い膜。両端が広がって2つのドームへなだらかにつながる鞍の形。
+  const sag=(u,v)=>{const theta=.02+(Math.PI-.04)*u,x=start+(end-start)*v,rad=saddle(v);return V(x,.08+rad*sin(theta),-.67+rad*cos(theta)*1.02)}
+  const P=[],J=[],A=48,B=24
+  for(let j=0;j<=B;j++)for(let i=0;i<=A;i++){P.push(...sag(i/A,j/B).toArray());if(i&&j){const b=j*(A+1)+i,q=[b-A-2,b-A-1,b-1,b-1,b-A-1,b];J.push(...(sg>0?q:q.toReversed()))}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(J);attach(S,'連絡部の外の白い膜',g,cloth)
+  // 小さいドームの側に二重の縫い目、大きいドームの側に一重の縫い目。
+  for(const v of [.40,.435,.80])for(let k=0;k<40;k++)S.pipe.bar(sag(k/40,v).add(V(0,.01,0)),sag((k+1)/40,v).add(V(0,.01,0)),.05,0xf4f4f1)
   for(let i=1;i<=7;i++){
     const t=i/8
     for(let k=0;k<32;k++)S.pipe.bar(V(...surface(k/32,t)),V(...surface((k+1)/32,t)),.023,steel)
   }
 }
 
-function pipes(S,D){
+function pipes(S,D,cloth){
   // 正二十面体を細分化し、各頂点を球面上へ。Aは各辺の中点を結ぶ籠目、Cは内外二層。
   const g=new T.IcosahedronGeometry(1,D.bamboo?3:4),p=g.attributes.position
   const center=V(D.x,D.y,D.z),cache=new Set(),nodes=new Set()
@@ -219,6 +260,19 @@ function pipes(S,D){
       u=v
     }
   }
+  // 透ける範囲で膜の表に見える、骨の白い筋。膜と同じ材質の薄い帯で、球面に沿わせる。
+  const band=[],mesh=[],lines=new Set()
+  function strip(a,b){
+    const tag=[id(a),id(b)].sort().join(' ');if(lines.has(tag))return;lines.add(tag)
+    const side=a.clone().sub(center).cross(b.clone().sub(center)).normalize().multiplyScalar(.042),N=6;let last=-1
+    for(let k=0;k<=N;k++){
+      const v=a.clone().lerp(b,k/N).sub(center).setLength(D.radius+.02).add(center)
+      if(!inside(v)){last=-1;continue}
+      const t=band.length/3;band.push(...v.clone().add(side).toArray(),...v.clone().sub(side).toArray())
+      if(last>=0)mesh.push(last,last+1,t,t,last+1,t+1)
+      last=t
+    }
+  }
   const pt=(j,r)=>V().fromBufferAttribute(p,j).applyAxisAngle(V(1,0,0),.55357).multiplyScalar(D.radius-r).add(center)
   for(let j=0;j<p.count;j+=3){
     const P=[pt(j,.147),pt(j+1,.147),pt(j+2,.147)]
@@ -245,10 +299,13 @@ function pipes(S,D){
         pin(c,.288)
       }
     }
-    for(let k=0;k<3;k++)bar(P[k].clone().sub(center).setLength(D.radius-.003).add(center),P[(k+1)%3].clone().sub(center).setLength(D.radius-.003).add(center),.031,0xe8e6dd)
+    // 膜の内側に見える白い骨。竹のドームは籠目、紙管のドームは三角。
+    const skin=(D.bamboo?inner:P).map(v=>v.clone().sub(center).setLength(D.radius+.004).add(center))
+    for(let k=0;k<3;k++){const a=skin[k],b=skin[(k+1)%3];if(clear(D,a.clone().lerp(b,.5).sub(center).normalize()))strip(a,b)}
   }
   g.dispose()
   node.add()
+  const veil=new T.BufferGeometry();veil.setAttribute('position',new T.Float32BufferAttribute(band,3));veil.setIndex(mesh);attach(S,'小ドームの膜の白い筋',veil,cloth)
   // 膜の裏の遮光層。骨組みの影から奥が透け抜けるのを防ぐ。
   const lining=brushed(S,[.806,.772,.687],'','result+=power*vec3(.896,.624,.306)*(.643+.237*sat(n.y));',10)
   const L=ornament(S,'小ドームの内張り',lining)
@@ -373,7 +430,7 @@ function portal(S,D,block){
 
 function approach(S,block){
   const {pipe,metal,beam,box}=S
-  const deck=brushed(S,[.612,.591,.544],`
+  const deck=brushed(S,[.500,.535,.580],`
     vec2 p=localP.xz;
     float w=max(.0001,fwidth(p.y));
     float groove=(1.-smoothstep(.002,.006+w,abs(fract(p.y/.252)-.5)*.252))*min(1.,.01/w);
@@ -386,7 +443,8 @@ function approach(S,block){
     for(let j=start;j<end-1;j++){
       const [a,b]=edge[j],[c,d]=edge[j+1]
       const u=V(a,.039,b),v=V(c,.039,d)
-      metal.bar(u,v,.081,0x5e625f,.083)
+      // 南の水盤は縁の立ち上がりが無く、砕石の岸（ext-c-dome-shore.js）が水際まで続く。
+      if(i!==1)metal.bar(u,v,.081,0x5e625f,.083)
       block(a,b,c,d,.198)
     }
   }
@@ -510,9 +568,9 @@ export function ocean(S,block){
     membrane(S,D,D.w?skin:subject)
     perimeter(S,D,ribs)
     if(!D.w){carbon(S,D,ribs);continue}
-    pipes(S,D)
+    pipes(S,D,skin)
     portal(S,D,block)
-    tunnel(S,D,neck)
+    tunnel(S,D,neck,skin)
   }
   ribs.end();neck.end()
   approach(S,block)

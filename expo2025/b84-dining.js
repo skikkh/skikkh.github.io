@@ -2,9 +2,9 @@
 // 部品の順: 1階の戸と階段 → 2階の広間 → 水空 → 近畿大学水産研究所。印刷面は店Pの1枚の残りに収める。
 import {stairs,openDoors,hall} from './b84-dining-stair.js?v=230a'
 import {suikuuRooms,leftMullions,rearMullions} from './b84-dining-suikuu.js?v=230a'
-import {kindaiRooms} from './b84-dining-kindai.js?v=230a'
+import {kindaiRooms} from './b84-dining-kindai.js?v=074477f0fe'
 import {left,rear} from './b84-dining-plan.js?v=230a'
-import {sheetCells} from './b84-dining-print.js?v=230a'
+import {sheetCells} from './b84-dining-print.js?v=23c9064c93'
 export {stairs,openDoors}
 export function secondFloor(k,{tint}){
  const cells=sheetCells(k.page)

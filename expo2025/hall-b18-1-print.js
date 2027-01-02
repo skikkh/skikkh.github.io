@@ -1,5 +1,7 @@
 // らぽっぽファームの印刷物。会期中の写真から読めた文字と値段だけを入れ、料理は形と色を描き起こす。写真は使わない。
 // 会期の限定焼き菓子（公式キャラクターの形）は絵にせず、献立の文字だけを残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 export const SIZE=2048
 const px={
   board:[0,0,440,1040],food:[448,0,880,568],sweets:[448,576,880,568],poster:[1336,0,704,610],
@@ -117,15 +119,15 @@ export function draw(c){
     for(let i=0;i<7;i++)i%2?oval(254,52+i*17,9,9,'#f2d8d6'):berry(254,52+i*17,10);no(15,278,52);text('いちご串',291,57,15,INK,{width:54});yen('600',284,90,18)
     slab(238,180,110,40,6,'#f8f3ea');text('ミャクミャク焼き',243,196,12,INK,{width:98});text('トッピング',243,212,11);text('+¥120',300,213,13,WINE)
     text('かき氷',280,256,18);ice(70,262,30,'#f1dc9a');ice(116,298,32,'#5d8b3c',2);ice(72,352,38,'#cc4a5b');oval(44,322,20,20,WINE);text('ソフト',44,316,9,'#fff',{align:'center'});text('クリーム',44,327,9,'#fff',{align:'center'});text('入り',44,338,9,'#fff',{align:'center'})
-    ;[['16','おいもいちご','1,800'],['17','おいもりんご','1,400'],['18','おいも抹茶','1,500']].forEach(([n,s,p],i)=>{no(n,190,284+i*38,.9);text(s,204,289+i*38,15);yen(p,276,306+i*38,17)});text('霧島氷',138,346,15,'#3f79b4');text('使用',146,362,15,'#3f79b4')
+    ;[['16','おいもいちご','1,800'],['17','おいもりんご','1,400'],['18','おいも抹茶','1,500']].forEach(([n,s,p],i)=>{no(n,190,284+i*38,.9);text(s,204,289+i*38,15);text(['sweet potato & strawberry','sweet potato & apple','sweet potato & green tea'][i],204,297+i*38,7,INK,{weight:'400'});yen(p,276,306+i*38,17)});text('霧島氷',138,346,15,'#3f79b4');text('使用',146,362,15,'#3f79b4')
     text('ごろごろフルーツソーダ',62,426,17,INK,{width:160});yen('800',270,428,19);no(19,44,444,.8);text('いちご',56,449,14);no(20,124,444,.8);text('りんご',136,449,14);jar(76,536,72,true);jar(148,536,72,false);['スプライト','カルピス','カルピスソーダ','青森県産りんごジュース'].forEach((s,i)=>text('・'+s,200,452+i*22,13,INK,{width:140}))
     text('Big!!',372,76,48,WINE,{weight:'900',edge:'#fff',line:9});c.strokeStyle=WINE;c.lineWidth=2;slab(522,36,176,30,3,'#f8f3ea',WINE);text('15:00から販売♪',610,58,19,WINE,{align:'center'});oval(752,54,38,28,'#fbf8f2');text('ドリンク',752,50,15,WINE,{align:'center'});text('付き',752,68,15,WINE,{align:'center'})
     c.strokeStyle=WINE;c.lineWidth=5;c.beginPath();c.moveTo(368,96);c.lineTo(392,96);c.moveTo(380,96);c.lineTo(380,534);c.moveTo(368,534);c.lineTo(392,534);c.stroke();c.save();c.translate(374,322);c.rotate(Math.PI/2);text('40cm',0,0,24,WINE,{align:'center',edge:'#fff'});c.restore()
     parfait(430,534,444,66,'m');parfait(492,318,226,38,'b');parfait(538,342,216,38,'p');parfait(584,316,222,38,'a');parfait(642,344,132,38,'b');text('short',612,194,21,WINE,{weight:'800',edge:'#fff'});c.lineWidth=3;c.beginPath();c.moveTo(614,206);c.lineTo(614,342);c.stroke();text('20cm',612,284,13,WINE,{align:'center',edge:'#fff'})
-    no(21,484,374);text('おいもといちごとりんごの',500,372,16,INK,{width:168});text('プレミアムツリーパフェ',500,392,16,INK,{width:160});text('BIG',500,424,13);yen('4,200',528,426,21)
+    no(21,484,374);text('おいもといちごとりんごの',500,372,16,INK,{width:168});text('プレミアムツリーパフェ',500,392,16,INK,{width:160});text('Sweet potato & strawberry & apple parfait',500,403,8,INK,{weight:'400',width:158});text('BIG',500,424,13);yen('4,200',528,426,21)
     ;[['おいもといちごのツリーパフェ',22,'5,500',23,'2,200'],['おいもとりんごのツリーパフェ',24,'3,400',25,'1,800'],['おいもづくしのツリーパフェ',26,'3,400',27,'1,800']].forEach(([s,a,p,q,r],i)=>{const y=448+i*41;text('・'+s,492,y,13,INK,{width:160});no(a,484,y+17,.85);text('BIG',498,y+22,12);yen(p,523,y+23,17);no(q,604,y+17,.85);text('short',616,y+21,11);yen(r,650,y+22,12)})
     ;[[28,'らぽっぽ','おいもプレート',98,0,648],[29,'おいもといちごの','プレミアムプレート',176,1,692],[30,'おいもとりんごの','プレミアムプレート',316,2,690]].forEach(([n,a,b,y,k,x])=>{no(n,x,y);text(a,x+15,y+4,14,INK,{width:104});text(b,x+15,y+21,14,INK,{width:104});yen('2,200',x+4,y+(k?58:46),18);plate(826,y+(k?82:44),42,k)})
-    slab(714,456,152,96,4,'#f8f3ea');text('こちらのドリンクからお選びください！',790,472,10,WINE,{align:'center',width:140});['コカ・コーラ','コカコーラゼロ','ジンジャーエール','スプライト','メロンソーダ'].forEach((s,i)=>text('・'+s,718,488+i*14,10,INK,{width:72}));['カルピスソーダ','カルピス','オレンジ100%','ウーロン茶'].forEach((s,i)=>text('・'+s,792,488+i*14,10,INK,{width:72}))
+    slab(714,456,152,96,4,'#f8f3ea');text('こちらのドリンクからお選びください！',790,472,10,WINE,{align:'center',width:140});['コカ・コーラ','コカコーラゼロ','ジンジャーエール','コーヒー(HOT・ICE)','スプライト','メロンソーダ'].forEach((s,i)=>text('・'+s,718,486+i*12.4,10,INK,{width:72}));['カルピスソーダ','カルピス','オレンジ100%','ウーロン茶'].forEach((s,i)=>text('・'+s,792,488+i*14,10,INK,{width:72}))
   })
   // ---- 桃色の横断幕と、扉の左の縦の幕 ----
   const pink=(w,h)=>{c.fillStyle='#eeb2b6';c.fillRect(0,0,w,h);for(let i=0;i<9;i++){c.globalAlpha=.22;c.fillStyle=i%2?'#f7d3d0':'#e394a0';c.beginPath();const x=w*(i/8-.2);c.moveTo(x,0);c.lineTo(x+w*.2,0);c.lineTo(x+w*.45,h);c.lineTo(x+w*.12,h);c.fill()}c.globalAlpha=1}
@@ -146,7 +148,7 @@ export function draw(c){
 }
 export function sheet(T,mobile){
   const k=document.createElement('canvas');k.width=k.height=mobile?SIZE/2:SIZE
-  const c=k.getContext('2d');c.scale(k.width/SIZE,k.width/SIZE);draw(c)
+  const c=pen(k.getContext('2d'),letters);c.scale(k.width/SIZE,k.width/SIZE);draw(c)
   const t=new T.CanvasTexture(k);t.flipY=false;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=mobile?2:8
   return t
 }

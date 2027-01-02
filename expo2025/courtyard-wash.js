@@ -2,6 +2,7 @@
 // 外との扉は閉め、中庭から3室が見える竣工写真の状態を固定表示。
 import {ceramicFixtures} from './wall-ware.js'
 import * as T from './lib/three.module.min.js'
+import {zincWall,zinc,ridge} from './ext-w-galva.js'
 
 function section(xy,p,q){
   const [x,z]=xy(p),[X,Z]=xy(q),len=Math.hypot(X-x,Z-z)
@@ -31,8 +32,8 @@ function compact(kit,pottery,xy,a,b){
     [.639,.155,.003,.111,.3],[.639,.001,.045,.046]],0xf2f0eb)
   kit.collide(at(center,.06),at(center,.54),.369)
 }
-export function courtDetail(kit,xy,wall,garden){
-  const {strip,pipe}=kit,metal='鋼板',silver=0xc1c6c7,sand=0xe2cbbb
+export function courtDetail(kit,xy,wall,garden,sheet){
+  const {strip,pipe}=kit,metal='鋼板',sand=0xe2cbbb
   const {pottery}=ceramicFixtures(kit,xy,(x,y,z)=>[x,y,z])
   const span=(a,b,doors=[])=>wall(b,a,doors.map(([f,d])=>[1-f,d]).reverse(),metal,2.884)
   span([310,93],[289,74])
@@ -48,10 +49,14 @@ export function courtDetail(kit,xy,wall,garden){
   for(let j=0;j<3;j++){
     const a=fronts[j],b=fronts[j+1],{at,len}=section(xy,a,b)
     const start=len-[.779,.772,.759][j]-.076
-    strip(at(0),at(start),null,2.884,.11,silver,metal,true)
-    strip(at(start),at(len),2.39,2.884,.11,silver,metal)
-    strip(at(len-.076),at(len),null,2.39,.11,silver,metal,true)
-    for(const x of [0,start,len-.079])strip(at(x,-.076),at(x+.03,-.076),null,2.4,.053,0xc5c7c7,metal)
+    // 外壁と同じ、めっき鋼板の壁。開口の両脇に二本組の折り目が立つ。
+    const core=0x767b80,HEAD=2.5,w=zincWall(sheet,xy(b),xy(a)),l=len-start,face=.058
+    strip(at(0),at(start),null,2.884,.11,core,'普通',true)
+    strip(at(start),at(len-.076),HEAD,2.884,.11,core)
+    strip(at(len-.076),at(len),null,2.884,.11,core,'普通',true)
+    for(const [p,q,y]of [[l,len,.02],[.076,l,HEAD],[0,.076,.02]])w.plate(zinc,p,q,y,2.884,face)
+    w.quad(ridge,8,[l,0,-face],[l,0,face],[l,HEAD,face],[l,HEAD,-face]);w.quad(ridge,8,[.076,0,face],[.076,0,-face],[.076,HEAD,-face],[.076,HEAD,face])
+    w.seam(l+.075,.02,2.884,face);if(len-l>.3)w.seam(len-.075,.02,2.884,face)
     const frame=section(xy,backs[j],a)
     kit.slab([a,b,backs[j+1],backs[j]].map(xy),.001,.008,0xa49f98)
     // 内装面。手前は金属の小口を残す。
@@ -66,39 +71,18 @@ export function courtDetail(kit,xy,wall,garden){
   // 鏡は分離した3面。上部に球、下端に独立の棚。
   for(const x of [455.3,470.5,485.7]){
     const m=(x-435)/139*styled.len
-    const segment=(w,l,h,z,d,c)=>strip(styled.at(m-w/2,z),styled.at(m+w/2,z),l,h,d,c,metal)
-    segment(.448,.93,1.99,-.133,.061,0xacb1b2)
-    segment(.42,.969,1.962,-.166,.012,0x737c86)
-    segment(.458,.93,.96,-.193,.196,0xa8abac)
-    for(const d of [-.157,0,.157]){
-      const [x,y,z]=styled.pt(m+d,1.88,-.213)
-      kit.mesh(new T.SphereGeometry(.049,10,8).translate(x,y,z),'普通',0xf9f6eb)
+    const segment=(w,l,h,z,d,c)=>strip(styled.at(m-w/2,z),styled.at(m+w/2,z),l,h,d,c)
+    // 折り目の間の縦長の鏡。上に明かりの球が2つ、下に浅い棚。
+    const w=zincWall(sheet,xy([574,342]),xy([435,358])),c=w.L-m
+    w.box([.60,.61,.62],c-.205,c+.205,.965,1.965,.058,.074);w.plate([.30,.31,.31],c-.196,c+.196,.975,1.955,.0755,5)
+    segment(.41,.945,.957,-.135,.15,0x9a9c9d);segment(.41,1.965,2.03,-.085,.05,0xb4b6b7)
+    for(const d of [-.105,.105]){
+      const [x,y,z]=styled.pt(m+d,1.985,-.15)
+      kit.mesh(new T.SphereGeometry(.056,14,10).translate(x,y,z),'普通',0xf9f6eb)
     }
   }
-  // 航空写真の外周と室の折点の間にだけ屋根を延長。
-  const border=[[310,93],[333,56],[414,60],[420,87],[397,87],[339,116],[350,144],
-    [318,169],[330,234],[346,252],[387,256],[439,329],[521,266],
-    [572,283],[610,347],[577,376],[574,342],[435,358],[319,318],[310,207],
-    [278,231],[205,143],[233,134],[289,74]]
-  const roof=border.map(xy)
-  kit.slab(roof,2.885,2.96,0xa6a9a9,metal)
-  // 折板の山を多角形の交点で止める。谷間の開口をまたがない。
-  const l=Math.min(...roof.map(([x])=>x)),r=Math.max(...roof.map(([x])=>x))
-  for(let x=l+.041;x<r;x+=.171){
-    const ends=[]
-    for(let i=0;i<roof.length;i++){
-      const [u,v]=roof[i],[a,b]=roof[(i+1)%roof.length]
-      if((x>=u&&x<a)||(x>=a&&x<u))ends.push(v+(b-v)*(x-u)/(a-u))
-    }
-    ends.sort((a,b)=>a-b)
-    for(let j=1;j<ends.length;j+=2){
-      const low=ends[j-1]+.035,high=ends[j]-.035
-      if(high-low<.07)continue
-      strip([x,low],[x,high],2.824,2.887,.073,0xb4b6b6,metal)
-      strip([x,low],[x,high],2.96,3.012,.073,0xbabcbc,metal)
-    }
-  }
-  const beige=0xbcb3a8
+  // 植え込みの縁は、床と同じ色味のない灰色のコンクリート（TOTO 2580、映像46秒と55秒）。
+  const beige=0x9d9b98
   const cuts={3:[.155,.827],6:[.046,.237],7:[.074,.444],9:[.17,.605],10:[.063,.477]}
   for(let i=1;i<11;i++){
     const a=garden[i-1],b=garden[i]
@@ -117,15 +101,17 @@ export function courtDetail(kit,xy,wall,garden){
   ]){
     const {at,pt,len}=section(xy,p,q)
     const orient=p[0]<362||p[0]===375.5?1:-1
-    const bar=(a,b,z,d,y,h,c)=>strip(at(a,z),at(b,z),y,h,d,c,metal)
-    bar(0,len,0,.365,.64,.665,0x6b6d6d)
-    bar(0,len,.187,.024,.645,.806,silver)
-    bar(0,len,-.187,.024,.645,.806,silver)
-    for(const x of [0,len])bar(x-.012,x+.012,0,.392,.645,.807,silver)
+    const bar=(a,b,z,d,y,h,c)=>strip(at(a,z),at(b,z),y,h,d,c)
+    // 浅いステンレスの皿。縁は植え込みの縁とほぼ同じ高さ。
+    const tray=0xa9adb0
+    bar(0,len,0,.39,.70,.742,0x8d9194)
+    bar(0,len,.198,.012,.70,.796,tray)
+    bar(0,len,-.198,.012,.70,.796,tray)
+    for(const x of [0,len])bar(x-.006,x+.006,0,.404,.70,.796,tray)
     kit.collide(at(0),at(len),.397)
     for(let j=0;j<n;j++){
       const x=len*(j+.5)/n
-      const tube=(v,w)=>pipe(v,w,.0115,silver,metal,10)
+      const tube=(v,w)=>pipe(v,w,.0115,0xb4b8ba,'普通',10)
       let last=pt(x,.801,-.185*orient)
       for(let k=0;k<=12;k++){
         const a=k*Math.PI/12
@@ -133,7 +119,7 @@ export function courtDetail(kit,xy,wall,garden){
         tube(last,next);last=next
       }
       tube(last,pt(x,.884,.022*orient))
-      pipe(pt(x,.665,.018),pt(x,.668,.018),.027,0x494643,metal,16)
+      pipe(pt(x,.742,.018),pt(x,.745,.018),.027,0x494643,'普通',16)
     }
   }
 }

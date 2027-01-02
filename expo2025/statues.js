@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 import {asset} from './assets.js'
 import {modelSignal} from './resources.js'
 import {buildVenueNormals} from './normal-fast.js'
@@ -270,11 +271,11 @@ function projectors(g,light){
     lens.uniforms.tint.value.set(.52+7.6*k,.54+5.1*k,.55+2.47*k)
   }
 }
-// 柵越しの正面と側面で見える作者欄と仏日英の見出し。小さい本文は行の印刷濃度のみ復元。
+// 柵越しの正面と側面で見える作者欄と仏日英の見出し。小さい本文は読めないため描かない（未確認）。
 function caption(light){
   const sheet=document.createElement('canvas')
   sheet.width=512;sheet.height=740
-  const ctx=sheet.getContext('2d')
+  const ctx=record(sheet)
   ctx.fillStyle='#fafafa';ctx.fillRect(0,0,512,740)
   ctx.fillStyle='#272727'
   function line(y,width,value){
@@ -285,29 +286,9 @@ function caption(light){
   line(238,241,'Mercure enlevant Psyché')
   line(371,312,'プシュケを誘拐するメリクリウス')
   line(509,256,'Mercury abducting Psyche')
-  // 各行を原寸の8pxごとに区切った濃度。確認できない語句や数字は組まない。
-  const rows=[
-    [125,'455444464421782255444584'],
-    [256,'56546534326664343368544335664444444454'],
-    [272,'3456545434446633543247875322445444432342'],
-    [294,'4654554445554687642'],
-    [310,'232223211112323432221023421222244200111111221231'],
-    [386,'688543564465456662'],
-    [403,'342242445885235630120011223456764345555641'],
-    [430,'5764234443334322343221'],
-    [446,'234565654322455321112486644335995'],
-    [528,'443223443565434652'],
-    [539,'1221012322343454432334223333333445433202432'],
-    [566,'222100011012112333322232222221323444332222100']
-  ]
-  for(const [y,row] of rows)for(let i=0;i<row.length;i++){
-    const ink=Number(row[i])
-    ctx.globalAlpha=ink*.095
-    ctx.fillRect(62+8*i,y+4-ink*.55,6,ink+1)
-  }
   const map=new T.CanvasTexture(sheet)
   map.anisotropy=4
-  const label=new T.Mesh(new T.PlaneGeometry(.268,.424),light.material(11,map,[.968,.965,.95]))
+  const label=new T.Mesh(new T.PlaneGeometry(.268,.424),follow(light.material(11,map,[.968,.965,.95]),map))
   label.position.set(.41,.496,.486)
   label.name='角台の作品札'
   return label

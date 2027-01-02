@@ -1,9 +1,12 @@
+import {doorScene,thinSign} from './ext-b-pasona-door.js'
 import * as T from './lib/three.module.min.js'
-import {V,meshBatch,brushed,axis,forward,panes,sheet,studs,guiding} from './join.js'
+import {V,meshBatch,brushed,axis,forward,panes,sheet} from './join.js'
 import {ornament} from './ornament.js'
 import {incandescent} from './fixtures.js'
 import {surface} from './brocade.js'
 const pi=Math.PI,tau=2*pi,sin=Math.sin,cos=Math.cos
+// 入口の額縁は貝殻より桃色が強い。936-0・4、937-0。
+const portal=0xf4dcd5
 const linen=0xf8f5eb,iron=0x5a5d5a,ink=0x3d3e43
 const e0=-388.97,n0=-141.07
 const clip=x=>Math.max(0,Math.min(1,x))
@@ -202,48 +205,23 @@ function exteriorDoor(S,block){
   `,10)
   const q=ornament(S,'袖の入隅から曲面を回る化粧額縁',frame)
   for(let s of [-1,1]){
-    q.grid(2,6,(u,v)=>[s*(2.636+.568*u),4.283*v,.189-.125*u*u],linen)
+    q.grid(2,6,(u,v)=>[s*(2.636+.568*u),4.283*v,.189-.125*u*u],portal)
     q.grid(22,8,(u,v)=>{
       let a=u*pi*.5
       return [s*(2.489+(.147+v*.568)*cos(a)),4.283+(.147+v*.767)*sin(a),.189-.125*v*v]
-    },linen)
-    q.grid(16,4,(u,v)=>[s*2.489*u,4.43+.767*v+.183*(1.-u*u)*v,.189-.125*v*v],linen)
-    q.grid(16,7,(u,v)=>[s*2.489*u,5.197+.183*(1-u*u),.064-v*2.438],linen)
-    q.grid(24,3,(u,v)=>[s*(2.489+.715*cos(u*pi*.5)),4.283+.914*sin(u*pi*.5),.064-v*2.614],linen)
-    q.grid(3,4,(u,v)=>[s*3.204,4.283*u,.064-v*7.24],linen)
-    q.grid(4,2,(u,v)=>[s*2.636,u*4.283,.189-1.643*v],linen)
-    q.grid(16,3,(u,v)=>[s*(2.489+.147*cos(u*pi*.5)),4.283+.147*sin(u*pi*.5),.189-v*1.643],linen)
+    },portal)
+    q.grid(16,4,(u,v)=>[s*2.489*u,4.43+.767*v+.183*(1.-u*u)*v,.189-.125*v*v],portal)
+    q.grid(16,7,(u,v)=>[s*2.489*u,5.197+.183*(1-u*u),.064-v*2.438],portal)
+    q.grid(24,3,(u,v)=>[s*(2.489+.715*cos(u*pi*.5)),4.283+.914*sin(u*pi*.5),.064-v*2.614],portal)
+    q.grid(3,4,(u,v)=>[s*3.204,4.283*u,.064-v*7.24],portal)
+    q.grid(4,2,(u,v)=>[s*2.636,u*4.283,.189-1.643*v],portal)
+    q.grid(16,3,(u,v)=>[s*(2.489+.147*cos(u*pi*.5)),4.283+.147*sin(u*pi*.5),.189-v*1.643],portal)
     block(s*2.622,.14,s*2.622,-6.891,.21)
     metal(s*2.636,2.143,-1.357,.085,4.319,.155,0xb7a186)
     metal(s*2.641,.047,-.61,.033,.094,1.612,0x835f38)
   }
   q.end()
-  const mat=brushed(S,[1,1,1],`
-    vec2 garden=vec2(localP.x/5.284+.5,localP.y/4.451);
-    float coolC=texture2D(grain,garden*vec2(1.785,1.172)).r;
-    float mC=texture2D(grain,garden*.414).b;
-    float pC=texture2D(grain,garden*vec2(3.86,5.21)).g;
-    float dayC=texture2D(grain,garden*vec2(.756,1.42)).r;
-    float cloudC=smoothstep(.514,.682,dayC*.602+coolC*.298+pC*.1);
-    float distC=length((garden-vec2(.5,.393))*vec2(1.,.565));
-    vec3 skyC=mix(vec3(.769,.877,.986),vec3(.036,.261,.608),smoothstep(.18,.9,garden.y));
-    skyC=mix(skyC,vec3(.976,.936,.791),cloudC);
-    skyC+=vec3(.226,.193,.104)*exp(-23.*distC*distC);
-    float fieldC=.426+.133*(mC-.577)+.197*abs(garden.x-.5)+.211*(coolC-.57)+.059*pC;
-    vec3 oliveC=mix(vec3(.184,.334,.18),vec3(.416,.703,.287),coolC);
-    vec3 roseC=mix(vec3(.46,.19,.276),vec3(.868,.528,.691),pC);
-    float hedgeC=smoothstep(.041,.393,abs(garden.x-.5));
-    vec3 meadowC=mix(oliveC,roseC,hedgeC*(1.-smoothstep(.19,.397,garden.y)));
-    float borderC=texture2D(grain,vec2(garden.x*1.94,garden.y*5.912)).r;
-    meadowC*=.61+.717*borderC;
-    skyC=mix(skyC,meadowC,1.-smoothstep(fieldC,fieldC+.022,garden.y));
-    float pathC=abs(garden.x-.54+.03*sin(15.*garden.y));
-    skyC=mix(skyC,vec3(.866,.693,.372)*(.839+.223*coolC),1.-smoothstep(.0,.018,pathC-.305*(.467-garden.y)));
-    float leavesC=.232-(.123+.127*mC)*garden.y+.152*(pC-.55)+.157*(coolC-.66);
-    skyC=mix(skyC,oliveC*.56,(1.-smoothstep(.0,.025,min(garden.x,1.-garden.x)-leavesC))*smoothstep(.22,.49,garden.y));
-    base=skyC;
-    gloss=.057;
-  `,`
+  const mat=brushed(S,[1,1,1],doorScene,`
     float brightC=exp(-.984*pow(abs(abs(localP.x)-1.64),2.)-.461*pow(abs(localP.y-3.357),2.));
     result=result*.243+base*(.819+.351*brightC)*(.81+.189*power)+vec3(.058,.037,.015)*brightC;
   `)
@@ -266,7 +244,7 @@ function exteriorDoor(S,block){
   block(-2.612,-1.211,2.612,-1.211,.253)
   const red=incandescent(S.light,[1.,.277,.061],1.601,.83)
   red.fragmentShader=red.fragmentShader.replace('vec3 offColor=','vec3 offColor=vec3(.826,.084,.03)*')
-  S.print('P A S O N A',V(0,4.554,.224),forward,3.347,.57,.091,red)
+  thinSign(S,red)
   const bright=incandescent(S.light,[.919,.975,1.],1.73,1.048)
   const sign=S.print('PASONA NATUREVERSE',V(9.387,10.815,-.771),forward,11.339,.568,.139,bright)
   sign.rotation.set(0,.041,.193,'YXZ')
@@ -287,7 +265,8 @@ function forecourt(S,block){
   function curve(poly,n=60){
     return new T.CatmullRomCurve3(poly.map(([x,z])=>V(x,0,z)),true,'centripetal').getPoints(n).slice(0,-1)
   }
-  const rock=brushed(S,[.594,.485,.449],`
+  // 床は淡い桃色の割石で埋まり、水は灰色がかった青。936-0・1、937-0と空中写真。
+  const rock=brushed(S,[.80,.665,.63],`
     vec2 sandAt=localP.xz;
     vec3 aggregateC=texture2D(grain,sandAt*.783).rgb;
     base*=.753+.28*aggregateC.g+.25*aggregateC.r;
@@ -295,13 +274,13 @@ function forecourt(S,block){
     n=normalize(n+vec3(rockP.r-.5,0.,rockP.g-.5)*.571);
     gloss=.068;
   `,'result+=base*(.063+.051*power);')
-  const blue=brushed(S,[.107,.486,.602],`
+  const blue=brushed(S,[.165,.36,.47],`
     vec3 seaStone=texture2D(grain,localP.xz*.547).rgb;
     base*=.879+.162*seaStone.b+.169*seaStone.r;
     float shadeD=1.-smoothstep(.1,6.,abs(localP.x+5.416));
     base*=1.-.33*shadeD;
     gloss=.087;
-  `,'result+=vec3(.014,.116,.163)*(.267+.834*power);')
+  `,'result+=vec3(.02,.075,.105)*(.267+.834*power);')
   const gravel=[
     [[-18.97,-13.084],[-16.28,-13.777],[-16.347,-16.098],[-7.988,-18.117],[-3.7,-9.74],[-3.167,-2.642],[-3.212,1.8],[-6.42,4.106],[-9.766,3.71],[-13.386,1.148],[-16.23,-1.939],[-18.031,-6.326]],
     [[2.91,-6.338],[4.447,-14.172],[5.872,-21.528],[11.251,-22.944],[15.016,-15.29],[19.23,-9.28],[18.115,-4.528],[15.028,-.65],[10.061,2.953],[6.535,3.471],[3.243,1.627]]
@@ -323,12 +302,12 @@ function forecourt(S,block){
   let s=91323
   const random=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}
   const pebbles=meshBatch(S,S.solid,new T.IcosahedronGeometry(1,0))
-  const deposits=[0xcbbcb3,0xa69489,0xcdafa7,0x928782,0xad948c,0xe3d4ba]
+  const deposits=[0xe6cfc8,0xd2b3aa,0xe2c1b9,0xc2a49c,0xd8bcb3,0xf0e2da]
   for(const line of pts){
     for(let i=0;i<line.length;i++){
       const p=line[i],q=line[(i+1)%line.length]
       if(p.z< -11.9||p.z< -6&&p.x<5&&p.x> -10)continue
-      for(let j=0;j<16;j++){
+      for(let j=0;j<30;j++){
         const t=random(),radius=.021+random()*.038
         const a=p.clone().lerp(q,t)
         const side=V(p.z-q.z,0,q.x-p.x).normalize()
@@ -351,9 +330,7 @@ function forecourt(S,block){
     J.beam(0,.53,.118,.287,[.377,.967,.731],2.417,.92,[0,.736,.682],0)
     block(x,z,x,z,.328)
   }
-  guiding(S,1.611,6.41,.016,39,0)
-  for(let s of [-1,1])box(1.611+s*.195,.011,6.41,.083,.021,11.711,0x23272b)
-  studs(S,1.608,.367,.012,2,2)
+  // 入口から溝までの点字ブロックは、会場共通の tactile.js の「前庭」が描く。
 }
 
 export function conchGround(x,z){

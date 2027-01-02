@@ -343,7 +343,7 @@ function printing(){
    for(let j=1;j<4;j++){c.lineWidth=2;c.beginPath();c.moveTo(766+s*(160+j*9),y-d*2);c.quadraticCurveTo(766+s*(200+j*2),y+d*(6-j),766+s*207,y+d*(44-j*11));c.stroke()}
  }
  for(const x of [563,969]){   c.strokeStyle=ivory;c.lineWidth=3;c.beginPath();c.roundRect(x-19,450,38,162,19);c.stroke()
-   Array.from('バーレーン王国').forEach((a,i)=>text(a,x,476+i*20,23,17,ivory))
+   Array.from('バーレーン王国').forEach((a,i)=>{if(a==='ー'){c.save();c.translate(x,470+i*20);c.rotate(Math.PI/2);text(a,0,6,23,17,ivory);c.restore()}else text(a,x,476+i*20,23,17,ivory)})
  }
  text('Café',650,760,120,42,ivory);text('カフェ',884,758,118,34,ivory)
  rect(...exit,'#008467');rect(104,793,50,58,ivory)
@@ -361,7 +361,7 @@ function printing(){
  text('茶店へようこそ',729,846,125,13,ivory)
  text('WELCOME TO BAHRAIN',729,874,166,14,ivory)
  text('PAVILION CAFÉ',729,891,115,14,ivory)
- for(let i=0;i<25;i++)rect(679+i*4,904+r()*4,3,r()*5+1,'#e9e9d8')
+ for(let i=0;i<25;i++){r();r()}/* 読めない行。文字に見せかけないため描かない（未確認） */
  rect(694,936,70,65,ivory)
  for(const [x,y] of [[698,940],[744,940],[698,981]]){
    rect(x,y,16,16,ink);rect(x+3,y+3,10,10,ivory);rect(x+6,y+6,4,4,ink)
@@ -1769,16 +1769,7 @@ function cart(m){
 function lawn(m){
  cart(m)
  const {quad,box,beam}=m
- const turf=(a,b,l,r,L,R)=>{
-   quad([l,.042,a],[r,.042,a],[R,.042,b],[L,.042,b],0x809255,10)
- }
- turf(-3.33,3.85,21.16,21.22,19.43,27.86)
- turf(3.85,17.07,19.43,27.86,16.23,27.86)
- turf(17.07,25.74,16.23,27.86,14.13,27.86)
- // 頂点をそろえて端を閉じる。幹群の後ろ、色と高さが再び変わる仮設物手前まで。
- turf(25.74,33.9,14.13,16.86,12.15,16.21)
- turf(25.74,27.38,16.86,27.86,16.729,27.86)
- turf(27.38,28.83,25.12,27.86,25.48,27.86)
+ // 芝は ext-g-civil.js が敷く。
  // 三つの四角い明縁と土。幹群の中心の周囲だけに限る。
  for(const [x,d] of [[20.06,22.96],[23.34,21.49],[25.96,23.63]]){
    const a=[.994,.108],b=[-.108,.994]
@@ -1794,8 +1785,7 @@ function lawn(m){
    const at=([x,d])=>[x,.067,d]
    beam(at(a),at(b),.165,.148,0x5a554f,11)
  }
- // 玄関前の褐色の舗装。サインの足と既存の路面・誘導線に重ねない。
- quad([2.2,.018,-5.91],[10.49,.018,-4.73],[10.49,.018,.08],[2.2,.018,.08],0xba9d85,11)
+ // 玄関前の褐色の舗装は ext-g-courts.js が敷く。
  // 既設の旗竿（timber.dat の 207）の頭に、写真の赤白の布だけを掛ける。
  // u=-5.53、d=-3.64。旗竿の高さと、赤い布の反射を 10 cm 点群で照合。
  const flag=(i,j)=>{

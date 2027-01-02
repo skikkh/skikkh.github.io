@@ -1,5 +1,7 @@
 // 北欧館3階の文字と印刷面。会期写真で読めた文だけを新しく組む。料理は写真を使わず、皿と具の色だけの図にする。
 // 未読: 壁の大きな品書きの本文、立札の本文、右の窓口の上の白い板、VIP の部屋の和文と下段。これらは行の濃淡だけか無地にする。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 export const size=[2048,1024]
 export const at={
@@ -40,7 +42,7 @@ const drinks=[['ソフトドリンク / Soft Drinks',[['チェリージュース
 export function printing(mobile){
  const board=document.createElement('canvas'),ratio=mobile?.5:1
  board.width=size[0]*ratio;board.height=size[1]*ratio
- const c=board.getContext('2d');c.scale(ratio,ratio)
+ const c=pen(board.getContext('2d'),letters);c.scale(ratio,ratio)
  let seed=5936
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const text=(t,x,y,h,o={})=>{c.font=(o.weight??500)+' '+h+'px '+face;c.fillStyle=o.ink??'#24262a';c.textAlign=o.align??'left';c.textBaseline='alphabetic';o.fit&&c.measureText(t).width>o.fit?c.fillText(t,x,y,o.fit):c.fillText(t,x,y)}
@@ -109,7 +111,8 @@ export function printing(mobile){
  {const [x,y]=at.order;paper(at.order,'#f4f5f4');text('ORDER',x+26,y+44,36);text('注文',x+26,y+84,36)}
  {const [x,y]=at.vip,[a,b]=at.winter;paper(at.vip,'#f1ece6');paper(at.winter,'#f1ece6');text('VIP Meeting Room',x+8,y+84,20,{ink:'#4b4542',fit:160});paper([x+8,y+20,84,20],'rgba(75,69,66,.42)');text('Winter',a+100,b+53,33,{ink:'#4b4542',align:'center',fit:98})}
  // 読めない版面は、文字にせず行の濃淡だけを残す。
- const lines=(x,y,w,n,step,h,col)=>{for(let i=0;i<n;i++)paper([x,y+i*step,w*(.55+.45*rnd()),h],col)},faint='rgba(110,112,120,.42)'
+  // 読めない文の場所の控え。線や点で文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。
+ const lines=()=>{},faint=''
  {const [x,y,w]=at.note;paper(at.note,'#ece9df');lines(x+16,y+20,w-32,12,14,6,'rgba(150,120,60,.38)')}
  {const [x,y]=at.boardLeft;paper(at.boardLeft,'#f4f1ec');logo(x+16,y+18,30,'#23262b')
   ;['skagen','waffle','beet','gravlax','blue','sushi','herring','meat','dog','sweet'].forEach((k,i)=>{dish(k,x+216,y+38+i*48,17);lines(x+246,y+22+i*48,86,5,7,3,faint)})

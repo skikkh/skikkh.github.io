@@ -5,7 +5,7 @@ import {guideDisplay} from './guide-display.js'
 // 行は各ベンチの座面中心、長手の角度、全長。現地点群の最小二乗線から取る。
 import {crossedAt} from './crossed-bamboo.js'
 import * as T from './lib/three.module.min.js'
-import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
+import {benchRows,benchShade} from './ext-common-p-bench.js'
 import {parkSeats,parkSeatBlocked} from './park-seats.js'
 import {ringBenchRows,ringBenchBlocked} from './ring-benches.js'
 import {contacts} from './contacts.js'
@@ -21,9 +21,7 @@ const seats=[
   [8.126,-7.955,-.017,1.78],[9.931,-7.977,-.002,1.78],[11.726,-7.982,-.008,1.78],
 ]
 const along=228.129,cross=228.095,turn=Math.atan2(cross,along),u=Math.cos(turn),v=Math.sin(turn)
-const width=.40,top=.44,depth=.09,gap=.006
-const boards=(width-2*gap)/3
-const inset=.08,leg=.046,stock=.011
+const width=.40
 export function seatBlocked(x,z){
   if(hikariBlocked(x,z)||guideCasesBlocked(x,z)||crossedAt(x,z)||chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
   if(x<220||x>251||z<214||z>240)return false
@@ -37,20 +35,6 @@ export function seatBlocked(x,z){
     if(dx*dx+dz*dz<.19*.19)return true
   }
   return false
-}
-export function seatWood(light,tint){
-  const wood=light.material(5,null,tint)
-  // 長手を木目に揃える。板ごとの切り出し位置だけを変え、木口は別の面。
-  wood.vertexShader=wood.vertexShader.replace('  U=uv;',`  U=vec2(position.x*.44,position.z*.52+.45+position.y*.46);
-    #ifdef USE_INSTANCING
-      U+=fract(vec2(float(gl_InstanceID)*.263,float(gl_InstanceID)*.176));
-    #endif`)
-  wood.fragmentShader=wood.fragmentShader.replace('if(U.x>8.){',`
-    vec3 board=texture2D(wood,U).rgb;
-    float grainTone=dot(board,vec3(.27,.62,.11));
-    base*=.71+grainTone*.83;
-    if(U.x>8.){`)
-  return wood
 }
 export function stockMesh(group,geo,material,items,name){
   const m=new T.InstancedMesh(geo,material,items.length)
@@ -73,32 +57,14 @@ export function seatRows(scene,light,mobile,ground){
   g.position.set(along,0,cross)
   g.rotation.y=-turn
   const occlude=contacts(g)
-  const timber=[],steel=[]
-  const edge=.003
-  const wood=seatWood(light,[1.,.854,.705])
-  for(const [x,z,t,w] of seats){
-    const c=Math.cos(t),s=Math.sin(t)
-    const at=(a,y,b,l,h,d)=>[x+c*a-s*b,y,z+s*a+c*b,t,l,h,d]
-    for(let k=-1;k<=1;k++)timber.push(at(0,top-depth/2,k*(boards+gap),w/1.78,1,1))
-    for(const sign of [-1,1]){
-      const a=(w*.5-inset)*sign
-      const height=top-depth
-      const span=width-.042
-      for(const y of [stock/2,height-stock/2])steel.push(at(a,y,0,leg,stock,span))
-      for(const k of [-1,1])steel.push(at(a,height/2,k*(span-stock)/2,leg,height-2*stock,stock))
-      const [fx,,fz]=at(a,0,0)
-      occlude(fx,fz,leg,span,.5,-t,.002,.075)
-    }
-    occlude(x,z,w-.1,width,.19,-t,.001,.32)
-  }
-  stockMesh(g,new RoundedBoxGeometry(1.78,depth,boards,2,edge),wood,timber,'座板と木口')
-  stockMesh(g,new T.BoxGeometry(),light.material(5,null,[.117,.114,.119]),steel,'黒い角形の脚')
+  for(const [x,z,t] of seats)benchShade(occlude,x,z,t)
+  const near=benchRows(g,light,seats.map(([x,z,t])=>[x,z,t,'C']),{name:'76〜77番柱・木の長椅子'})
   occlude.add()
   scene.add(g)
   addGuideCases(scene,light,guideDisplay,mobile)
   const updateRingBenches=ringBenchRows(scene,light)
   const updateParkSeats=parkSeats(scene,light)
-  const updateChowa=chowaSeats(scene,light,wood)
-  const updateHikari=hikariSeats(scene,light,ground,wood)
-  return p=>{updateHikari(p);updateChowa(p);updateRingBenches(p);updateParkSeats(p);g.visible=Math.hypot(p.x-243,p.z-228,p.y)<125}
+  const updateChowa=chowaSeats(scene,light)
+  const updateHikari=hikariSeats(scene,light,ground)
+  return p=>{updateHikari(p);updateChowa(p);updateRingBenches(p);updateParkSeats(p);const d=Math.hypot(p.x-243,p.z-228,p.y);g.visible=d<125;near(d<27)}
 }

@@ -125,7 +125,7 @@ function pit(b,mobile){
   }
   rows.push(row)
  }
- b.strip(rows,K.soil,R.pit,[.53,.405,.25])
+ b.strip(rows,K.soil,R.pit,[.50,.43,.365])
  // 楕円の縁のコンクリート
  for(let i=0;i<n;i++){
   const e=(k,s)=>{const t=k/n*2*Math.PI;return [bowl.u+(bowl.a+s)*Math.cos(t),bowl.b*Math.sin(t)+s*Math.sin(t)]}
@@ -181,19 +181,19 @@ function pit(b,mobile){
  for(const [u,v,a] of cubes)b.box([u,PIT+.225,v],[.225,.225,.225],K.wood,R.pit,timber,a)
  // 消火栓の黒い箱
  b.box([26.6,PIT+.72,9.3],[.36,.72,.17],K.steel,R.pit,grey(.045));b.tube([26.6,PIT+1.13,9.12],[26.6,PIT+1.13,9.1],.06,K.paint,R.pit,[.75,.03,.02],14)
- // 斜面を上がる黒い階段
- const A=[19.4,PIT+.1,10.2],B=[16.3,.03,17.4],steps=16
+ // 斜面を上がる黒い階段。上端はすり鉢の縁（空中写真の (526.4,3.25)）。元は2.7m先まで伸び、上の3段が地面に潜っていた。下端は底の縁。段は斜面の面より上に出す。
+ const A=[19.63,PIT+.25,9.21],B=[18.217,.07,15.279],steps=19
  for(let i=0;i<steps;i++){const t=(i+.5)/steps;b.box([lerp(A[0],B[0],t),lerp(A[1],B[1],t),lerp(A[2],B[2],t)],[.7,.02,.17],K.steel,R.pit,grey(.07),Math.atan2(B[2]-A[2],B[0]-A[0])-Math.PI/2)}
  for(const s of [-.74,.74])b.beam([A[0]+s,A[1]-.08,A[2]+s*.42],[B[0]+s,B[1]-.08,B[2]+s*.42],.05,.2,K.steel,R.pit,steel)
 }
 function entrance(b){
  // 世界のZ軸に平行な幅広の階段。段鼻に木。
  const L=(x,y,z)=>{const [u,v]=local(x,z);return [u,y,v]}
- const {x0,x1,top,foot,steps}=entry,run=(foot-top)/steps,rise=-PIT/steps
+ const {x0,x1,top,foot,steps,level}=entry,run=(foot-top)/steps,rise=(level-PIT)/steps
  const quad=(k,c,...p)=>b.face(p.map(q=>L(...q)),k,R.pit,c)
- quad(K.concrete,grey(.5),[x0,.012,top-1.1],[x1,.012,top-1.1],[x1,.012,top],[x0,.012,top])
+ quad(K.concrete,grey(.5),[x0,level+.018,top-1.1],[x1,level+.018,top-1.1],[x1,level+.018,top],[x0,level+.018,top])
  for(let i=0;i<steps;i++){
-  const y=-rise*i,z=top+run*i,h=y-rise
+  const y=level-rise*i,z=top+run*i,h=y-rise
   quad(K.concrete,grey(.42),[x0,h,z],[x1,h,z],[x1,y,z],[x0,y,z])
   if(i<steps-1)quad(K.concrete,grey(.51),[x0,h,z],[x1,h,z],[x1,h,z+run],[x0,h,z+run])
   quad(K.wood,[.46,.24,.1],[x0+.03,y+.004,z-.045],[x1-.03,y+.004,z-.045],[x1-.03,y+.004,z+.006],[x0+.03,y+.004,z+.006])
@@ -201,11 +201,11 @@ function entrance(b){
  quad(K.steel,grey(.2),[x0,PIT+.004,foot-run],[x1,PIT+.004,foot-run],[x1,PIT+.004,foot+2.3],[x0,PIT+.004,foot+2.3])
  for(const x of [x0-.09,x1+.09]){
   const lo=-.45
-  for(const d of [-.09,.09])quad(K.concrete,grey(.47),[x+d,lo,top-.9],[x+d,PIT-.1,foot+.2],[x+d,PIT+.2,foot+.2],[x+d,.2,top-.9])
-  quad(K.concrete,grey(.52),[x-.09,.2,top-.9],[x+.09,.2,top-.9],[x+.09,PIT+.2,foot+.2],[x-.09,PIT+.2,foot+.2])
+  for(const d of [-.09,.09])quad(K.concrete,grey(.47),[x+d,lo,top-.9],[x+d,PIT-.1,foot+.2],[x+d,PIT+.2,foot+.2],[x+d,level+.2,top-.9])
+  quad(K.concrete,grey(.52),[x-.09,level+.2,top-.9],[x+.09,level+.2,top-.9],[x+.09,PIT+.2,foot+.2],[x-.09,PIT+.2,foot+.2])
   // 白い単管の手すり
-  for(let i=0;i<=5;i++){const t=i/5,z=lerp(top-.75,foot,t),y=lerp(.2,PIT+.2,t);b.tube(L(x,y,z),L(x,y+.95,z),.024,K.pipe,R.open,grey(.72),6)}
-  for(const h of [.95,.5])b.tube(L(x,.2+h,top-.75),L(x,PIT+.2+h,foot),.021,K.pipe,R.open,grey(.72),6)
+  for(let i=0;i<=5;i++){const t=i/5,z=lerp(top-.75,foot,t),y=lerp(level+.2,PIT+.2,t);b.tube(L(x,y,z),L(x,y+.95,z),.024,K.pipe,R.open,grey(.72),6)}
+  for(const h of [.95,.5])b.tube(L(x,level+.2+h,top-.75),L(x,PIT+.2+h,foot),.021,K.pipe,R.open,grey(.72),6)
  }
 }
 function mainStair(b){
@@ -497,7 +497,7 @@ function exits(b){
   const p=o(a,.18),q=o(c,.18),ground=-.02
   for(const [e,f] of [[a,c],[p,q]])b.face([[e[0],ground,e[1]],[f[0],ground,f[1]],[f[0],yc+low,f[1]],[e[0],ya+low,e[1]]],K.concrete,R.open,grey(.49))
   b.face([[a[0],ya+low,a[1]],[c[0],yc+low,c[1]],[q[0],yc+low,q[1]],[p[0],ya+low,p[1]]],K.concrete,R.open,grey(.55))
-  const m=Math.max(1,Math.round(l/1.75))
+  const m=Math.max(1,Math.round(l/.95))
   for(let i=0;i<=m;i++){const t=i/m,u=lerp(a[0],c[0],t)+n[0]*.09,v=lerp(a[1],c[1],t)+n[1]*.09,y=lerp(ya,yc,t)+low;b.tube([u,y,v],[u,y+.88,v],.024,K.pipe,R.open,grey(.74),6)}
   for(const h of [.86,.45]){b.tube([a[0]+n[0]*.09,ya+low+h,a[1]+n[1]*.09],[c[0]+n[0]*.09,yc+low+h,c[1]+n[1]*.09],.021,K.pipe,R.open,grey(.74),6)}
  }
@@ -508,7 +508,7 @@ function exits(b){
  for(let i=0;i<4;i++){const t=i/4,e=(i+1)/4,g=(s,k)=>k?[14.4,lerp(c[1],Q[1],s)]:[9.3,lerp(a[1]-.3,P[1],s)];const p=[g(t,0),g(t,1),g(e,1),g(e,0)];surf(p,p.map(q=>L(q[1])));b.face(p.map(q=>[q[0],L(q[1])-.35,q[1]]),K.concrete,R.pit,grey(.32))}
  surf(landing,landing.map(q=>L(q[1])))
  const e=(s,w)=>[ramp.p[0]+ramp.d[0]*s+ramp.n[0]*w,ramp.p[1]+ramp.d[1]*s+ramp.n[1]*w],n=8
- for(let i=0;i<n;i++){const s=ramp.length*i/n,t=ramp.length*(i+1)/n,h=v=>ramp.top*(1-v/ramp.length)+.012;surf([e(s,0),e(s,ramp.width),e(t,ramp.width),e(t,0)],[h(s),h(s),h(t),h(t)])}
+ for(let i=0;i<n;i++){const s=ramp.length*i/n,t=ramp.length*(i+1)/n,h=v=>ramp.base+(ramp.top-ramp.base)*(1-v/ramp.length)+.012;surf([e(s,0),e(s,ramp.width),e(t,ramp.width),e(t,0)],[h(s),h(s),h(t),h(t)])}
  // 橋の側面は地面まで下ろさない。
  for(const [p,q,out] of [[a,P,1],[c,Q,-1]]){
   const m=5;for(let i=0;i<=m;i++){const v=lerp(p[1],q[1],i/m),u=p[0]+out*.0;b.tube([u,L(v),v],[u,L(v)+1.12,v],.024,K.pipe,R.open,grey(.74),6)}
@@ -516,7 +516,7 @@ function exits(b){
   for(const h of [1.12,.62])b.tube([p[0],L(p[1])+h,p[1]],[q[0],L(q[1])+h,q[1]],.021,K.pipe,R.open,grey(.74),6)
  }
  side(Q,S,L(Q[1]),ramp.top,-1);side(S,T,ramp.top,ramp.top,-1)
- side(e(0,0),e(ramp.length,0),ramp.top,0,-1);side(e(0,ramp.width),e(ramp.length,ramp.width),ramp.top,0,1)
+ side(e(0,0),e(ramp.length,0),ramp.top,ramp.base,-1);side(e(0,ramp.width),e(ramp.length,ramp.width),ramp.top,ramp.base,1)
  // 出口の点字鋲の列
  for(let i=0;i<3;i++){const [u,v]=e(1.3+.09*i,2.75);b.beam([u,ramp.top-.075,v-.4],[u+.01,ramp.top-.075,v+.4],.022,.012,K.paint,R.open,grey(.12))}
 }
@@ -533,7 +533,7 @@ export function nets(){
  strip([19.7,-9.62],[47.9,-9.62],F1+.08,F1+.08,.95);strip([19.8,-9.62],[47.8,-9.62],F2+.08,F2+.08,.95)
  strip([27.6,9.55],[41.35,9.55],F2+.03,F2+.03,.95)
  for(const [p,q] of [[[9.3,5.05],[9.3,12.3]],[[14.4,7.65],[14.4,14.4]]])strip(p,q,bridgeLevel(p[1])+.05,bridgeLevel(q[1])+.05,1.05)
- for(const w of [-.09,ramp.width+.09]){const e=s=>[ramp.p[0]+ramp.d[0]*s+ramp.n[0]*w,ramp.p[1]+ramp.d[1]*s+ramp.n[1]*w];strip(e(0),e(ramp.length),ramp.top+.3,.3,.86)}
+ for(const w of [-.09,ramp.width+.09]){const e=s=>[ramp.p[0]+ramp.d[0]*s+ramp.n[0]*w,ramp.p[1]+ramp.d[1]*s+ramp.n[1]*w];strip(e(0),e(ramp.length),ramp.top+.3,ramp.base+.3,.86)}
  return {P,U,I}
 }
 // 映像面。正面から頭上へ続く幅11.1m、弧長約9mの曲面。UV は実寸のm。

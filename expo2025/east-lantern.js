@@ -50,7 +50,7 @@ function flag(group,light,y){
    }`)
  const m=new T.Mesh(g,mat);m.name='モザンビーク前の旗の両面';group.add(m)
 }
-export function eastLantern(group,light,nav,box,pipe,lit,shadow){
+export function eastLantern(group,light,nav,box,pipe,shadow){
  const y=nav.ground(x,z),steel=0x373739,dark=0x222328
  const stem=(a,b,width,k=steel)=>pipe(x,y+(a+b)/2,z,width,b-a,width,k)
  stem(0,.036,.326);stem(.036,2.68,.22);stem(2.68,4.37,.178)
@@ -68,11 +68,8 @@ export function eastLantern(group,light,nav,box,pipe,lit,shadow){
  pad(.212,5.072,-.301,.151,.288,.01,dark)
  pad(.008,4.344,-.494,.034,.036,.822)
  for(const v of [-.196,-.804])pad(.009,4.308,v,.029,.119,.023,0x808284)
- stem(5.817,5.883,.174)
- lit(x,y+5.852,z,.55,.052,.55,0xffead0)
- stem(5.881,5.966,.615);stem(5.966,5.988,.554)
+ // 笠と光る面は四角い形で ext-common-q-disc-lamp.js が描く。
  light.rig.line([x-.156,y+5.815,z],[x+.156,y+5.815,z],[15.62,11.48,6.61],11.392,.841,.971,[0,-1,0])
- flag(group,light,y)
  shadow(x,z,.231,.23,.434,0,y+.004,.267)
  // 赤白のカラーコーン。柄の切替だけ分節して、支柱と同じ描画に含める。
  const a=-.321,b=-.087

@@ -34,10 +34,24 @@ export function pass({B,P,at,mobile}){
   for(const [y0,z0,k] of [[1.402,1.38,9],[1.722,1.38,7],[F+.86,1.30,7]])for(let i=0;i<k;i++){const x=2.1+2.6*(i+.2*r())/k,w=.10+.10*r(),h=.07+.13*r();b.box(x,x+w,y0,y0+h,z0,z0+.20,M(tones[(i*3)%5],K.gloss),{cell:3,skip:'y'})}
   for(let i=0;i<7;i++)for(let j=0;j<2;j++)b.lathe([6.55+i*.10,F+.86+j*.13,2.55],[[.030,0],[.037,.12],[.034,.121]],M(0xc7d2d2,K.gloss),mobile?5:8)
   // 天板の上。白い衝立、木の盆、紙ナプキンの籠、透明な容器の代わりに形だけの箱は置かない。
-  b.box(5.62,6.50,F+y,F+y+.46,-.06,-.045,M(0xe4e8e9,K.gloss),{cell:2,skip:'y'});for(const [x,z] of [[2.5,-.22],[3.5,-.25],[4.55,-.2],[7.05,-.28]]){b.box(x-.19,x+.19,F+y,F+y+.012,z-.13,z+.13,wood(x),{cell:2,skip:'y'});for(const e of [-1,1]){b.box(x-.19,x+.19,F+y+.012,F+y+.03,z+e*.125-.006,z+e*.125+.006,wood(.4),{cell:2});b.box(x+e*.185-.006,x+e*.185+.006,F+y+.012,F+y+.03,z-.12,z+.12,wood(.7),{cell:2})}}
+  b.box(5.62,6.50,F+y,F+y+.46,-.06,-.045,M(0xe4e8e9,K.gloss),{cell:2,skip:'y'})
+  // 木盆。縁の上面は四隅で斜めに合わせ、底板と接する面は省く。
+  for(const [x,z] of [[2.5,-.22],[3.5,-.25],[4.55,-.2],[7.05,-.28]]){
+   const base=F+y,rim=base+.012,h=base+.03
+   b.box(x-.19,x+.19,base,rim,z-.13,z+.13,wood(x),{cell:2,skip:'y'})
+   for(const e of [-1,1]){
+    const X=x+e*.19,Z=z+e*.13,xi=x+e*.178,zi=z+e*.118
+    b.box(x-.19,x+.19,rim,h,Math.min(Z,zi),Math.max(Z,zi),wood(.4),{cell:2,skip:'yY'})
+    b.box(Math.min(X,xi),Math.max(X,xi),rim,h,z-.118,z+.118,wood(.7),{cell:2,skip:'yYzZ'})
+    b.quad([[x-e*.19,h,Z],[X,h,Z],[xi,h,zi],[x-e*.178,h,zi]],[0,1,0],[[0,0],[.38,0],[.368,.012],[.012,.012]],wood(.4))
+    b.quad([[X,h,Z],[X,h,z-e*.13],[xi,h,z-e*.118],[xi,h,zi]],[0,1,0],[[0,0],[.26,0],[.248,.012],[.012,.012]],wood(.7))
+   }
+  }
   b.box(6.62,6.80,F+y,F+y+.10,-.20,-.062,M(0xb98d55,K.cloth),{cell:2,skip:'y'})
   // 番号の表示と、白い角棒から下げた木の札。
-  const [v0,v1]=CALL.v,[y0,y1]=CALL.y;b.box(v0-.02,v1+.02,y0-.02,y1+.02,-.10,-.035,black,{cell:2})
+  // 受取口正面の写真で左右の縁は各々表示幅の約1/80。印刷面の位置・寸法は維持。
+  const [v0,v1]=CALL.v,[y0,y1]=CALL.y,rim=(v1-v0)/80
+  b.box(v0-rim,v1+rim,y0-rim,y1+rim,-.10,-.035,black,{cell:2})
   for(const [x0,yy,z] of [[7.98,2.44,-.52],[8.32,2.60,-1.32]]){b.box(x0,x0+.76,yy,yy+.20,z-.012,z+.012,osb(x0),{cell:1})
    b.tube([x0-.05,yy+.31,z],[x0+.81,yy+.31,z],.012,white,5);for(const x of [x0+.12,x0+.64]){b.tube([x,yy+.20,z],[x,DECK,z],.008,white,4);b.box(x-.025,x+.025,yy+.285,yy+.335,z-.025,z+.025,wood(x),{cell:1})}}
  })
@@ -52,7 +66,7 @@ export function pass({B,P,at,mobile}){
  P.print(at.left,[.306,3.02,15.66],[0,0,5.90],[0,-2.94,0],[1,0,0],WHITE,1.2)
  P.print(at.right,[19.854,3.35,5.75],[0,0,-1.60],[0,-2.40,0],[-1,0,0],WHITE,1.2)
  // 左の奥の番号表示。壁から腕で持ち出す。
- {const [q0,q1]=MONITOR.q,[y0,y1]=MONITOR.y,a=MONITOR.a;B.box(a-.035,a+.02,y0-.02,y1+.02,q0-.02,q1+.02,black,{cell:2});B.box(.30,a-.03,2.55,2.72,14.62,14.80,black,{cell:2,skip:'x'});P.print(at.waiting,[a+.022,y1,q0],[0,0,q1-q0],[0,y0-y1,0],[1,0,0],LIT(1.15))}
+ {const [q0,q1]=MONITOR.q,[y0,y1]=MONITOR.y,a=MONITOR.a,rim=(q1-q0)/80;B.box(a-.035,a+.02,y0-rim,y1+rim,q0-rim,q1+rim,black,{cell:2});B.box(.30,a-.03,2.55,2.72,14.62,14.80,black,{cell:2,skip:'x'});P.print(at.waiting,[a+.022,y1,q0],[0,0,q1-q0],[0,y0-y1,0],[1,0,0],LIT(1.15))}
 }
 // 角の給水。波板の箱の角をくり抜き、三本の細い蛇口と三つの器の盆が並ぶ。
 export function water({B,C,P,at,mobile}){

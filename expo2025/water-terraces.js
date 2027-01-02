@@ -3,10 +3,11 @@
 import * as T from './lib/three.module.min.js'
 import {vert,air,varying,shade} from './light.js'
 import {promenade,quayWalks} from './south-quay.js'
+import {quayBeds,quayBedRanges,quayStairs,bedFront,bedEdge} from './ext-quay-beds.js'
 const {from:shoreWest,to:shoreEast,wet,width:lip}=promenade
 const c=1/Math.hypot(1,.292),s=.292*c,low=.034,high=.882
 const west=-150,east=160.45,back=12.42
-const hedge=0x24242a,cap=0x38383c,stone=0xcacac8,gold=0xe9ae44
+const hedge=0x24242a,cap=0x38383c,stone=0xcacac8,gold=0xe2c8b2
 const gradient=u=>u< -7.7?.00586:u>10.8?.00384:(12.375+.00384*10.8-12.553+.00586*7.7)/18.5
 const shift=u=>u< -7.7?12.553+.00586*u:u>10.8?12.375+.00384*u:12.553-.00586*7.7+gradient(u)*(u+7.7)
 function xyz(u,v,y){
@@ -21,6 +22,8 @@ const blocks=[
   [64,148.15,high,[[64,65.5],[74.2,75.5],[84.5,85.9],[94.9,96.2],[105.3,106.6],[115.6,116.9],[126,127.3],[136.3,137.6],[146.7,148.15]]]
 ]
 const slopes=[[west,-137.86,-1,2.85],[-69.2,-56.8,1,4.65],[51.6,64,-1,4.65],[148.15,east,1,2.85]]
+// 西と東の台の両端は、階段の海側の端と折返しの坂の縁が v=7.72 でそろう。階段の幅は実写47・895・900の点字ブロック13枚（3.9m）と両端の余白から約4.7m。
+const westEdge=7.72
 const bays=[[-117.2,-108.9],[-7.8,.8],[43.1,51.6]]
 // 踏み面を作った寸法から歩行高を得る。通行判定では地面の高さ 0 と通行不可を区別する。
 let zones
@@ -112,7 +115,7 @@ export function waterTerraces(scene,light){
     transform.set(c*w-s*e,0,-s*d,p.x,dy,h,-dv,p.y,s*w+c*e,0,c*d,p.z,0,0,0,1)
     // 240～244 の敷石と 47・896 の両端の細粒舗装は、広場と同じ地面の材質へ渡す。
     // 位置、踏み面、傾斜は元の変換を使い、観覧席の箱群からは除く。
-    if(tag===3&&(a>=-38.25&&b<=33.3||b<=-147.15||a>=157.6)){
+    if(tag===3&&(a>=-38.25&&b<=33.3||b<=-147.15||a>=157.6||a>=-61.5&&b<=-56.7||a>=51.5&&b<=56.3)){
       const slab=new T.BoxGeometry().applyMatrix4(transform)
       const first=paving.length/3
       paving.push(...slab.attributes.position.array)
@@ -198,7 +201,7 @@ export function waterTerraces(scene,light){
     pole(l,.014,wet,wet+1.092,.044)
     box(l,r,-.024,.052,wet+1.091,.054,0xcdced0,1)
     box(l,r,.051,.065,wet+1.054,.019,0xd6c7ab,4)
-    for(const h of [.16,.39,.62,.85])box(l,r,.001,.024,wet+h,.018,0x383d42,1)
+    for(const h of [.16,.39,.62,.85])box(l,r,.008,.018,wet+h,.010,0x383d42,1) // 中の4本は細い線（894では約1cm以下）
   }
   for(let l=west;l<east;l+=1.92)front(l,Math.min(east,l+1.92))
   // 46-0・896-1。最前列は折返しの横を通り抜ける。外端でだけ柵を岸に返す。
@@ -208,14 +211,15 @@ export function waterTerraces(scene,light){
     if(stop===b)pole(stop,.014,wet,wet+1.092,.044)
     for(const v of [1.19,lip])pole(stop,v,wet,wet+1.092,.044)
     box(stop-.038,stop+.038,.052,lip,wet+1.091,.054,0xcdced0,1)
-    for(const h of [.16,.39,.62,.85])box(stop-.012,stop+.012,.024,lip,wet+h,.018,0x383d42,1)
+    for(const h of [.16,.39,.62,.85])box(stop-.005,stop+.005,.024,lip,wet+h,.010,0x383d42,1)
     block(stop,end,0,lip)
   }
   for(const u of [west,east]){
     rail(u,2.36,wet,u,4.39,wet+(low-wet)/3,1,false)
     rail(u,4.39,wet+(low-wet)/3,u,6.41,low,1,false)
-    rail(u,6.41,low,u,8.4,low,1,false)
-    block(u,u,2.36,8.4)
+    // 坂の入口が広場へ開く（47、895）。
+    rail(u,6.05,low,u,6.41,low,1,false)
+    block(u,u,2.36,6.3)
   }
   // 47-2・895-1。上通路はマーケットプレイス前の舗装と同じ高さ。
   const pt=([x,z,h])=>new T.Vector3(x,h,z)
@@ -232,7 +236,8 @@ export function waterTerraces(scene,light){
   // 座面の両端を丸め、下の空間を残す。印字や仮設のコーンは描かない。
   for(const u of [-175.53,-171.43,-167.33,-163.24,-159.14,168.38,172.74,177.11,181.47,185.84]){
     const v=u<0?8.97:8.93-(u-168.38)*.003,l=v-.277,r=v+.277
-    const seat=(a,b,y,h,dy=0)=>box(u+a,u+b,l,r,y,h,0xebeae6,6,dy)
+    // 46-0・47-0。無地の白。6は護岸の石の濃淡で縞に見えるため使わない。
+    const seat=(a,b,y,h,dy=0)=>box(u+a,u+b,l,r,y,h,0xd9e4ee,7,dy)
     seat(-.92,.92,.425,.06)
     for(const d of [-1,1]){
       const a=d<0?-.99:.92
@@ -291,31 +296,46 @@ export function waterTerraces(scene,light){
 
   // 西端、西側、東側、東端は三列の折返し。上下の踊り場に向かって開口を左右反転する。
   for(const [a,b,up,width] of slopes){
-    const l=a+1.82,r=b-1.82,step=(low-wet)/3
+    const l=a+1.82,r=b-1.82,step=(low-wet)/3,end=westEdge,lane=(end-lip)/3
     for(let k=0;k<3;k++){
-      const v=lip+2*k,fromLeft=(k===1?-up:up)===1
+      const v=lip+lane*k,fromLeft=(k===1?-up:up)===1
       const h=wet+(k+(fromLeft?0:1))*step,t=wet+(k+(fromLeft?1:0))*step
-      floor(a,l,v,v+2,h)
-      floor(l,r,v,v+2,h,t-h)
-      floor(r,b,v,v+2,t)
+      floor(a,l,v,v+lane,h)
+      floor(l,r,v,v+lane,h,t-h)
+      floor(r,b,v,v+lane,t)
       if(k===0){
         if(fromLeft)rail(l,v,wet,b,v,wet,2)
         else rail(a,v,wet,r,v,wet,2)
       }
       if(k!==2){
-        rail(l,v+2,h,r,v+2,t,2)
+        rail(l,v+lane,h,r,v+lane,t,2)
         const p=fromLeft?a:b
-        rail(p,v+2,fromLeft?h:t,fromLeft?l:r,v+2,fromLeft?h:t,2)
+        rail(p,v+lane,fromLeft?h:t,fromLeft?l:r,v+lane,fromLeft?h:t,2)
       }
       if(k===2){
-        if(fromLeft)rail(a,8.4,high,r,8.4,high)
-        else rail(l,8.4,high,b,8.4,high)
+        if(fromLeft)rail(a,end,high,b-width,end,high)
+        else rail(a+width,end,high,b,end,high)
+      }
+    }
+    {
+      const q=up===1?r+.3:l-.3,p=a===west?-147.7:b===east?159.05:up===1?-60.85:55.3
+      warning(q-.15,q+.15,6.25,7.45,low)
+      warning(p-.15,p+.15,12.95,14.45,low)
+      // 広場の誘導の帯の端（X-203.8、Z140.0）から坂の足元へ折れてつながる（895）。
+      if(a===west){
+        warning(-149.5,-148.95,13.75,14.35,low)
+        warning(-148.95,-147.86,13.75,14.05,low)
+      }else if(b===east){
+        // 広場の誘導の帯の端（X93.1、Z224.9）から坂の足元へ（47、空中写真）。
+        for(const [u,v,s,t,y] of [[159.3,17.05,159.47,15.35,.004],[159.47,15.35,159.54,14.65,.013],[159.54,14.65,159.6,13.9,.021]])bar(u,v,y,s,t,y,.3,gold,7)
+        warning(159.2,159.75,13.75,14.05,low-.012)
       }
     }
     const lo=up===1?b-width:a,hi=up===1?b:a+width
     for(const u of [a,b]){
-      block(u,u,2.52,8.4)
+      // 両端の通行止めは上の手すりの所で済み。開いた入口に見えない壁を残さない。
       if(u!==west&&u!==east){
+        block(u,u,2.52,8.4)
         for(let j=0;j<5;j++){
           const v=lip+1.2*j,base=wet+(j+1)*(high-wet)/5
           bar(u,v,base+.65,u,v+1.2,base+.65+(high-wet)/5,.042)
@@ -324,31 +344,42 @@ export function waterTerraces(scene,light){
       }
     }
     for(const u of [lo,hi]){
-      if(u!==west&&u!==east)rail(u,8.4,high,u,(u===a||u===b)?back:9.47,high)
+      if(u!==west&&u!==east&&(u===a||u===b))rail(u,8.4,high,u,back,high)
     }
   }
   // 陸側の通り。側壁の内側だけ横階段でつなぎ、階段の下を天端まで埋めない。
-  const cross=[[-147.65,1],[-61.65,-1],[-38.88,-1],[33.85,1,5],[56.4,1],[157.96,-1]]
+  const cross=[[-147.65,1,5,westEdge],[-61.65,-1,5,westEdge],[-38.88,-1],[33.85,1,5],[56.4,1,5,westEdge],[157.96,-1,5,westEdge]]
   // 244-4。東は5段、最初の段鼻 u=33.10。下の横列が坂下の警告列と並ぶ。
-  for(const [m,sign,count=6] of cross){
-    const l=9.47,r=12.42,step=.30
+  for(const [m,sign,count=6,l=9.47] of cross){
+    const r=12.42,step=.30,wide=l<9
     const u=m-sign*step*count/2,t=m+sign*step*count/2
     for(let j=0;j<count;j++){
       const p=u+(j+.5)*step*sign,y=low+(j+1)*(high-low)/count
       floor(p-step/2,p+step/2,l,r,y)
-      box(p-sign*.117-.019,p-sign*.117+.019,l+.08,r-.08,y+.004,.004,0x908e8d,1)
-      for(const v of [l,r]){
+      if(!wide)box(p-sign*.117-.019,p-sign*.117+.019,l+.08,r-.08,y+.004,.004,0x908e8d,1)
+      if(wide){
+        // 端に立ち上がりは無く、段の小口がそのまま見える。一段目と最上段の中央に、埋め込みの足元灯。
+        if(j===0||j===count-1){
+          const q=p-sign*(step/2+.004),v=(l+r)/2
+          box(q-.004,q+.004,v-.125,v+.125,y-.045,.075,0x9c8468,1)
+          box(q-.0065,q+.0065,v-.095,v+.095,y-.069,.027,0xd6c7ab,4)
+        }
+      }else for(const v of [l,r]){
         box(p-step/2,p+step/2,v-.058,v+.058,y+.031,1.37,stone,0)
       }
     }
-    for(const v of [l,r]){
+    for(const v of wide?[l+.03,r+.03]:[l,r]){
       rail(u,v,low,t,v,high,2)
       rail(u-sign*.294,v,low,u,v,low,2)
       rail(t,v,high,t+sign*.39,v,high,2)
     }
     for(const [p,y] of [[u-.49*sign,low],[t+.49*sign,high]]){
       // 240-1。階段下の5枚は坂前の横列とは別。上下の横列はつながらない。
-      if(count===5||m===-38.88&&y===low){
+      if(wide){
+        // 895・900: 点字ブロックは13枚で3.9m。下は最初の蹴上げから0.45m手前、上は最後の蹴上げから0.44m奥。
+        const q=y===low?u-.45*sign:t+.14*sign,mid=(l+r)/2
+        warning(q-.15,q+.15,mid-1.95,mid+1.95,y)
+      }else if(count===5||m===-38.88&&y===low){
         const mid=count===5?(y===low?32.61:34.80):-37.755
         const start=shift(mid)-(count===5?1.81:1.615)
         box(mid-.15,mid+.15,start,start+1.50,y+.004,.004,0xecab7f,2)
@@ -363,7 +394,13 @@ export function waterTerraces(scene,light){
   }
   function top(a,b,y){
     const tag=y===low?3:0,color=y===low?0x99999c:0xc6c6c3
-    floor(a,b,8.4,9.47,y,0,0,color,tag)
+    const run=[]
+    for(const c of cross)if(c[3]){const m=c[0],half=c[2]*.15;if(m+half>a&&m-half<b)run.push([Math.max(a,m-half),Math.min(b,m+half)])}
+    // 階段が海側の縁まで広がる所は、歩廊も階段の両側だけに敷く。
+    let from=a
+    const lane=(p,q)=>floor(p,q,slopes.some(s=>p>=s[0]-.001&&q<=s[1]+.001)?westEdge:8.4,9.47,y,0,0,color,tag)
+    for(const [p,q] of run){lane(from,p);from=q}
+    lane(from,b)
     for(const [m,,count=6] of cross){
       const half=count*.15
       if(m+half<=a||m-half>=b)continue
@@ -417,15 +454,24 @@ export function waterTerraces(scene,light){
     warning(l+.08,r-.08,back+n*.387+.26,back+n*.387+.56,.001)
   }
   ramp(-147.15,-129,low,high)
-  stairs(-129,-80.3)
+  for(const [l,r] of quayStairs)stairs(l,r)
+  for(const [l,r] of quayBedRanges){
+    // 端の芝の斜面の上だけ手すり。中ほどは植え込みが台へ張り出す。
+    rail(l,back,high,l+bedEdge-.5,back,high)
+    rail(r-bedEdge+.5,back,high,r,back,high)
+    block(l,r,back,back+6*.387)
+    block(l+bedEdge,r-bedEdge,bedFront,back)
+  }
+  quayBeds(scene,light,xyz,back,high,low)
   ramp(-80.3,-61.45,high,low)
   ramp(-56.8,-38.25,high,low)
   ramp(33.3,51.6,low,high)
-  ramp(56.25,74.9,low,high)
-  stairs(74.9,138.25)
-  ramp(138.25,157.6,high,low)
+  // 坂の口は、横階段の足元とほぼ同じ線にそろう（47、空中写真）。
+  ramp(55.9,74.9,low,high)
+  // 東の階段と植え込みは上でまとめて作った。
+  ramp(138.25,158.3,high,low)
   // 既存地盤との取合いは広場からすり付ける。
-  for(const [a,b] of [[west,-147.15],[-61.45,-56.8],[-38.25,33.3],[51.6,56.25],[157.6,east]])
+  for(const [a,b] of [[west,-147.15],[-61.45,-56.8],[-38.25,33.3],[51.6,55.9],[158.3,east]])
     floor(a,b,back,15.24,low,0,-.029,0x99999c,3)
 
   // 車いす区画の橙色の標示と可動の伴走者席。個々の座板の位置は撮影時の近似。
@@ -502,6 +548,12 @@ function terraceMaterial(light){
       float f=max(footprint,.0001);
       return (1.-smoothstep(max(0.,width-f),width+f,abs(fract(v+.5)-.5)))*min(1.,width/f);
     }
+    // 向きも間隔もそろわない濃淡。三角関数の積み重ねは、近くで布の織り目のような格子に見える。
+    float slabSpot(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+23.71);return fract((p.x+p.y)*p.x*17.3);}
+    float slabNoise(vec2 p){
+      vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(slabSpot(i),slabSpot(i+vec2(1.,0.)),f.x),mix(slabSpot(i+vec2(0.,1.)),slabSpot(i+vec2(1.,1.)),f.x),f.y);
+    }
     void main(){
       if(P.y<captureFloor)discard;
       vec3 n=normalize(toolNormal),base=col;
@@ -512,11 +564,15 @@ function terraceMaterial(light){
       float u=shore.x,v=shore.y;
       vec2 span=fwidth(shore);
       float pixel=max(length(span),fwidth(P.y)),close=1.-smoothstep(.025,.12,pixel);
-      float pat=sat(0.42+.29*sin(u*175.+v*59.)+.25*sin(v*111.+P.y*168.-u*18.));
+      vec2 slab=vec2(u,v+P.y*1.37);
+      // 鏝でならした跡のゆるい濃淡と、細かい骨材の粒。協会の360度実写 898-0、900-1。
+      vec2 sweep=slab+.35*vec2(slabNoise(slab*1.9),slabNoise(slab.yx*1.7+9.3));
+      float trowel=.62*slabNoise(sweep*vec2(1.15,2.1))+.38*slabNoise(sweep*vec2(4.7,7.9)+31.);
+      float pat=sat(.44+.62*(slabNoise(slab*63.)-.5)+.45*(slabNoise(slab.yx*137.+5.)-.5));
       if(face<.5){
         float gap=cutLine((u+.1)/3.6,.002,span.x/3.6);
         if(v<2.396)gap+=cutLine((v+.026)/1.2,.005,span.y/1.2);
-        base*=.94-.21*gap+.035*(pat-.44)*close;
+        base*=.94-.21*gap+.05*(trowel-.5)+.045*(pat-.44)*close;
         if(v>2.36&&v<8.36&&n.y>.95)
           base*=.82+.18*smoothstep(.0,.14,1.2-mod(v+.005,1.2));
         if(n.y<.1){
@@ -538,6 +594,9 @@ function terraceMaterial(light){
         float grain=v*120.+sin(u*24.+15.*P.y)+.47*sin(u*8.+P.y*62.);
         base*=1.+.054*close*(sin(grain*2.25)+cos(grain*.9));
       }else if(abs(face-6.)<.5)base*=1.+(pat-.5)*close;
+      // 協会の360度実写 49-0〜4・898-0〜4。昼のコンクリートは広場の舗装と同じ無彩色に見える。
+      // 日光の暖色で茶色に寄る分だけを、舗装の walkFine と同じ向きに弱く補う。明るさと夜は変えない。
+      if(face<.5||abs(face-3.)<.5||abs(face-6.)<.5)base*=mix(vec3(.97,1.045,1.13),vec3(1.),power);
       vec3 sky=mix(vec3(.413,.425,.433),vec3(.625,.637,.652),upward);
       vec3 key=mix(vec3(.602,.576,.554),vec3(.93,.422,.221),dusk);
       vec3 result=base*mix(sky+key*direct,vec3(.144,.148,.173)*(.55+.45*upward),power);

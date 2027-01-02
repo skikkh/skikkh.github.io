@@ -2,6 +2,7 @@
 // 遠景 2-1-0 の42〜47・50〜63を外し、四面を同じ寸法の部材で作る。裏の近景は market-bays.js。
 // 印刷は現地写真の輪郭を線図で描き、写真・書体は配信しない。
 import * as T from './lib/three.module.min.js'
+import {record,within,outline} from './ext-l-ink.js'
 import {air,vert,varying} from './light.js'
 import {hira,kura,seal,emblem} from './kura-visit-mark.js'
 import {kuraVisit,kuraWay} from './kura-visit.js'
@@ -14,13 +15,12 @@ const print=[-2.36,2.36,2.28,5.76]
 const mural=(x,y)=>{const t=(y-95)/420,w=1+.283*t;return [(x-491.5)*.00849/w,(5.68-2.639*t)/w]}
 function paint(){
  const c=document.createElement('canvas');c.width=1024;c.height=1280
- const g=c.getContext('2d')
+ const g=record(c)
  g.fillStyle='#f3eee9';g.fillRect(0,0,1024,1280)
  // 中央の暖簾。布は幅1.29m×高さ1.51m。標章の幅は布の約72%、上端から約15%。
  g.save();g.scale(512/1.29,512/1.51);g.translate(.175,.235);g.scale(.94/690,.94/690);g.translate(-18,-14)
- const outline=groups=>{g.beginPath();for(const q of groups)for(const l of q){for(let i=0;i<l.length;i+=2)i?g.lineTo(l[i],l[i+1]):g.moveTo(l[0],l[1]);g.closePath()}}
- outline([...hira,...kura]);g.fillStyle='#15161c';g.fill('evenodd')
- outline(seal);g.fillStyle='#b32b36';g.fill('evenodd')
+ const mark=(groups,color)=>{for(const q of groups)outline(g,q.map(l=>'M'+l.join(' ')+'Z').join(''),color)}
+ mark([...hira,...kura],'#15161c');mark(seal,'#b32b36')
  g.restore()
  // 裏の消火栓の札。写真で読めた「屋外消火栓」。
  g.fillStyle='#c9202c';g.fillRect(520,8,252,86);g.fillStyle='#fff';g.font='700 46px "Hiragino Sans","Noto Sans JP",sans-serif';g.textAlign='center';g.fillText('屋外消火栓',646,68,236)
@@ -52,7 +52,7 @@ function paint(){
  fill(oval(494,322,292,88),'#eeeeec');fill(oval(494,316,290,80),'#f8f8f6')
  line(oval(491,321,266,64),'#36599a',6);line(oval(491,321,266,64),'rgba(90,122,184,.35)',11)
  const badge=(x,y,w,turn,press,al)=>{const [a,b]=at(x,y),k=w*(at(x+50,y)[0]-at(x-50,y)[0])/100/684
-  for(let i=0;i<9;i++){g.save();g.translate(a+(i%3-1)*3,b+((i/3|0)-1)*2.4);g.rotate(turn);g.scale(k,k*press);g.translate(-360,-200);outline(hira);g.fillStyle=`rgba(46,84,160,${al})`;g.fill('evenodd');g.restore()}}
+  g.save();g.translate(a,b);g.rotate(turn);g.scale(k,k*press);g.translate(-360,-200);mark(hira,`rgba(46,84,160,${(1-(1-al)**9).toFixed(2)})`);g.restore()}
  badge(304,293,54,-.62,.72,.15);badge(668,300,66,2.5,.74,.15);badge(476,383,74,3.14,.3,.13)
  fill(oval(482,347,138,33),'#1b274e')
  g.save();g.clip(oval(482,347,138,33))
@@ -217,9 +217,9 @@ export function kuraFront(meshes,light,near=true){
   s.face('left')
   s.logo(8.78,3.315,.9,.045)
   box(11,6.75,7.75,2.0,2.63,0,.03);box(4,6.79,7.71,2.04,2.59,.02,.045);for(const x of [6.83,7.27])wall(3,x,x+.4,2.08,2.55,.05)
-  for(const x of [-8.5,-7.2,-6.6,-5.9]){box(11,x-.14,x+.14,4.08,4.33,0,.24);wall(2,x-.11,x+.11,4.1,4.28,.243)}
-  for(const x of [-5,-4.3]){s.tube(11,x,-.02,4.05,.13,.2);box(11,x-.13,x+.13,3.93,4.19,0,.33)}
-  for(let i=0;i<6;i++){const x=-10.2+i*.22;s.tube(11,x,-.02,3.7,.035,.1,6);box(11,x-.035,x+.035,3.63,3.7,0,.13)}
+  for(const x of [-8.1,-6.96,-5.83,-4.95,-2.9,-2.07,-1.3,-.7,-.2,.36,1.3]){box(11,x-.14,x+.14,4.08,4.33,0,.24);wall(2,x-.11,x+.11,4.1,4.28,.243)}
+  for(const x of [-4.22,-3.3]){s.tube(11,x,-.02,4.05,.13,.2);box(11,x-.13,x+.13,3.93,4.19,0,.33)}
+  for(let i=0;i<6;i++){const x=-9.5+i*.18;s.tube(11,x,-.02,3.7,.035,.1,6);box(11,x-.035,x+.035,3.63,3.7,0,.13)}
   // 裏の軒の上の立体標章と、腰壁の QR 状の菱
   s.face('rear')
   s.logo(1.235,6.02,1.2,.05,eave-back+.004)
@@ -242,6 +242,17 @@ export function kuraFront(meshes,light,near=true){
  s.face('front');box(2,-half-.09,half+.09,7.135,7.278,-.02,.09)
  for(const side of ['right','left']){s.face(side);const q=side==='right'?[-F,eave]:[-eave,F];box(2,...q,7.135,7.278,-.02,.09)}
  s.face('rear');box(2,-half-.09,half+.09,7.135,7.278,eave-back-.02,eave-back+.09)
+ // 屋根は胸壁の内側で一段低い白い折板。空撮（ntJaWlwyQ14 の155秒）で、低い山が長手に並ぶ。
+ s.face('front')
+ {
+  const [x0,x1,w0,w1]=[-half+.22,half-.22,-F-eave+.22,-.22],flat=(a,b,c,d,y)=>polygon(0,[[a,y,c],[b,y,c],[b,y,d],[a,y,d]])
+  flat(x0,x1,w0,w1,6.62)
+  flat(-half,half,w1,0,top);flat(-half,half,-F-eave,w0,top);flat(-half,x0,w0,w1,top);flat(x1,half,w0,w1,top)
+  for(const w of [w0,w1])wall(0,x0,x1,6.62,top,w)
+  for(const x of [x0,x1])polygon(0,[[x,6.62,w0],[x,6.62,w1],[x,top,w1],[x,top,w0]])
+  const n=near?40:20
+  for(let i=1;i<n;i++){const w=w0+(w1-w0)*i/n;for(const e of [-.05,.05])wall(0,x0,x1,6.62,6.70,w+e);flat(x0,x1,w-.05,w+.05,6.70)}
+ }
  // ---- 戸口。庇、暖簾、方立は残し、閉じた硝子戸だけ別の物体にする ----
  s.face('front')
  box(0,l-.185,r+.185,3.021,3.101,-.003,1.4235)
@@ -343,6 +354,7 @@ export function kuraFront(meshes,light,near=true){
   }
   gl_FragColor=vec4(haze(c,P),1.);
  }`})
+ within(mat,'printMap',tex.image,{flip:false})
  function release(){
   mat.removeEventListener('dispose',release)
   if(!--page.users){tex.dispose();prints.delete(light)}
@@ -354,6 +366,12 @@ export function kuraFront(meshes,light,near=true){
   m.position.set(-728.809,0,-524.317);m.rotation.y=Math.atan2(.83148003,.55555464)
   meshes.push(m)
   return m
+ }
+ for(let i=0;i<a.length;i+=3){
+  // 元の平らな屋根の面。
+  let flat=true
+  for(let j=i;j<i+3;j++){const x=p.getX(a[j])+728.809,z=p.getZ(a[j])+524.317;flat&&=p.getY(a[j])>7&&Math.abs(.55555464*x-.83148003*z)<20.6&&Math.abs(.83148003*x+.55555464*z)<11.4}
+  if(flat)old.push(i/3)
  }
  for(const f of old)a[f*3+1]=a[f*3+2]=a[f*3]
  g.index.needsUpdate=true

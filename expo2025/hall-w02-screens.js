@@ -391,8 +391,10 @@ void main(){
   vec3 A=texture2D(atlas,(vec2(mod(a,4.),floor(a/4.))+z+wob)/vec2(4.,2.)).rgb,B=texture2D(atlas,(vec2(mod(b,4.),floor(b/4.))+z+wob)/vec2(4.,2.)).rgb;
   float brush=fbm(q*vec2(7.,12.)+id*5.)*1.05;c=mix(A,B,smoothstep(brush-.06,brush+.06,smoothstep(.70,1.,f)));
   c*=1.02+.07*(n2(q*vec2(260.,420.))-.5);
- }else if(k==6.){ // 軽食の献立画面。淡い水色の地だけを確認でき、品名と写真は描かない。
+ }else if(k==6.){ // 軽食の献立画面。淡い水色の地だけを確認でき、読めない画面には品名を描かない。
   c=mix(vec3(.40,.74,.80),vec3(.60,.88,.91),q.y)*(.94+.06*smoothstep(0.,.08,min(q.x,1.-q.x)));
+ }else if(k==7.){ // 読めた献立。K.y は明るさ
+  c=texture2D(atlas,q).rgb*K.y;
  }else{ // 透明表示器の蝶と金の粒
   al=.10;c=vec3(.05,.055,.06);
   for(int i=0;i<5;i++){float j=float(i);vec2 o=vec2(.5+.40*sin(clock*(.13+.03*j)+j*2.1),.55+.33*sin(clock*(.19+.02*j)+j*1.3));vec2 d=(q-o)*vec2(1.77,1.)*7.5;

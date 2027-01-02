@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 import {buildVenueNormals} from './normal-fast.js'
 import {printedPanel} from './panel-print.js'
 // 東は2列と曲線、西は4列と横断路2本。旗順と数値の根拠・未確定区間は統合.mdを参照。
@@ -36,6 +37,10 @@ export function draw(c,code,x,y,w,h){
  c.beginPath();c.rect(0,0,w,h);c.clip()
  if(code==='rcrc'||code==='istc'||code==='isa'||code==='iter'){
    institution(c,code,w,h)
+ }else if(code==='ch-square'){
+   // スイスの国旗は正方形。4:3の原図を縮めると十字がつぶれるので、比率（十字の長さ20/32、太さ6/32）から描く。
+   c.fillStyle='#f00';c.fillRect(0,0,w,h);c.fillStyle='#fff'
+   c.fillRect(w*6/32,h*13/32,w*20/32,h*6/32);c.fillRect(w*13/32,h*6/32,w*6/32,h*20/32)
  }else if(code==='jp'||code==='bie'){
    c.fillStyle='#fff';c.fillRect(0,0,w,h)
    if(code==='jp'){
@@ -90,7 +95,7 @@ export function draw(c,code,x,y,w,h){
 function flagPrint(){
  const canvas=document.createElement('canvas')
  canvas.width=width;canvas.height=height
- const c=canvas.getContext('2d')
+ const c=pen2d(canvas)
  flagOrder.forEach((code,i)=>{
    if(code.startsWith('?'))return
    const [x,y]=cell(i)

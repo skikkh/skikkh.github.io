@@ -20,7 +20,7 @@ export const site={
   R:frame(95.08,-234.85,18.7)    // テラスのテント
 }
 // 材種と区画。塗装の面だけは区画の照明で陰影が決まる。
-export const M={paint:0,deck:1,turf:2,guide:3,carpet:4,metal:5,sheet:6,lamp:7,cloth:8,wall:9,sign:10,blind:11,mural:12,reed:13}
+export const M={paint:0,deck:1,turf:2,guide:3,carpet:4,metal:5,sheet:6,lamp:7,cloth:8,wall:9,sign:10,blind:11,mural:12,reed:13,film:14,gel:15}
 export const Z={open:0,tent:1,lounge:2,studio:3,rest:4}
 
 export function assembly(){
@@ -182,7 +182,7 @@ void daylight(vec3 n,int zone,float late,out vec3 noon,out vec3 dark){
 `
 export function finish(light){
   return new T.ShaderMaterial({
-    name:'C06 部材',uniforms:{...light.uniforms},vertexShader:vert,vertexColors:true,side:T.DoubleSide,
+    name:'C06 部材',uniforms:{...light.uniforms},vertexShader:floorVert,vertexColors:true,side:T.DoubleSide,
     fragmentShader:varying+air+shade+hallLight+`
 void main(){
   if(P.y<captureFloor)discard;
@@ -253,6 +253,19 @@ void main(){
     base=mix(base,vec3(.095,.355,.71),1.-smoothstep(-e,e,max(plate.x,plate.y)));
     base*=1.-.22*seam((w.x-.90)/.91,.004);
   }
+  else if(kind==14){
+    // 太陽電池のフィルム。横に細い白線、縦に区切り線。裏からの光が少し抜ける。
+    float line=max(seam(P.y/.030,.045),.8*seam((q.x+q.y)/.115,.018));
+    base=mix(base,vec3(.72,.76,.76),.40*line);
+    extra=(base*.16+vec3(.10,.12,.15)*pow(1.-sat(dot(n,v)),3.))*(1.-.9*late);
+  }else if(kind==15){
+    // 色を刷ったつやのある半透明の板。
+    // 斜めに流れる色の筋。
+    float run=P.y*13.+(q.x+q.y)*9.;
+    base=mix(base,base.gbr,.34*smoothstep(.45,.95,grit(vec2(floor(run),3.))));
+    base*=.84+.30*grit(vec2(floor(run*1.7),7.));
+    extra=(base*.30+vec3(.14,.16,.19)*pow(1.-sat(dot(n,v)),3.))*(1.-.9*late);
+  }
   vec3 noon,dark;
   daylight(n,zone,late,noon,dark);
   vec3 result=base*mix(noon,dark,late)+extra;
@@ -297,6 +310,9 @@ void main(){
 }`})
 }
 // 掲示の面。色の頂点値は R に区画、G に自発光の割合、B に明度を入れる。
+// 会場の地面は大きな三角形なので、人の目の高さで奥行きがずれ、2cm上の人工芝が負けて消えていた。
+// 床に寝た面だけ、見える位置は変えずに奥行きを約3cm分だけ手前にする。
+const floorVert=vert.replace(/\}\s*$/,'  if(position.y<.06&&toolNormal.y>.9)gl_Position.z-=.007;\n}')
 export function printed(light,sheet){
   return new T.ShaderMaterial({
     name:'C06 掲示',uniforms:{...light.uniforms,sheet:{value:sheet}},vertexShader:vert,vertexColors:true,side:T.DoubleSide,

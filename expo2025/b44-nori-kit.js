@@ -1,4 +1,6 @@
 // のり結びの店内を1枚の不透明面・1枚の硝子・1枚の印刷面にまとめる部品。座標は b44-nori-plan.js の a（右）・y・q（店内方向）。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {X0,Z0,dx,dz,toWorld,leaf as slide,tables,chairs,chairBox,ceiling,wall} from './b44-nori-plan.js'
@@ -93,7 +95,7 @@ export function kit(mobile){
  const edge=mobile?1024:2048
  function pack(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=edge
-  const c=canvas.getContext('2d'),scale=edge/2048;let line=[{x:0,y:0,w:2048}],used=0
+  const c=pen(canvas.getContext('2d'),letters),scale=edge/2048;let line=[{x:0,y:0,w:2048}],used=0
   for(const r of [...prints].sort((a,b)=>b.h*b.k-a.h*a.k||b.w*b.k-a.w*a.k)){
    const w=ceil(r.w*r.k)+6,h=ceil(r.h*r.k)+6;let best=null
    for(let i=0;i<line.length;i++){

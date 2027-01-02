@@ -63,8 +63,8 @@ export function decking(b,gravel){
   const ring=(r,n=30)=>Array.from({length:n},(_,i)=>{const a=i/n*Math.PI*2;return [lounge.u+Math.cos(a)*r,lounge.v+Math.sin(a)*r]})
   b.deck(ring(3.66,48),0,BLOOM-.006,sheet,side,[ring(3.3).reverse()])
   // 粒の見える樹脂舗装。
-  gravel.face([[18.6,GROUND,10.9],[31.72,GROUND,11.35],[31.72,GROUND,14.95],[18.6,GROUND,14.95]],0x8a8277)
-  gravel.face([[3.4,GROUND,12.9],[10.8,GROUND,12.4],[10.8,GROUND,15.4],[3.4,GROUND,15.4]],0x8a8277)
+  gravel.face([[18.6,GROUND,10.9],[31.72,GROUND,11.35],[31.72,GROUND,13.9],[18.6,GROUND,13.9]],0x8a8277)
+  gravel.face([[7.0,GROUND,11.9],[14.6,GROUND,11.4],[14.6,GROUND,13.9],[7.0,GROUND,13.9]],0x8a8277)
   // 熱室脇の低い手すり枠。
   const [p,q]=[[20.33,9.76],[19.35,10.16]]
   for(const o of [p,q])b.bar([o[0],DECK-.02,o[1]],[o[0],DECK+1.28,o[1]],.05,.05,0xeceae4)

@@ -17,7 +17,7 @@ function westDesk(scene,light,ground){
     [1.28,2.55,3.66,4.78,5.99,7.04,8.26]
   ]
   // 端の壁は庇の先より内側に立つ（左0.45m、右0.31m）。
-  const west0=-28.05,east0=8.67,brick=0x5f5f62,eave=0x6c6d71
+  const west0=-28.05,east0=8.67,brick=0x4e505a,eave=0x595c68
   let start=west0
   for(const arr of bays){
     const a=arr[0],b=arr.at(-1)
@@ -68,12 +68,11 @@ export const eastGate={far:null}
 export const eastBack={far:[]}
 function eastDesk(scene,light,ground){
   const kit=workbench(scene,light,'東ゲート西棟 E41',504,-207,58,ground)
-  // 南東の面（チケットエラー改札室）。East-005 から平均0.05°で解いた。南の角から19.5mまでが引込みのある壁で、その先は写っておらず元の1枚の面を保つ。
+  // 南東の面（チケットエラー改札室）。East-005 から平均0.05°で解いた。引込みのある壁が駅側の端まで続く。南の角から21.4〜28.3mはアクセシビリティセンターの入口（ext-w-access-entry.js）。
   const {front}=elevation(kit,{pos:(u,d)=>east.pos(d,u)}),e=36.24
-  for(const [a,b,y]of [[16.74,e-13.24,null],[e-13.24,e-2.5,2.66],[e-2.5,e-.46,null]])front(a,b,18.13,y,2.98,0x57545a,.12)
-  front(16.74,e,18.44,2.96,4.41,0x656369,.44);front(16.74,e+.02,18.635,4.39,4.44,0x494747,.07,'鋼板');front(16.74,e,18.645,2.945,2.985,0x39373a,.04,'鋼板')
-  front(16.68,16.74,18.42,null,2.98,0x57545a,.5);front(-37.1,16.7,18.6,null,4.41,0x57545a,.08)
-  front(e-13.24,e-2.5,18.16,.1,2.66,0xa09486,.03,'窓口')
+  for(const [a,b,y]of [[-37.1,e-28.28,null],[e-28.28,e-21.44,2.66],[e-21.44,e-13.24,null],[e-13.24,e-2.5,2.66],[e-2.5,e-.46,null]])front(a,b,18.13,y,2.98,0x57545a,.12)
+  front(-37.1,e,18.44,2.96,4.41,0x656369,.44);front(-37.1,e+.02,18.635,4.39,4.44,0x494747,.07,'鋼板');front(-37.1,e,18.645,2.945,2.985,0x39373a,.04,'鋼板')
+  front(e-13.24,e-2.5,18.16,.1,2.66,0xa09486,.03,'窓口');front(e-28.28,e-21.44,18.16,.1,2.66,0x6f7271,.03,'窓口')
   // 反対側の実測縦面。およそ 23 cm の引込みがあるため枠を別にする。
   const rear=workbench(scene,light,'東ゲート西棟 E41 裏',504,-207,58,ground),back=elevation(rear,{pos:(u,d)=>east.pos(d,u)})
   back.windowrow(25.2,28.12,-18.865,2,.072,2.33,-1)
@@ -114,12 +113,9 @@ export const familyCentres=[
    },
    // 南西の1枚の面と、そこに貼られていた仮の窓枠を外す。
    replaces(x,y,z){const [d,u]=east.uv(x,z);return y<5.3&&(Math.abs(u-36.24)<.04&&d> -18.95&&d<18.75||Math.abs(d-18.665)<.05&&u> -37.2&&u<36.4)},
-   // 南東の面は、角から19.5mより先の仮の窓（長方形の2枚組）だけを残して外す。
+   // 南東の面は、仮の壁と仮の窓を端まで外す。
    vertical(pos,...tri){
-     const q=tri.map(i=>{const [d,u]=east.uv(pos.getX(i),pos.getZ(i));return [d,u,pos.getY(i)]})
-     if(q.every(p=>Math.abs(p[1]-36.24)<.04))return true
-     if(!q.every(p=>Math.abs(p[0]-18.665)<.05))return false
-     const same=k=>q.some((p,i)=>Math.abs(p[k]-q[(i+1)%3][k])<.006),w=q.map(p=>p[1])
-     return !(same(1)&&same(2)&&Math.max(...w)<16&&Math.max(...w)-Math.min(...w)<8)
+     const q=tri.map(i=>east.uv(pos.getX(i),pos.getZ(i)))
+     return q.every(p=>Math.abs(p[1]-36.24)<.04)||q.every(p=>Math.abs(p[0]-18.665)<.05)
    }}
 ]

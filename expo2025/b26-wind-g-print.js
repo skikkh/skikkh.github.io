@@ -1,5 +1,7 @@
 // G棟2店の文字と表示面。会期中の写真で読めた文字だけを組み、読めない文は行の濃淡に留める。
 // 写真・人物・料理の絵・祭り絵の図柄は写さず、皿の位置と色だけを置く。切文字は黒地に白で描き、材質側で色と光を与える。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 const W=2048,H=1536
@@ -14,7 +16,7 @@ function words(g,s,x,y,size,to,color,font=latin,weight=500,align=0){
 const fill=(g,c,x,y,w,h,r=0)=>{g.fillStyle=c;if(!r){g.fillRect(x,y,w,h);return}g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
 const disc=(g,x,y,r,c,s=1)=>{g.beginPath();g.ellipse(x,y,r,r*s,0,0,2*PI);g.fillStyle=c;g.fill()}
 const poly=(g,c,p)=>{g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.closePath();g.fillStyle=c;g.fill()}
-function rows(g,x,y,w,n,step,h,c){for(let i=0;i<n;i++)fill(g,c,x,y+i*step,w*(i===n-1?.62:1-.05*(i%3)),h)}
+function rows(g,x,y,w,n,step,h,c){/* 読めない行。文字に見せかけないため描かない（未確認） */}
 function shade(g,x,y,w,h,list,down=true){const s=g.createLinearGradient(x,y,down?x:x+w,down?y+h:y);list.forEach(([a,c])=>s.addColorStop(a,c));g.fillStyle=s;g.fillRect(x,y,w,h)}
 // 一文字を枠いっぱいに置く。
 function big(g,c,x,y,size,color,font=brush){g.save();g.font='900 '+size+'px '+font;g.fillStyle=color;g.strokeStyle=color;g.lineWidth=size*.018;g.textAlign='center';g.textBaseline='middle';g.fillText(c,x,y);g.strokeText(c,x,y);g.restore()}
@@ -70,7 +72,7 @@ const small={norenCow:.8,noren1:.8,noren2:.8,noren3:.8,norenEnd:.8,lit:.7,navy:.
 const size=([key,[w,h]])=>[w,h].map(x=>Math.round(x*(small[key]||1)))
 export function prints(mobile){
  const q=mobile?.5:1,canvas=document.createElement('canvas');canvas.width=W*q;canvas.height=H*q
- const g=canvas.getContext('2d');g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,W,H)
+ const g=pen(canvas.getContext('2d'),letters);g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,W,H)
  // 空いた矩形の一覧へ、背の高い順に、上・左から詰める。
  const at={};let foot=0,used=0,free=[[0,0,W,H]]
  for(const [key,[w0,h0,draw]] of Object.entries(cells).sort((a,b)=>size(b)[1]-size(a)[1]||size(b)[0]-size(a)[0])){

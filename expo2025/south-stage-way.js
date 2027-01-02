@@ -1,6 +1,7 @@
 // E15の足元の通行だけを分ける。形状や画像を読み込まずに、起動直後の歩行判定から使う。
-import {main,back,bridge,sideSteps,frontSteps,boxes,inside,toStage,toBuilding,chain,sign,lawnNorth,lawnSouth,edgeAt} from './south-stage-plan.js'
-function nearChain(p,q,r){
+import {main,back,bridge,sideSteps,frontSteps,boxes,inside,toStage,toBuilding,chain,southChain,sign,lawnNorth,lawnSouth,edgeAt} from './south-stage-plan.js'
+function nearChain(p,q,r){return near(chain,p,q,r)||near(southChain,p,q,r)}
+function near(chain,p,q,r){
  for(let i=1;i<chain.length;i++){
   const [a,b]=chain[i-1],[A,B]=chain[i],l=(A-a)**2+(B-b)**2,t=Math.max(0,Math.min(1,((p-a)*(A-a)+(q-b)*(B-b))/l))
   if(Math.hypot(p-a-(A-a)*t,q-b-(B-b)*t)<r)return true

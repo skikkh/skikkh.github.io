@@ -10,7 +10,7 @@ export const egg={u:33.2,tail:25.8,nose:15,b:10.85}
 const oval=(u,v,s=1)=>{const p=(u-bowl.u)/(bowl.a*s),q=v/(bowl.b*s);return p*p+q*q<1}
 const inEgg=(u,v,d)=>{const p=(u-egg.u)/((u<egg.u?egg.tail:egg.nose)-d),q=v/(egg.b-d);return p*p+q*q<1}
 // 入口の幅広い階段だけは世界のZ軸に平行。
-export const entry={x0:527.75,x1:533.6,top:-25.55,foot:-19.95,steps:12}
+export const entry={x0:527.75,x1:533.6,top:-25.55,foot:-19.95,steps:12,level:.25}
 export const stair={u0:12.75,u1:19.68,half:1.1,outer:1.65,risers:23}
 // 展示室の六角形と、先に退出する右奥の扉。
 export const hex=[[16.4,-3],[22.8,-6.45],[23.7,-6.45],[29.9,-3.05],[29.9,3],[23.7,6.45],[22.8,6.45],[16.4,2.95]]
@@ -18,7 +18,7 @@ export const slant={a:[29.9,3],d:[-.8738,.4862],n:[.4862,.8738],length:7.095,doo
 export const lift={up:32.75,down:34.85,v:3.7,half:.5}
 export const theatre={u0:15.8,u1:28.9,v0:-5.6,v1:5.7,rows:[-1.1,.27,1.52,2.8,4.05],long:[16.7,27.8],short:[16.7,25.3]}
 export const turn=([u,v])=>[67.35-u,-v]
-export const ramp={p:[9.3,12.3],d:[-.78,-.6258],n:[-.6258,.78],length:23.1,width:5.55,top:1.5}
+export const ramp={p:[9.3,12.3],d:[-.78,-.6258],n:[-.6258,.78],length:23.1,width:5.55,top:1.5,base:.48}
 export const landing=[[9.3,12.3],[14.4,14.4],[14.4,23.1],[5.84,16.63]]
 export const seatPit=[[3.3,0],[9.45,-3.1],[9.45,3.05]]
 export const cubes=[
@@ -46,7 +46,7 @@ export const bridgeLevel=v=>lerp(F1,ramp.top,(v-6.9)/6.3)
 const rampFrame=(u,v)=>{const a=u-ramp.p[0],b=v-ramp.p[1];return [a*ramp.d[0]+b*ramp.d[1],a*ramp.n[0]+b*ramp.n[1]]}
 // 名前、形、高さ。部屋の内法から体の幅だけ控えた通行域。上下階は目高で選び分ける。
 export const areas=[
- ['半地下へ下りる階段',(u,v,x,z)=>x>entry.x0+.25&&x<entry.x1-.25&&z>=entry.top-1.2&&z<=entry.foot+.02,(u,v,x,z)=>lerp(0,PIT,(z-entry.top)/(entry.foot-entry.top))],
+ ['半地下へ下りる階段',(u,v,x,z)=>x>entry.x0+.25&&x<entry.x1-.25&&z>=entry.top-1.2&&z<=entry.foot+.02,(u,v,x,z)=>lerp(entry.level,PIT,(z-entry.top)/(entry.foot-entry.top))],
  ['階段下の溝蓋',(u,v,x,z)=>x>entry.x0+.25&&x<entry.x1-.25&&z>entry.foot&&z<-16.4&&!nearStair(u,v),at(PIT)],
  ['ウェイティングパーク',(u,v)=>inEgg(u,v,1.35)&&!nearStair(u,v)&&!cubes.some(([a,b])=>Math.hypot(u-a,v-b)<.46)&&!fans.some(([a,b])=>Math.hypot(u-a,v-b)<.5),at(PIT)],
  ['展示階への階段',(u,v)=>u>=stair.u0-.02&&u<=stair.u1+.02&&Math.abs(v)<.9,u=>lerp(PIT,F1,(u-stair.u0)/(stair.u1-stair.u0))],
@@ -82,7 +82,7 @@ export const areas=[
  ['退場口',poly([[10.45,4.4],[12.6,5.5],[12.75,7.9],[10.45,6.7]]),at(F1)],
  ['退場の橋',(u,v)=>u>9.62&&u<14&&v>.5112*u+.3&&v<12.6+.41*(u-9.3),(u,v)=>bridgeLevel(v)],
  ['退場の踊り場',poly([[9.25,12.35],[14,14.1],[14,22.35],[6.05,16.35]]),(u,v)=>bridgeLevel(v)],
- ['退場スロープ',(u,v)=>{const [a,b]=rampFrame(u,v);return a>-.25&&a<ramp.length+.05&&b>.35&&b<ramp.width-.35},(u,v)=>lerp(ramp.top,0,rampFrame(u,v)[0]/ramp.length)]
+ ['退場スロープ',(u,v)=>{const [a,b]=rampFrame(u,v);return a>-.25&&a<ramp.length+.05&&b>.35&&b<ramp.width-.35},(u,v)=>lerp(ramp.top,ramp.base,rampFrame(u,v)[0]/ramp.length)]
 ]
 function poly(p){return (u,v)=>inside(p,u,v)}
 function nearStair(u,v){return u>stair.u0-.05&&u<stair.u1+.55&&Math.abs(v)<stair.outer+.25&&!(Math.abs(v)<.9&&u<stair.u0+.05)}

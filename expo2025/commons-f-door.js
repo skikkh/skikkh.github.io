@@ -1,6 +1,9 @@
 // 009 C05 短辺。引渡し時の閉扉を会期中の外開き位置へ。入口の奥、長辺の波と既設灯には触れない。
 import * as T from './lib/three.module.min.js'
+import {commonsDoor} from './ext-d-commons-f.js'
 const turned=new WeakSet()
+// 扉の色は ext-d-commons-f.js が直した後の値で探す
+const DOOR=[16,8,0].map(b=>commonsDoor>>b&255)
 const rootX=2.16431,rootZ=-15.50612,s=-.990401,c=-.138223
 export function commonsFDoor(scene){
  const group=scene.getObjectByName('コモンズ-F　正面')
@@ -12,7 +15,7 @@ export function commonsFDoor(scene){
  // ドア2枚の16頂点をそのまま使う。閉扉の重ね描画を避け、奥の暗い面は残す。
  const turns=[]
  for(let i=0;i<p.count;i++){
-   if(co.array[i*3]!==75||co.array[i*3+1]!==81||co.array[i*3+2]!==92)continue
+   if(co.array[i*3]!==DOOR[0]||co.array[i*3+1]!==DOOR[1]||co.array[i*3+2]!==DOOR[2])continue
    const x=p.getX(i)-rootX,z=p.getZ(i)-rootZ
    const u=x*c-z*s,d=x*s+z*c
    if(u<11.574||u>13.84||d<-.069||d>-.021)return

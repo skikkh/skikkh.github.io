@@ -12,7 +12,9 @@ const RAILS=0xaab2b7,DARK=0x35363c,FRAME=0x77767a
 export const cuts=[[[-36.95,-27.01],[-18.66,-27.01]],[[-18.66,-27.01],[-18.65,-21.43]],[[-36.95,-35.13],[-36.95,-27.01]],[[-51.37,-35.13],[-36.96,-35.13]],slant.out]
 // 面の上にある三角形だけを、矩形の外側の断片へ分ける。絵の座標と建物番号は比例で引き継ぐ。
 export function carve(mesh,faces=cuts,lo=CUT,hi=ROOF+.05){
+  // 壁に上張りした板（userData.clad）があれば、同じ範囲を一緒に切る。
   const g=mesh?.geometry;if(!g?.index)return 0
+  if(mesh.userData.clad)carve(mesh.userData.clad,faces,lo,hi)
   const p=g.attributes.position,ix=Array.from(g.index.array),keys=Object.keys(g.attributes),add=Object.fromEntries(keys.map(k=>[k,[]])),planes=faces.map(([a,b])=>{const m=Math.hypot(b[0]-a[0],b[1]-a[1]);return {a,d:[(b[0]-a[0])/m,(b[1]-a[1])/m],m}})
   let count=0,next=p.count
   const clip=(poly,f)=>{const out=[];poly.forEach((q,i)=>{const r=poly[(i+1)%poly.length],x=f(q),y=f(r);if(x>=0)out.push(q);if(x>=0!==y>=0){const k=x/(x-y);out.push({u:q.u+(r.u-q.u)*k,y:q.y+(r.y-q.y)*k,w:q.w.map((v,j)=>v+(r.w[j]-v)*k)})}});return out}

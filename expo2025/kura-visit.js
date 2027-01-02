@@ -3,7 +3,7 @@
 // 間取りは公式の館内写真5枚の撮影位置を、外観で実測した裏の高窓と前後の壁を基準に逆算した復元。残差は統合.md に記録。
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
-const version='172a',X=-728.809,Z=-524.317,A=.55555464,B=.83148003,face=9.7545
+const version='d3d7ef0075',X=-728.809,Z=-524.317,A=.55555464,B=.83148003,face=9.7545
 // 共通の什器キットと同じ並び（原点x,z と右方向の単位ベクトル）
 export const at=[X+B*face,Z+A*face,A,-B]
 export const kuraLocal=(x,z)=>{const u=x-X,v=z-Z;return [A*u-B*v,face-B*u-A*v]}
@@ -96,7 +96,7 @@ export function kuraVisit(meshes,light){
  async function enter(base,mobile){
   busy=true
   try{
-   const [kit,room]=await Promise.all([import(new URL('./kura-visit-kit.js?v=178a',import.meta.url).href),import(new URL('./kura-visit-room.js?v='+version,import.meta.url).href)])
+   const [kit,room]=await Promise.all([import(new URL('./kura-visit-kit.js?v=4306e8ffb3',import.meta.url).href),import(new URL('./kura-visit-room.js?v='+version,import.meta.url).href)])
    if(!wanted||!base.parent)return
    const shop=room.kuraRoom(T,kit,{light,mobile,air,shade,vert,varying},{at,plan,posts,belts,boards})
    for(const m of shut())m.visible=false

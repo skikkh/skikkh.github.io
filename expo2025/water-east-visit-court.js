@@ -2,6 +2,7 @@
 // 位置は協会の図面、仕上げと看板は2025年4月18日の来場写真。写真に写らない厨房の奥と設備の細部は近似。
 import * as T from './lib/three.module.min.js'
 import {K,IN,OUT,DECK} from './water-east-visit-kit.js'
+import {entry,upper} from './ext-w-water-east-boards.js'
 import {F1,F2,X,Y,P1,P2,P3,P4,P5,PB,RIM,WIDE,stair,lift,west1,west2,core,service,walls,doors,pillars,rounds,terracePosts,terraceTables,stands,court,inside,frame,toWorld} from './water-east-visit-plan.js'
 export const sash=0xb3a99e // 水辺側の窓枠。日なたの写真ではやや赤みの灰色
 const alloy=0xdededc,steel=0xa5a6a5,dark=0x2a2c31,plaster=0xb9b8b6,white=0xe9e8e4,oak=0xc8b094,floor2=0xa9a8a5,floor1=0xa09f9d,black=0x17181a,led=0xfff8ea
@@ -75,15 +76,31 @@ export function lobby(k){
  for(const [u,v] of [[39.4,31.6],[39.4,29.2],[41.6,31.3],[41.6,29.0],[44.0,31.2],[45.9,31.2]]){k.box(u-.62,u+.62,top-.03,top-.004,v-.045,v+.045,led,K.lamp,'t')}
  // トイレ側の壁。開口は女性用・男性用・多機能の三か所。扉のない二つは曲がりの奥の壁まで見せる。
  const v0=23.72,L=cAt(west1)-v0
- const holes=[[.12,1.62,F1,2.55],[2.35,4.15,F1,2.2],[6.0,7.4,F1,2.55]]
+ // 男性用とバリアフリーの位置は来場者の写真 mamamap 107828、女性用は図面。案内板の面は ext-w-water-east-boards.js。
+ const [da,db]=entry.door,[ma,mb]=entry.men,top2=F1+entry.head,edge=0xc2c1be,panel=0xb4b3b0,skirt=0x9a9b9b
+ const holes=[[.12,1.62,F1,2.55],[da,db,F1,top2],[ma,mb,F1,top2]]
  wall(k,[west1,v0],[west1,cAt(west1)],F1,top,plaster,holes)
- for(const [a,b] of [[.12,1.62],[6.0,7.4]]){
-  k.flat([[west1,v0+a],[west1,v0+b],[west1-1.7,v0+b],[west1-1.7,v0+a]],F1+.002,0xa9a49b,K.tile);k.flat([[west1,v0+a],[west1,v0+b],[west1-1.7,v0+b],[west1-1.7,v0+a]],2.55,white)
-  quad([west1-1.7,F1,v0+a],[west1-1.7,F1,v0+b],[west1-1.7,2.55,v0+b],[west1-1.7,2.55,v0+a],0xc9c6bf)
-  for(const t of [a,b])quad([west1,F1,v0+t],[west1-1.7,F1,v0+t],[west1-1.7,2.55,v0+t],[west1,2.55,v0+t],0xd4d1ca)
-  k.within(west1+.02,v0+(a>2?a-.32:b+.32),Math.PI/2,()=>card(0,1.55,0,.36,.36,'restroom'))
+ for(const [a,b,h,d] of [[.12,1.62,2.55,1.7],[ma,mb,top2,entry.deep]]){
+  k.flat([[west1,v0+a],[west1,v0+b],[west1-d,v0+b],[west1-d,v0+a]],F1+.002,d<1.5?0x9c9a95:0xa9a49b,d<1.5?K.floor:K.tile);k.flat([[west1,v0+a],[west1,v0+b],[west1-d,v0+b],[west1-d,v0+a]],h,white)
+  quad([west1-d,F1,v0+a],[west1-d,F1,v0+b],[west1-d,h,v0+b],[west1-d,h,v0+a],d<1.5?plaster:0xc9c6bf)
+  for(const t of [a,b])quad([west1,F1,v0+t],[west1-d,F1,v0+t],[west1-d,h,v0+t],[west1,h,v0+t],d<1.5?plaster:0xd4d1ca)
  }
- {const a=v0+2.35,b=v0+4.15;quad([west1-.04,F1,a],[west1-.04,F1,b],[west1-.04,2.2,b],[west1-.04,2.2,a],0xd9d6cd,K.gloss);box(west1-.05,west1+.01,1,1.5,a+.18,a+.21,alloy,K.metal);k.within(west1+.02,(a+b)/2,Math.PI/2,()=>card(0,2.25,0,.3,.3,'restroom'))}
+ k.within(west1+.02,v0+1.94,Math.PI/2,()=>card(0,1.55,0,.36,.36,'restroom'))
+ // 壁の前へ1cm出る細い枠、幅木、男性用の口の左の壁の扉
+ const trim=(a,b,y0,y1,t=.012,tone=edge)=>box(west1-.01,west1+t,y0,y1,v0+a,v0+b,tone,K.gloss)
+ for(const [a,b] of [entry.door,entry.men]){trim(a-.035,a,F1,top2+.035);trim(b,b+.035,F1,top2+.035);trim(a,b,top2,top2+.035)}
+ for(const [a,b] of [[1.62,da-.035],[db+.035,ma-.035],[mb+.035,cAt(west1)-v0-.05]])trim(a,b,F1,F1+.055,.008,skirt)
+ {const v=v0+ma+.008,u=west1-.53,w=west1-1.34;quad([u,F1+.01,v],[w,F1+.01,v],[w,top2-.03,v],[u,top2-.03,v],panel,K.gloss);for(const q of [u,w])box(q-.008,q+.008,F1,top2,v-.004,v+.008,edge,K.gloss);box(u-.065,u-.02,.96,1.06,v,v+.04,alloy,K.metal)}
+ // バリアフリーの引き戸。右寄りに縦長の硝子、その下に換気の格子、縦の把手と錠。
+ {const a=v0+da,b=v0+db,x=west1-.03,g=[v0+4.045,v0+4.175];quad([x,F1,a],[x,F1,b],[x,top2,b],[x,top2,a],panel,K.gloss)
+  quad([x+.004,F1+1.07,g[0]],[x+.004,F1+1.07,g[1]],[x+.004,F1+1.92,g[1]],[x+.004,F1+1.92,g[0]],0x26282b,K.gloss)
+  for(let y=.23;y<1.05;y+=.03)quad([x+.004,F1+y,g[0]],[x+.004,F1+y,g[1]],[x+.004,F1+y+.014,g[1]],[x+.004,F1+y+.014,g[0]],0x9d9c98)
+  box(x+.035,x+.06,F1+.78,F1+1.21,v0+4.215,v0+4.24,alloy,K.metal);for(const y of [.80,1.17])box(x,x+.04,F1+y,F1+y+.02,v0+4.218,v0+4.237,alloy,K.metal)
+  box(x,x+.012,F1+1.38,F1+1.50,v0+4.22,v0+4.25,0x3a3b3d,K.metal)}
+ // 案内板の厚みと、その前の点状ブロック（30cm角2枚ずつ）
+ for(const [a,b] of Object.values(entry.boards))box(west1+.002,west1+.018,F1+entry.low,F1+entry.high,v0+a,v0+b,black,K.gloss)
+ for(const [a,b] of entry.tiles)for(let i=0;i<2;i++){const s=v0+a+i*.3,[p,q]=entry.out;k.flat([[west1+p+.002,s+.002],[west1+q-.002,s+.002],[west1+q-.002,s+.298],[west1+p+.002,s+.298]],F1+.004,0xc4a866,K.floor)
+  for(let m=0;m<5;m++)for(let n=0;n<5;n++){const u=west1+p+.03+m*.06,v=s+.03+n*.06;box(u-.011,u+.011,F1+.003,F1+.009,v-.011,v+.011,0xcbb06c)}}
  // 設備室の斜めの壁、昇降機の箱
  const e=[[38.67,v0],[38.67,26.52],[39.6,27.13],[lift.u0,lift.v1]]
  wall(k,e[0],e[1],F1,top,plaster);wall(k,e[1],e[2],F1,top,plaster)
@@ -162,13 +179,13 @@ export function hall(k){
  // 屋根の床版と梁
  k.flat([P1,PB,P4,P3,P2],(u,v)=>roof(v),0xd6d4cf,K.deck)
  for(const v of [.6,Y[2],Y[3],Y[4],Y[5]-.1]){const [a,b]=spanU(v);hbeam(k,[a+.1,roof(v)-.05,v],[b-.1,roof(v)-.05,v],.42,.2)}
- for(let i=0;i<20;i++){const u=1.9+i*2.4,[a,b]=spanV(Math.min(u,WIDE-.2));if(b-a<1)continue;hbeam(k,[u,roof(a)-.03,a+.1],[u,roof(b)-.03,b-.1],.24,.12,0x969795)}
+ for(let i=0;i<19;i++){const u=1.9+i*2.4,[a,b]=spanV(Math.min(u,WIDE-.2));if(b-a<1)continue;hbeam(k,[u,roof(a)-.03,a+.1],[u,roof(b)-.03,b-.1],.24,.12,0x969795)}
  // 窓より上の内壁
  for(const [a,b] of [[P1,PB],[PB,P4],[P4,P3]]){const l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=[(b[1]-a[1])/l*-.1,(b[0]-a[0])/l*.1],q=p=>[p[0]+n[0],p[1]+n[1]],A=q(a),B=q(b);quad([A[0],7.2,A[1]],[B[0],7.2,B[1]],[B[0],roof(b[1]),B[1]],[A[0],roof(a[1]),A[1]],plaster);quad([a[0],7.2,a[1]],[b[0],7.2,b[1]],[B[0],7.2,B[1]],[A[0],7.2,A[1]],alloy,K.metal)}
  // 西の壁（設備室、トイレ、厨房の開口）。設備室の北は通路へ開く
  const top=v=>roof(v)-.02,w=west2
  const face=(a,b,y0,y1)=>quad([w,y0,a],[w,y0,b],[w,y1??top(b),b],[w,y1??top(a),a],plaster)
- face(core.wc[1],core.eps,F2);face(core.south,core.wc[0],F2);quad([w,F2+2.3,core.wc[0]],[w,F2+2.3,core.wc[1]],[w,top(24),core.wc[1]],[w,top(24),core.wc[0]],plaster)
+ face(core.wc[1],core.eps,F2);face(core.south,core.wc[0],F2);quad([w,F2+upper.head,core.wc[0]],[w,F2+upper.head,core.wc[1]],[w,top(24),core.wc[1]],[w,top(24),core.wc[0]],plaster)
  quad([w,F2+2.95,core.eps],[w,F2+2.95,RIM],[w,top(32),RIM],[w,top(27),core.eps],plaster)
  wall(k,[w,core.eps],[lift.u0,core.eps],F2,top(27),plaster);wall(k,[lift.u0,core.eps],[lift.u0,lift.v1],F2,top(27),plaster)
  for(const v of [25.75,24.15]){quad([w-.012,F2,v],[w-.012,F2,v+.9],[w-.012,F2+2.1,v+.9],[w-.012,F2+2.1,v],0xe8e7e2,K.gloss);box(w-.05,w-.012,F2+.98,F2+1.02,v+.08,v+.2,alloy,K.metal)}
@@ -176,7 +193,10 @@ export function hall(k){
  {const [a,b]=core.wc,e=43.45,h=F2+2.55;wall(k,[w,a],[e,a],F2,h,0xcfcdc7);wall(k,[w,b],[e,b],F2,h,0xcfcdc7);wall(k,[e,a],[e,b],F2,h,0xcfcdc7);k.flat([[w,a],[e,a],[e,b],[w,b]],h,white);box(40.2,41.4,h-.03,h-.004,22.94,23.03,led,K.lamp,'t')
   k.within(e-.012,(a+b)/2,-Math.PI/2,()=>{box(-.45,.45,F2,F2+2.1,-.02,0,0xd8cdb9,K.gloss);card(0,F2+1.5,-.03,.3,.3,'restroom',K.print,0,0xffffff,[.5,1,0,1])})
   k.within(41.15,a+.012,Math.PI,()=>{box(-.45,.45,F2,F2+2.1,-.02,0,0xd8cdb9,K.gloss);card(0,F2+1.5,-.03,.3,.3,'restroom',K.print,0,0xffffff,[0,.5,0,1])})
-  k.within(w-.02,a-.32,-Math.PI/2,()=>card(0,F2+1.62,0,.42,.42,'restroom'))}
+  // 口の枠、敷居の暗い線、案内板の厚み（mamamap 107738）。通路の右の壁の手前の戸は、板の間取り図のバリアフリーの口の位置。戸の姿は写真が無い。
+  const t=F2+upper.head,tone=0xc2c1be;box(w-.015,w+.12,F2,t,a,a+.045,tone,K.gloss);box(w-.015,w+.12,F2,t,b-.045,b,tone,K.gloss);box(w-.015,w+.12,t-.045,t,a,b,tone,K.gloss)
+  k.flat([[w+.1,a],[w+.14,a],[w+.14,b],[w+.1,b]],F2+.004,0x6b6863,K.metal);box(w-.018,w,F2+upper.low,F2+upper.high,a+upper.board[0],a+upper.board[1],0x1d1d1f,K.gloss)
+  k.within(w+.76,a+.012,Math.PI,()=>box(-.5,.5,F2,F2+2.1,-.02,0,0xd8cdb9,K.gloss))}
  // 壁の料理の大判。4列2段
  k.within(w-.012,core.wc[0]-.98,-Math.PI/2,()=>{for(let i=0;i<8;i++)card(i%4*1.32+.42,F2+(i<4?2.22:1.12),0,.78,.98,'plate'+i)})
  k.within(w-.014,core.south+.45,-Math.PI/2,()=>card(0,F2+1.0,0,0.01,.01,'noFood'))

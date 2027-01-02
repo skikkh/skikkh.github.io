@@ -4,6 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {contacts} from './contacts.js'
 import {roofs,pairs} from './shore-bamboo-data.js'
+import {sunned,benchRows,benchShade} from './ext-common-p-bench.js'
 
 const lines=[-5.4,-1.8,1.8,5.4]
 const sections=roofs.map(([x,z,a,h,m,rows])=>{
@@ -34,7 +35,7 @@ export function waterBlocked(x,z){
     for(const l of lines)if(rectangle(u-l,Math.abs(v)-2.7,.099,.093))return true
     for(const b of p.chairs){
       const i=u-b.u,j=v-b.v
-      if(Math.abs(i)<1.14&&Math.abs(j)<.52&&rectangle(i*b.c+j*b.s,j*b.c-i*b.s,.89,.183))return true
+      if(Math.abs(i)<1.14&&Math.abs(j)<.52&&rectangle(i*b.c+j*b.s,j*b.c-i*b.s,.89,.2))return true
     }
   }
   return false
@@ -113,7 +114,22 @@ function build(group,material,batch){
   }
   return {origin,add}
 }
-function surface(p,nav,core,near,far,shadow){
+// 屋根の投光器の明かり。昼と日没直後の色は共通の材質のまま、夜だけ灯りの下へ足す。
+const lamplight=`
+    vec3 result=base*(light*occ+key*direct);
+    float lampPower=max(night,smoothstep(.023,.79,after));
+    if(lampPower>.001){
+      vec3 roofs[${roofs.length}]=vec3[](${roofs.map(([x,z,a])=>`vec3(${[x,z,a].map(q=>q.toFixed(4))})`)});
+      for(int i=0;i<${roofs.length};i++){
+        vec2 d=P.xz-roofs[i].xy;
+        if(dot(d,d)>58.)continue;
+        float s=sin(roofs[i].z),c=cos(roofs[i].z),gap=abs(mod(dot(d,vec2(c,s)),3.6)-1.8);
+        float beam=exp(-.96*gap*gap-.58*pow(abs(abs(dot(d,vec2(-s,c)))-.83),2.));
+        result+=base*vec3(.247,.19,.087)*lampPower*(.48+.52*beam)*(.77+.23*n.y);
+        break;
+      }
+    }`
+function surface(p,nav,core,near,far,shadow,rows){
   const {x,z,a,c,s,h,m,chairs}=p
   const put=core.origin(x,z,a),detail=near.origin(x,z,a),low=far.origin(x,z,a)
   const world=(u,v)=>[x+c*u-s*v,z+s*u+c*v]
@@ -147,19 +163,11 @@ function surface(p,nav,core,near,far,shadow){
     detail(0,y+h+m*v,v,d,11.755,d,k,2,0,0,Math.PI*.5,true)
     if(j%2===0)low(0,y+h+m*v,v,11.75,.05,.13,k,2,0,pitch)
   }
-  const boards=[0xc89364,0xdab07c,0xd7a773,0xe1b480,0xcda070]
-  for(const [index,t] of chairs.entries()){
-    const [X,Z]=world(t.u,t.v),f=nav.ground(X,Z)
-    low(t.u,f+.401,t.v,1.773,.099,.361,boards[index%5],1,t.b)
-    const seat=(q,i,j,w,height,d,k,m=0)=>detail(t.u+t.c*q-t.s*j,f+i,t.v+t.s*q+t.c*j,w,height,d,k,m,t.b)
-    for(let j=0;j<4;j++)seat(0,.401,(j-1.5)*.092,1.773,.099,.088,boards[(index+j*2)%5],1)
-    for(const d of [-.795,.795]){
-      low(t.u+d*t.c,f+.18,t.v+d*t.s,.051,.35,.278,steel,0,t.b)
-      for(const side of [-.146,.146])seat(d,.18,side,.051,.348,.012,steel)
-      seat(d,.007,0,.051,.014,.298,steel)
-      seat(d,.346,0,.058,.013,.306,edge)
-    }
-    shadow(X,Z,1.68,.282,.197,-a-t.b,f+.003,.397)
+  // 長椅子は会場の共通の型K（角材4本、平鋼を曲げたU字の脚）。協会の360度実写 895-3、897-3・4、898-0・4、900-2。
+  for(const t of chairs){
+    const [X,Z]=world(t.u,t.v)
+    rows.push([X,Z,a+t.b,'K',sunned,nav.ground(X,Z)])
+    benchShade((x,z,w,d,o,r,q,p)=>shadow(x,z,w,d,o,r,nav.ground(X,Z)+q,p),X,Z,a+t.b)
   }
 }
 function cabinets([x,z,H,a],nav,core,shadow){
@@ -226,7 +234,9 @@ export function waterShade(scene,light,nav,batch){
     const core=build(base,mat,batch),near=build(close,mat,batch),far=build(distant,mat,batch)
     const shadow=contacts(base)
     const list=indexes.map(i=>sections[i])
-    for(const p of list)surface(p,nav,core,near,far,shadow)
+    const rows=[]
+    for(const p of list)surface(p,nav,core,near,far,shadow,rows)
+    const seatsNear=benchRows(base,light,rows,{extra:lamplight,name:'水辺の竹屋根・木の長椅子',open:true})
     for(const pair of pairs){
       let j=0,d=Infinity
       sections.forEach(({x,z},i)=>{const v=(x-pair[0])**2+(z-pair[1])**2;if(v<d){j=i;d=v}})
@@ -235,7 +245,7 @@ export function waterShade(scene,light,nav,batch){
     core.add();near.add();far.add();shadow.add()
     base.name='竹屋根 '+indexes.join('・')
     base.add(close,distant);distant.visible=false;root.add(base)
-    zones.push({base,close,distant,list})
+    zones.push({base,close,distant,list,seatsNear})
   }
   return p=>{
     shadowMask.visible=false
@@ -245,6 +255,7 @@ export function waterShade(scene,light,nav,batch){
       if(d<63**2&&light.uniforms.night.value<.5)shadowMask.visible=true
       z.base.visible=d<440**2
       z.close.visible=d<54**2
+      z.seatsNear(d<24**2)
       z.distant.visible=!z.close.visible
     }
   }

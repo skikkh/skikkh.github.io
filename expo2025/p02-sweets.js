@@ -5,7 +5,7 @@ import {air,shade,vert,varying} from './light.js'
 import {buildVenueNormals} from './normal-fast.js'
 import {SITE,middle} from './p02-sweets-plan.js'
 import {shell,blocks} from './p02-sweets-tent.js'
-const version='1',files=['kit','print','tent','cars','bus','hall']
+const version='aa22ec3413',files=['kit','print','tent','cars','bus','hall']
 
 // 遠くから見える形。会場共通の塗りを使うので、専用の塗りの準備を待たない
 function plain(mobile){

@@ -913,7 +913,7 @@ function drawPrint(g,rnd){
  text('SG',926,855,21,'white');text('SINGAPORE',1062,861,36,'white')
  text('SHIOK  CAFÉ',1041,938,39,'#bb2534')
  rect(893,893,292,3,'#bb2534');rect(893,953,292,3,'#bb2534')
- for(let j=0;j<2;j++)for(let i=0;i<6;i++)rect(899+j*144,965+5*i,119+9*sin(i*23),1.4,'#84736b')
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  rect(1208,836,810,172,'#f8f8f5')
  text('クラウド・バー',1334,886,26)
  text('CLOUD BAR',1334,915,19)
@@ -2379,7 +2379,7 @@ export function singaporeFence(base){
    offset+=across*along*(scale-1.);
    gl_Position.xy=(C.xy/C.w+2.*offset/slatViewport)*gl_Position.w;
   }`)
- const fragment='varying float slatAcross,slatHalf,slatRisk;\n'+original.fragmentShader.replace(finish,finish+'\n  gl_FragColor.a*=pow(clamp(min(2.*slatHalf,slatHalf+.5*slatRisk-abs(slatAcross))/max(.0001,slatRisk),0.,1.),mix(1.,1.15,smoothstep(.16,.8,slatHalf)));\n  if(gl_FragColor.a<.01)discard;')
+ const fragment='varying float slatAcross,slatHalf,slatRisk;\n'+original.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;','if(mapped)base=vec3(.93,.905,.88);').replace(finish,finish+'\n  gl_FragColor.a*=pow(clamp(min(2.*slatHalf,slatHalf+.5*slatRisk-abs(slatAcross))/max(.0001,slatRisk),0.,1.),mix(1.,1.15,smoothstep(.16,.8,slatHalf)));\n  if(gl_FragColor.a<.01)discard;')
  const map=new Int32Array(n).fill(-1),ordered=[]
  for(let i=0;i<n;i++)if(selected[i]){map[i]=ordered.length;ordered.push(i)}
  const geo=new T.BufferGeometry()

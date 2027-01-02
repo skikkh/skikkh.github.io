@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // RL-out09、点群06OC95991C、677-1から天板四隅を推定。677-2は同一撮影位置の別方向。
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
@@ -115,7 +116,7 @@ function raised(p){
 }
 function touchMaterial(light){
  const tex=new T.Texture()
- const mat=light.material(10,tex,[1,1,1])
+ const mat=follow(light.material(10,tex,[1,1,1]),tex)
  const compact=innerWidth<800||navigator.maxTouchPoints>1
  const eye=new T.Vector3()
  let last=0
@@ -138,7 +139,7 @@ function touchMaterial(light){
 function plate(scale){
   const canvas=document.createElement('canvas')
   canvas.width=1024*scale;canvas.height=760*scale
-  const p=canvas.getContext('2d')
+  const p=record(canvas)
   p.scale(scale,scale)
   const ink='#172331',silver='#dce2e9',red='#b5222a'
   function text(t,x,y,size,w,align='center',color=ink){

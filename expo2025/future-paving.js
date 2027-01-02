@@ -6,6 +6,7 @@ const wide=1024,grid={u0:-146,d0:-4,nu:218,nd:414}
 const gridRows=Math.ceil(grid.nu*grid.nd/wide),markRows=1,lines=32,covers=44
 const lineAt=gridRows*wide,coverAt=lineAt+2*lines
 const rows=gridRows+markRows
+import {pile} from './ext-arena-lawn.js'
 export function futurePavingRows(bytes){
   if(bytes.length!==rows*wide*12)throw Error('未来区画の舗装の表のサイズが違います')
   if(bytes[bytes.length-12]!==lines||bytes[bytes.length-9]!==covers)throw Error('未来区画の線と蓋の件数が違います')
@@ -31,6 +32,8 @@ export function futurePavingRows(bytes){
        [38,10.4,16.2],[39,10.3,16],[42,11.6,16.8],[45,11.1,16.7]])
   bed([[96,14.7,14.7],[97,14,15.4],[99,12.1,16.6],[101,12.3,17.1],[105,12.6,17],
        [108,12.5,15.8],[109,13.4,14.7],[110,14,14]])
+  // 未来の都市の角の楕円は、実物の輪郭の植え床（ext-common-s-city-bed.js）に替えたので、表の印を外す。
+  for(let d=112;d<=127;d++)for(let u=7;u<=20;u++)bytes[at(u,d)+2]=pack(-3)
   // 10cm点群で平らな灰色が続く側だけ植込みの距離を縮める。敷材・目地・排水は既存のまま。
   // d方向に1mごとの断面 [補正を始める格子u, 舗装との推定境界u]。stopまでの片側だけを補正。
   function trim(d0,stop,sections){
@@ -78,12 +81,38 @@ export function futurePavingRows(bytes){
     const i=at(u,d)+3,r=Math.hypot(x+752.03,z+401.86)
     if(r>51.8&&r<54)bytes[i]=Math.min(bytes[i],pack(r-52.94))
   }
+  // 309-0〜3・310-0〜3の床を真上へ起こした図と空中写真。北の門の前の敷石は、黒いトイレ棟の前の点字ブロックの手前まで。前の境は棟の前で最大2m足りなかった。
+  {
+    const px=[[250,985],[180,920],[95,820],[75,700],[30,590],[25,490],[90,380],[130,310],[230,265],[345,235],[430,270],[500,315],[600,360],[720,395],[820,440],[900,462],[1010,468],[1100,468],[1150,455],[1400,270],[2200,-300],[2200,3000],[250,3000]]
+    const shape=px.map(([a,b])=>[-753.25+(a-700)/58.3,-486.15+(b-700)/58.3])
+    const away=(x,z)=>{
+      let near=9,odd=false
+      for(let i=0,j=shape.length-1;i<shape.length;j=i++){
+        const [a,b]=shape[j],[c,d]=shape[i],s=c-a,t=d-b,k=Math.max(0,Math.min(1,((x-a)*s+(z-b)*t)/(s*s+t*t)))
+        near=Math.min(near,Math.hypot(x-a-k*s,z-b-k*t))
+        if((b>z)!==(d>z)&&x<a+(z-b)*s/t)odd=!odd
+      }
+      return odd?near:-near
+    }
+    for(let d=240;d<=300;d++)for(let u=-20;u<=50;u++){
+      const x=-579.94689-.83082827*u-.55652887*d,z=-680.955632-.55652887*u+.83082827*d
+      if(x<-767||x>-740||z<-499||z>-479.5||u<grid.u0||d<grid.d0||u>=grid.u0+grid.nu||d>=grid.d0+grid.nd)continue
+      bytes[at(u,d)+1]=pack(away(x,z))
+    }
+  }
   // 276-1,2・277-3、06OC95760E。西B対面。ブロックの内側で灰色から土に変わる2辺だけ。
   // 既設の黒い見切り d=179.781 と反対側の斜めの植込み境界、目地・蓋の各表は残す。
   for(let d=174;d<=180;d++)for(let u=31;u<=52;u++){
     const i=at(u,d)+2
     bytes[i]=Math.min(bytes[i],pack(Math.min(178.52-d,(u-33.50-.35*(d-178))*.944)))
   }
+  // その三角は、株と木のある植え床（ext-common-s-two-plots.js）に替えたので、表の印を外す。
+  for(let d=172;d<=182;d++)for(let u=29;u<=56;u++)bytes[at(u,d)+2]=Math.min(bytes[at(u,d)+2],pack(-3))
+  // 表の蓋44枚と線29本は描かない。実写269〜323番の真上図と照らすと、同じ物が ext-common-q-lid-spots.js の測った位置にもあり、
+  // 1〜4m離れて二重に見えていた。線32は板の案内の細い柱を溝と読み違えた物。
+  // 残すのは店の前の幅の広い溝3本（13〜15）だけ。
+  const drawn=k=>k&&(k<13||k>15)
+  for(let k=0;k<grid.nu*grid.nd;k++){bytes[12*k+10]=0;if(drawn(bytes[12*k+9]))bytes[12*k+9]=0}
 
   return bytes
 }
@@ -91,6 +120,8 @@ export function futurePavingRows(bytes){
 export const futureFlags='  float futureZone=0.,futureSky=1.;\n'
 export const futureAmbient=`
   ambientLight=mix(ambientLight,futureSky,futureZone);
+  // 天空光の表は z=-474 で終わり、その北では端の値が帯になって伸びる。トイレ3棟の前などに茶色い影がにじむので、開けた床では空の光を戻す。
+  if(abs(P.y)<.3&&P.x> -677.&&P.x< -556.&&P.z> -690.&&P.z< -478.)ambientLight=max(ambientLight,.93*smoothstep(-478.,-490.,P.z));
 `
 export const futureBounce=`
   // 照り返しの表は x=-684、z=-456 で終わる。手前40mで範囲外の一定値へなだらかにつなぐ。
@@ -102,7 +133,7 @@ export const futureNight=`
 `
 // 末尾4行（NTT・いのちの未来）の直前に置く。1格子12バイト: 敷地・小割・植込み／土手の芝・園路・門の濃灰／芝の縁・天空の見え方・柵内の淡色／線・蓋・茶色。
 export const futureGround=`
-const vec3 futurePale=vec3(.588,.612,.668);
+const vec3 futurePale=walkFine;
 ivec4 futureTexel(int k){
   int top=textureSize(lightList,0).y-${4+rows};
   // 24ビット整数は正確に入っている。0.5を足すと2^23以上で偶数への丸めが桁上がりするため足さない。
@@ -132,26 +163,34 @@ export const futurePaving=`
     // フューチャーライフゾーンの床。246〜341。輪郭は表、敷石と粒は式で描く。
     {
     vec2 futureX=dFdx(P.xz),futureY=dFdy(P.xz);
+    // 格納庫の南の黒い舗装の庭と、広場から裏へ抜ける黒い車路。間に白い板石の帯、トイレ側に細い白線。
+    // 位置は大阪市の2025年の空中写真（離着陸場と同じ平行移動）、並びは254-4と動画5cysqVELsW8の25秒。黒は離着陸場と同じ値。
+    if(!mapped&&!measuredWest&&abs(P.y)<.02&&P.x> -606.&&P.x< -556.&&P.z> -690.&&P.z< -650.){
+      vec2 loc=P.xz+vec2(579.94689,680.955632);
+      vec2 q=vec2(dot(loc,vec2(-.83082827,-.55652887)),dot(loc,vec2(-.55652887,.83082827)));
+      float aa=clamp(.67*max(dp.x,dp.y),.0011,.19);
+      float lane=min(5.72-.014*(q.y-3.4)-q.x,min(q.y-(q.x<2.5?3.3:2.45),min(22.5,22.5-.6*(q.x-2.9))-q.y));
+      float cover=smoothstep(-aa,aa,lane)*smoothstep(-24.5,-23.,q.x);
+      if(cover>0.){
+        float grit=noise2(loc*174.3)+.414*noise2(loc*61.4),fine=1.-smoothstep(.005,.024,aa);
+        float dust=.897+.124*sampleGrit.r+.056*sampleGrit.b;
+        vec3 yard=vec3(.268,.262,.262)*(dust+.64*grit*fine);
+        float across=q.y-17.95-.035*(q.x-5.5);
+        float joint=(1.-smoothstep(.002,.005+aa,abs(fract(q.x/1.99)-.5)*1.99))*min(1.,.006/aa);
+        yard=mix(yard,walkFine*(dust*1.04+.12*grit*fine)*(.94+.1*woodSeed(vec2(floor(q.x/1.99+.5),3.)))*(1.-.4*joint),1.-smoothstep(.45-aa,.45+aa,abs(across)));
+        yard=mix(yard,vec3(.728,.735,.735)*dust,(1.-smoothstep(.05-aa,.05+aa,abs(q.y-22.42)))*min(1.,.1/aa)*step(q.x,2.9));
+        base=mix(base,yard,cover);
+        n=normalize(mix(n,vec3(0.,1.,0.),cover*.929));
+        vitrified=mix(vitrified,.128,cover);
+        futureSmooth=max(futureSmooth,cover);
+      }
+    }
     if(!mapped&&!measuredWest&&P.y<.26&&P.y> -.08&&P.x> -874.&&P.x< -580.&&P.z> -734.&&P.z< -262.){
       vec2 loc=P.xz+vec2(579.94689,680.955632);
       const vec2 axisU=vec2(-.83082827,-.55652887),axisD=vec2(-.55652887,.83082827);
       vec2 q=vec2(dot(loc,axisU),dot(loc,axisD));
       vec2 cell=q-vec2(${grid.u0}.,${grid.d0}.);
       float before=clamp(max(futureSmooth,max(chowa,kaze)),0.,1.);
-      // 246-2・254-4、06OC95673A/B。既設の側溝終端からコーンの先まで黒い搬入面。
-      // u=3.18で歩道に接し、奥は既存の車路に戻す。格納庫の床、見学側の排水板には掛けない。
-      if(q.y>14.6&&q.y<21.9&&q.x<3.4&&q.x> -6.9&&abs(P.y)<.012){
-        float aa=clamp(.67*max(dp.x,dp.y),.0011,.19);
-        float lane=min(3.18-q.x,min(q.y-14.6,21.7-q.y));
-        float cover=smoothstep(-aa,aa,lane)*smoothstep(-6.9,-5.7,q.x);
-        float grit=noise2(loc*174.3)+.414*noise2(loc*61.4);
-        float dust=.897+.124*sampleGrit.r+.056*sampleGrit.b;
-        base=mix(base,vec3(.263,.251,.347)*(dust+.64*grit*(1.-smoothstep(.005,.024,aa))),cover);
-        n=normalize(mix(n,vec3(0.,1.,0.),cover*.929));
-        vitrified=mix(vitrified,.128,cover);
-        before=max(before,cover);
-        futureSmooth=max(futureSmooth,cover);
-      }
       // 289-0〜4・290-3、06OC95860E。L07南は距離表より先まで洗い出しが続く。
       // 西門座標で設備柵と塀の内側、車道手前の白線まで。出入口の小割は残す。
       float camp=-6.,campBed=-6.;
@@ -199,15 +238,17 @@ export const futurePaving=`
         tuned*=smoothstep(.02,.09,base.b-base.r)*(1.-smoothstep(.62,.86,base.g));
         base=mix(base,base*(futurePale/walkFine),tuned);
         // 294-0・295-4。西ゲートから続く既存の小割も、この区画に入る所では濃淡が穏やかで青みが弱い。割付と目地は残す。
-        float southern=chowa*(1.-kaze)*(1.-plot)*inside1*step(-362.2,P.z)*(1.-smoothstep(-342.,-306.,P.z));
-        vec3 calm=walkBlock*vec3(1.115,1.05,.93);
-        base=mix(base,calm+(base*vec3(1.03,1.,.94)-calm)*.5,southern);
+        float southern=(1.-westLay)*chowa*(1.-kaze)*(1.-plot)*inside1*step(-362.2,P.z)*(1.-smoothstep(-342.,-306.,P.z));
+        vec3 calm=walkBlock*vec3(1.072,1.05,1.033);
+        base=mix(base,calm+(base*vec3(.99,1.,1.04)-calm)*.5,southern);
         // 天空光と照り返しの立体データはこの区画の途中で終わる。範囲外の端の値を使わず、建物と日除けから求めた値を渡す。
         futureZone=smoothstep(0.,.5,edgeDistance)*(1.-smoothstep(-342.,-306.,P.z));
         futureSky=open;
         // 中央の人工芝（arena-verge.js）も同じ模様を読む。芝の上に亀裂状の筋を残さない。
         if(length(P.xz-vec2(-752.03,-401.86))<48.6)sampleGrit=vec3(.4656,.548,.715)*(1.+.13*noise2(q*.83)+.10*noise2(q*2.9));
-        if(own>.003){
+        // 296-3・297-2・298-1。西の広場の床に敷き直した所にも、測量済みの断続する溝の蓋と丸い蓋を残す。
+        if(own>.003||westLay>.003){
+          float westMark=0.;
           float fine=1.-smoothstep(.005,.028,px);
           float grit=noise2(q*153.)+.37*noise2(q*54.7);
           // 共通の汚れ模様はひび割れの筋を含むため使わない。会期の床に無い筋を出さず、濃淡だけを置く。
@@ -215,8 +256,9 @@ export const futurePaving=`
           float dust=.995+.046*stain+.10*noise2(q*17.)*(1.-smoothstep(.02,.10,px));
           // 細粒の洗い出し。くら寿司の前後、海側の通り、店舗の前まで同じ明るい灰色。
           // 281-3・311-3・315。小割より明るい。航空写真の両者の比 1.7 に合わせる。
-          vec3 face=futurePale*(dust+.263*grit*fine+.055*noise2(q*.37));
-          float polish=.128,pebble=.24;
+          // 粒と明るさは隣の床（ext-west-floor.js のなめらかな床）と同じ式。大きな骨材を重ねると、実写278〜280・316〜323に無い茶色い斑と境の線が出る。
+          vec3 face=futurePale*1.066*(1.+.12*(texture2D(grain,gateUV(P.xz,false)*vec2(1.,-1.)*.93).r-.466)+.30*(noise2(P.xz*213.)-.5)*fine);
+          float polish=.128,pebble=.0;
           float brick=smoothstep(-px,px,mid.x);
           if(brick>0.){
             // 西ゲート前から続く 74.6×299.7mm。原点と段を既存の割と共有する。
@@ -233,7 +275,7 @@ export const futurePaving=`
             float join=smoothstep(-396.,-363.,P.z);
             float tone=.19*(woodSeed(floor(row))-.5)*near;
             // 西ゲート側の既存区画との境（z=-362）では淡い石の割合と肌理を既存の式へ寄せる。
-            vec3 stoneTint=vec3(1.062,1.0,.885)*(1.+vec3(.030,-.010,.012)*(woodSeed(floor(row)+vec2(61.,3.))-.5)*near);
+            vec3 stoneTint=vec3(1.021,1.0,.983)*(1.+vec3(.030,-.010,.012)*(woodSeed(floor(row)+vec2(61.,3.))-.5)*near);
             vec3 block=walkBlock*stoneTint*(1.+tone)*mix(.995+.055*stain+.13*noise2(m*61.)*fine,.79+.14*sampleGrit.r+.30*wear,join)*(1.-.46*max(seam.x,seam.y));
             // 遠くでも石の群れの濃淡が残る（298-1・312-1）。
             block*=1.+.10*noise2(m*vec2(1.9,.52))+.07*noise2(m*vec2(.61,.23));
@@ -241,12 +283,24 @@ export const futurePaving=`
             float ratio=mix(.09+.70*(1.-smoothstep(.2,4.2,mid.x+1.3*noise2(q*.31))),1.,join);
             float pale=mix(step(woodSeed(floor(row)+vec2(17.,7.)),ratio),ratio,smoothstep(.014,.056,wm.x));
             block*=1.+vec3(.138,.127,.112)*pale;
+            // 309-2・310-1と空中写真。北の門の前は、東へ続く道（ext-west-floor.js）と同じ石で、色も石ごとの差も同じ式。
+            // なめらかな床の際と門の前が淡く、1.5mで中間、2.6mで濃くなる3段。境は石1〜2個の幅。
+            if(P.x< -731.&&P.z< -460.){
+              float share=woodSeed(floor(row)+vec2(5.,41.)),keep=1.-smoothstep(.022,.082,wm.x);
+              float rim=min(mid.x,.8*(-477.-P.z))+.5*(share-.5)*keep,soft=.05+px+.25*(1.-keep);
+              float light=.92-.44*smoothstep(-soft,soft,rim-1.5)-.36*smoothstep(-soft,soft,rim-2.6);
+              block=walkBlock*(.825+.2*light)*(1.+keep*((share<light*.7?.085:share<light*.7+(1.-light)*.36?-.075:0.)+.07*(woodSeed(floor(row)+vec2(31.,7.))-.5)));
+              block*=(1.+.20*(noise2(m*310.)+.5*noise2(m*690.)-.75)*(1.-smoothstep(.0012,.0065,wm.x)))*(1.+.13*(sampleGrit.r-.466)+.16*(wear-.466))*(1.-.40*max(seam.x,seam.y));
+            }
             face=mix(face,block,brick);
             polish=mix(polish,.13,brick);
             pebble*=1.-brick;
           }
           // アリーナの園路。10×20cmの馬踏み。横断路と両端は薄紅、縦の通路と外周は灰色。
-          float court=smoothstep(-px,px,mid.y);
+          // 339-2・340-1。芝の土手の端、黒い塀、黒い棟に囲まれた門前も同じ敷石で、園路よりわずかに明るい。
+          vec2 yardAt=P.xz-vec2(-690.4,-375.1);
+          float yard=min(min(dot(yardAt,vec2(-.8197,-.5728)),dot(yardAt,vec2(-.542,.8404))),min(dot(P.xz-vec2(-700.3,-361.1),vec2(.5532,-.8330)),dot(P.xz-vec2(-711.4,-368.6),vec2(.837,.547))));
+          float court=smoothstep(-px,px,max(mid.y,yard));
           if(court>0.){
             bool north=P.z< -448.9&&P.x> -763.&&P.x< -745.1;
             vec2 id;
@@ -255,10 +309,32 @@ export const futurePaving=`
             float near=1.-smoothstep(.016,.075,ww.y);
             vec2 stage=P.xz-vec2(-797.72516712,-368.59151510);
             float beam=2.54-abs(dot(stage,vec2(.55595099,-.83121507))-53.08);
-            float ends=max(min(-799.4-P.x,P.z+428.),min(P.x+716.,P.z+393.));
-            float rose=smoothstep(-px,px,max(beam,ends));
-            vec3 paver=mix(vec3(.585,.581,.596),vec3(.655,.594,.552),rose);
+            // 南東の外周は339-4・340-1で灰色。薄紅は北西の端だけに残す。
+            float ends=min(-799.4-P.x,P.z+428.);
+            // 横断路の薄紅は環の内側で終わる。外周と門前は同じ灰色（339-2・340-1）。
+            beam=min(beam,49.5-length(P.xz-vec2(-752.03,-401.9)));
+            // 横断路より舞台側の縦の道4本、門側の横の道の西寄り、黒い棟へ向かう短い帯も薄紅。ほかは灰色。
+            // 協会の実写337・339・340と、大阪市の2025年の空中写真の両方で同じ分かれ方。
+            vec2 lane=vec2(dot(stage,vec2(.83121507,.55595099)),dot(stage,vec2(.55595099,-.83121507)));
+            float tan1=min(1.7-abs(mod(lane.x+2.75,22.5)-11.25),min(50.6-lane.y,lane.y-(abs(lane.x-19.75)>30.?18.3:26.9)));
+            tan1=max(tan1,min(1.7-abs(lane.y-75.9),min(lane.x+27.,44.-lane.x)));
+            tan1=max(tan1,min(.95-abs(lane.y-24.35),min(lane.x-58.2,69.-lane.x)));
+            float rose=smoothstep(-px,px,max(max(beam,ends),tan1));
+            // 日なたの写真では無彩色に近い。日光で暖色へ寄る分を引いておく。
+            vec3 paver=mix(mix(vec3(.603,.606,.615),vec3(.618,.621,.640),smoothstep(-px,px,-mid.y)),vec3(.603,.592,.586),rose);
             paver*=(1.+.115*(woodSeed(id+vec2(3.,29.))-.5)*near)*(.993+.05*stain+.17*grit*fine)*(1.-.44*joint);
+            // 324-1・324-4。中央の園路の北東の端だけ、大きな板石2列と細い金物の溝2本が通る（幅約0.9m、実写の目の高さから計算）。
+            float slabAt=dot(stage,vec2(.55595099,-.83121507))-53.08;
+            float slabBand=beam>0.?smoothstep(-px,px,slabAt-1.66):0.;
+            if(slabBand>0.){
+              float outer=step(2.17,slabAt),run=dot(stage,vec2(.83121507,.55595099))/.6+outer*.37;
+              float cut=1.-smoothstep(.004,.004+px,abs(fract(run+.5)-.5)*.6);
+              float slot=1.-smoothstep(.009,.009+px,min(abs(slabAt-1.67),abs(slabAt-2.17)));
+              vec3 slabTone=vec3(.592,.612,.662)*(1.+.05*(woodSeed(vec2(floor(run),outer+53.))-.5))*(.993+.05*stain+.10*grit*fine);
+              slabTone*=1.-.42*cut*.008/(.008+px);
+              slabTone=mix(slabTone,vec3(.335,.36,.39),slot*.018/(.018+px));
+              paver=mix(paver,slabTone,slabBand);
+            }
             face=mix(face,paver,court);
             polish=mix(polish,.09,court);
             pebble*=1.-court;
@@ -274,7 +350,7 @@ export const futurePaving=`
             vec2 id;
             float joint=futureJoint(span,vec2(.298,.0985),.0036,vec2(max(ws,px),ws),id);
             float near=1.-smoothstep(.016,.075,ws);
-            vec3 slab=vec3(.512,.513,.527)*(1.+.10*(woodSeed(id+vec2(41.,5.))-.5)*near)*(.993+.05*stain+.15*grit*fine)*(1.-.5*joint);
+            vec3 slab=vec3(.625,.622,.638)*(1.+.10*(woodSeed(id+vec2(41.,5.))-.5)*near)*(.993+.05*stain+.15*grit*fine)*(1.-.5*joint);
             face=mix(face,slab,passage);
             polish=mix(polish,.09,passage);
             pebble*=1.-passage;
@@ -308,6 +384,7 @@ export const futurePaving=`
               ink=mix(vec3(.46,.475,.505),vec3(.205,.21,.225),max(0.,mix(bar,.5,smoothstep(.004,.016,wl))-rim2));
             }
             face=mix(face,ink,cut);
+            westMark=cut;
             pebble*=1.-cut;
           }
           if(coverId>0){
@@ -336,11 +413,13 @@ export const futurePaving=`
                 face=mix(face,metal,inside2);
               }
               pebble*=1.-inside2;
+              westMark=max(westMark,type==1?inside2*smoothstep(size-.095-px,size-.095+px,away):inside2);
             }
           }
+          vec3 westFace=face;
           // 柵の内側の淡い帯と、足場の下の茶色。
           float pale=smoothstep(-px,px,high.z),tan1=smoothstep(-px,px,high.w);
-          face=mix(face,vec3(.602,.607,.612)*(dust+.29*grit*fine),pale);
+          face=mix(face,vec3(.617,.620,.627)*(dust+.29*grit*fine),pale);
           face=mix(face,vec3(.545,.437,.352)*(dust+.12*noise2(q*7.3)+.52*grit*fine),tan1);
           // 土手の人工芝は中央の芝と同じ材。柵の外は刈った芝の縁と低木の地面。
           float turf=smoothstep(-px,px,low.y),verge=smoothstep(-px,px,low.z+.03*noise2(q*9.7)*(1.-smoothstep(.03,.2,px)));
@@ -349,23 +428,24 @@ export const futurePaving=`
           if(green>0.){
             float strand=textureGrad(grass,q*.63,futureX*.63,futureY*.63).g-.379;
             float blade=textureGrad(grass,q.yx*.41,futureX*.41,futureY*.41).g-.379;
-            vec3 lawn=vec3(.355,.432,.142)*(1.+.86*strand+.07*stain);
+            vec3 lawn=vec3(.355,.432,.198)*${pile('q','px')}*(1.+.35*strand);
             vec3 rough=vec3(.302,.352,.158)*(1.+1.18*blade+.23*noise2(q*2.1)+.21*noise2(q*.53));
             // 生垣の根元に土が見える側。柵へ近いほど陰る。
             float root=smoothstep(.55,1.5,low.z);
-            vec3 soil=vec3(.262,.239,.206)*(1.+.42*grit*fine+.30*noise2(q*3.7));
+            vec3 soil=vec3(.415,.385,.360)*(1.+.42*grit*fine+.30*noise2(q*3.7));
             rough=mix(rough,soil,.52*root*smoothstep(-.18,.34,noise2(q*1.7)));
             face=mix(face,rough,verge);
             face=mix(face,lawn,turf);
             // 植込み。外周の約35cmは砂利の見切り、内側は草と腐葉土。
             float inner=smoothstep(.31,.43,high.x+.06*noise2(q*6.1));
             vec3 bark=vec3(.468,.402,.386)*(1.+.24*noise2(q*31.)*(1.-smoothstep(.01,.06,px))+.44*grit*fine);
-            vec3 thicket=mix(soil,vec3(.254,.312,.134)*(1.+1.24*blade+.26*noise2(q*1.9)),smoothstep(-.32,.10,noise2(q*1.3)+.42*(blade+.05)));
+            vec3 thicket=mix(soil,vec3(.369,.432,.156)*(1.+1.24*blade+.26*noise2(q*1.9)),smoothstep(-.32,.10,noise2(q*1.3)+.42*(blade+.05)));
             face=mix(face,mix(bark,thicket,inner),planted);
             polish*=1.-green;
             pebble*=1.-green;
           }
           base=mix(base,face,own);
+          base=mix(base,westFace,westMark*westLay*(1.-plot));
           n=normalize(mix(n,vec3(0.,1.,0.),own*.94));
           vitrified=mix(vitrified,polish,own);
           futureSmooth=max(futureSmooth,own);

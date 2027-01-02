@@ -9,6 +9,7 @@ import {ffields,sweets} from './hall-b37-0-north.js'
 import {noguchi} from './hall-b37-0-noguchi.js'
 import {nichirei,ramen,theo} from './hall-b37-0-south.js'
 import {terrace} from './hall-b37-0-terrace.js'
+import {nichireiSign} from './ext-g-nichirei-sign.js'
 const rooms={ffields,noguchi,sweets,ramen,nichirei,theo}
 const [OX,OZ,DX,DZ]=POSE,MIRROR=.10
 export function installHall({meshes,light,mobile}){
@@ -32,6 +33,7 @@ export function installHall({meshes,light,mobile}){
  const F=builder(mobile);panes(F,mobile);const front=add(F.geometry(),clear,'正面と側面の硝子',4)
  const A=builder(mobile);frames(A,mobile);add(A.geometry(true),light.material(9,null,[1,1,1],true),'枠と開いた扉')
  const Y=builder(mobile);posts(Y);terrace(Y,mobile);add(Y.geometry(true),light.material(0,null,[1,1,1],true),'前庭')
+ const S=builder(mobile);nichireiSign(S);add(S.geometry(),solid,'テラスニチレイの館名')
  const D=builder(mobile);backing(D);const doors=add(D.geometry(),solid,'遠景の扉口'),plates=doors.geometry.index,plate=plates.array.slice()
  let done=false,shown=''
  // 店内では自分の区画だけ、外では届く距離の区画を描く。硝子は同じ距離で不透明へ寄せてあるため、入替わりは見えない。

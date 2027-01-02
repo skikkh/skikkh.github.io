@@ -93,7 +93,7 @@ export function porch(q){
   for(const x of [u-.62,u+.62])seat(q,x,v+(x<u?.02:-.03))
  }
  // 黒い鋼の棚。穴あき板の背、木の段、下は木の引き戸。
- const nums=[print(220,72,D.tag(3,'関西シウマイ弁当','1,112円')),print(220,72,D.tag(4,'おかめ弁当','1,112円')),print(220,72,D.tag(5)),print(220,72,D.tag(6)),print(220,72,D.tag(7,'アニバーサリー幕の内','1,500円')),print(220,72,D.tag(8,'','920円')),print(220,72,D.tag(9)),print(220,72,D.tag(10))]
+ const nums=[print(220,72,D.tag(3,'関西シウマイ弁当','1,112円')),print(220,72,D.tag(4,'おかめ弁当','1,112円')),print(220,72,D.tag(5,'関西まるごと うまいもんめぐり','2,500円')),print(220,72,D.tag(6,'牛焼肉わっぱ弁当','1,100円')),print(220,72,D.tag(7,'アニバーサリー幕の内','1,500円')),print(220,72,D.tag(8,'おにぎり手箱 小富士','920円')),print(220,72,D.tag(9)),print(220,72,D.tag(10))]
  const food=[0,1,2,3,4,5].map(n=>print(190,130,D.lunchTop(n*2+1))),label=print(150,60,D.tag(0,'えきそば','')),crate=print(340,140,D.noodleBox),poster=print(200,280,D.noodlePoster),small=print(150,220,D.cup),chair=print(300,190,D.stool)
  ;[6.75,8.02,9.29].forEach((v,n)=>at(5.58,v,-Math.PI/2,()=>{
   const w=.60,d=.21

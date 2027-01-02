@@ -1,35 +1,101 @@
 import {distantFacade} from './distant-facade.js'
+import {ringSlats} from './ext-r-slats.js'
+import {ringFittings} from './ext-r-fittings.js'
+import {ringStairs} from './ext-r-stairs.js'
+import {southRails} from './ext-r-south-rails.js'
+import {ringDrains} from './ext-r-drains.js'
+import {ringPostKit} from './ext-r-post-kit.js'
+import {ringPostEyes} from './ext-r-post-eyes.js'
+import {ringTrailer} from './ext-r-trailer.js'
+import {rampBeams} from './ext-r-ramp-beams.js'
+import {rampKit} from './ext-r-ramp-kit.js'
+import {roofBlooms} from './ext-r-blooms.js'
+import {slopeKit} from './ext-r-slope-kit.js'
 import {openHalls} from './hall-index.js'
 import {recordWalkTime} from './walk-limit.js'
+import {zoneC,zoneCNear,zoneCShell} from './ext-c-zone.js'
+import {serbiaWalk} from './ext-c-serbia-front.js'
+import {windArbor} from './ext-wind-arbor.js'
 import {portableStages} from './portable-stages.js'
+import {seaIsland} from './ext-sea-island.js'
 import {waEave} from './wa-eave.js'
+import {germanWood,germanOpenings,germanBooth} from './ext-e-germany.js'
+import {germanRoofs,germanRoofPlants} from './ext-e-germany-roofs.js'
+import {germanCowls,germanCrown} from './ext-e-germany-cowl.js'
+import {germanTerrace,germanBeds,germanPlants,germanGarden} from './ext-e-germany-garden.js'
+import {germanRampOpen,germanRamp,germanRampWires} from './ext-e-germany-ramp.js'
 import {italianKiosks} from './italian-kiosks.js'
+import {islandRim} from './ext-lawn-island.js'
 import {waterReturns} from './water-returns.js'
 import {reflectPanes} from './reflecting-pane.js'
+import {mobilityWalls} from './ext-mobility-walls.js'
 import {myakuEave} from './myaku-eave.js'
+import {guestHouseWalls} from './ext-guest-house.js'
+import {guestRoof,guestWest} from './ext-j-guest.js'
 import {myakuService} from './myaku-service.js'
 import {coCloud} from './co-cloud.js'
 import {coCloudDistant} from './co-cloud.js'
 import {rayDistant} from './ray-garden.js'
 import {myakuEntry} from './myaku-entry.js'
+import {studioFar} from './ext-studio-far.js'
 import {commonsCOpen} from './commons-c-open.js'
 import {commonsCorners} from './commons-corners.js'
+import {mobilityGround} from './ext-mobility-ground.js'
 import {nomoFan} from './nomo-fan.js'
 import {lifeEntrance,lifePlinth} from './life-entrance.js'
+import {backYardFloor} from './ext-e-back-yard.js'
 import {jellyHill} from './jelly-hill.js'
 import {jellyVerge} from './jelly-verge.js'
+import {whiteDome} from './ext-white-dome.js'
 import {surveyedUtilities} from './surveyed-utilities.js'
 import {megaCanvas} from './mega-canvas.js'
 import {westGarden} from './west-shabon.js'
+import {belgiumYard} from './ext-belgium-yard.js'
 import {groupShelters} from './rest-tents.js'
+import {groveDining} from './ext-grove-dining.js'
+import {studioSide} from './ext-f-studio-side.js'
+import {floorFigures} from './ext-f-floor-figures.js'
+import {italyFront} from './ext-f-italy-front.js'
+import {plazaDining} from './ext-f-plaza-dining.js'
+import {dutchBedEdge} from './ext-f-dutch-bed.js'
+import {usaTents} from './ext-usa-tents.js'
+import {forestSeats} from './ext-forest-seats.js'
 import {sweets} from './p02-sweets.js'
+import {windDining} from './ext-wind-dining.js'
 import {gardenRestroom} from './garden-restroom.js'
+import {windBeds} from './ext-wind-beds.js'
+import {plantEdges} from './ext-common-s-edges.js'
+import {isleEdges} from './ext-common-s-isle.js'
+import {mulch} from './ext-common-s-mulch.js'
 import {stonePergola} from './stone-pergola.js'
+import {squareParasols} from './ext-e-square-shades.js'
+import {serviceYard} from './ext-i-service-yard.js'
+import {northRoad} from './ext-i-north-road.js'
+import {nttRear} from './ext-i-ntt-rear.js'
+import {rearYard} from './ext-i-rear-yard.js'
 import {cornerSlats} from './corner-slats.js'
 import {rinnLight} from './rinn-light.js'
+import {irelandSkin,irelandCrown} from './ext-e-ireland.js'
 import {malaysiaName} from './malaysia-name.js'
 import {canadaLight,canadaName} from './canada-light.js'
+import {canadaPlaza} from './ext-h-canada-plaza.js'
+import {foldRoofs} from './ext-h-fold-roofs.js'
+import {southeastGrounds} from './ext-h-grounds.js'
+import {blackHall} from './ext-h-black-hall.js'
+import {rayCourt} from './ext-h-ray-court.js'
+import {ringSouth} from './ext-h-ring-south.js'
+import {northLane} from './ext-h-north-lane.js'
+import {backYards} from './ext-h-back-yards.js'
+import {ropeHouse} from './ext-h-portugal.js'
+import {canadaRoof} from './ext-h-canada-roof.js'
+import {courts} from './ext-h-courts.js'
+import {qatarWater} from './ext-h-qatar-water.js'
+import {pavilionFlags} from './ext-h-flags.js'
+import {rayLane} from './ext-h-ray-lane.js'
+import {swissVines} from './ext-h-swiss-vines.js'
+import {southLot} from './ext-h-south-lot.js'
 import {czechGlass} from './czech-glass.js'
+import {southZone,kuwaitBedCut} from './ext-g-zone.js'
 import {italyFoyer,italyLeft} from './italy-foyer.js'
 import {coBeingFeet} from './co-being-feet.js'
 import {bulgariaSash} from './bulgaria-sash.js'
@@ -38,37 +104,89 @@ import {brazilInterior} from './brazil-interior.js'
 import {brocadeRear} from './brocade-rear.js'
 import {bulgariaFins} from './bulgaria-fins.js'
 import {ukBlock} from './uk-block.js'
+import {polandCourt,polandTone} from './ext-f-poland.js'
+import {singaporeYard} from './ext-f-singapore-yard.js'
+import {wallTones} from './ext-f-walls.js'
+import {southYard} from './ext-f-south-yard.js'
+import {romaniaCourt} from './ext-f-romania.js'
+import {commonsDWalls} from './ext-f-commons-d.js'
+import {commonsDYard} from './ext-f-d-yard.js'
+import {commonsEWalls} from './ext-f-commons-e.js'
+import {pavilionWalls} from './ext-f-pavilion-walls.js'
+import {angolaFront} from './ext-f-angola.js'
+import {loungeHut} from './ext-f-lounge.js'
+import {pebbleEdge,zoneFBeds,streetBeds,plazaBeds} from './ext-f-pebbles.js'
+import {omanForecourt,hungaryForecourt} from './ext-f-oman.js'
+import {hillShades,doorGuide} from './ext-f-hungary-hill.js'
+import {hungaryBed} from './ext-f-hungary-bed.js'
+import {omanShade,omanPosts} from './ext-f-oman-shade.js'
+import {backLanes} from './ext-f-lanes.js'
+import {rearE} from './ext-f-rear-e.js'
+import {ukFront} from './ext-f-uk-front.js'
+import {back84} from './ext-f-84-back.js'
+import {angolaRoof,dropSmall} from './ext-f-far.js'
+import {bulgariaFarCourt} from './ext-f-bulgaria-far.js'
 import {monacoGlazing} from './monaco-glazing.js'
 import {prepareJapan,japanShell,japanHall} from './japan-hall.js'
 import {closeJapan} from './japan-path.js'
+import {eastYard} from './east-yard.js'
+import {eastRearWalls} from './ext-east-rear.js'
 import {japanBoard} from './japan-board.js'
 import {luxVisit} from './lux-visit.js'
 import {luxFrame,luxRoof} from './lux-frame.js'
 import {angolaSide} from './angola-side.js'
 import {cellCourt} from './cell-court.js'
+import {cellConcrete} from './ext-cell-concrete.js'
 import {cellWest} from './cell-west.js'
 import {kuraFront} from './kura-front.js'
 import {arenaBack,arenaBackLevel} from './arena-back.js'
+import {saunaScreen} from './ext-sauna-screen.js'
 import {nepalVisit} from './nepal-visit.js'
+import {nepalDome} from './ext-e-nepal-dome.js'
 import {nepalCourt,nepalOuterMaskRelief} from './nepal-court.js'
+import {nepalFar,nepalYard} from './ext-e-nepal.js'
 import {courtRibbon} from './court-ribbon.js'
 import {dialogueEntry} from './dialogue-entry.js'
+import {earthThatch} from './ext-earth-thatch.js'
 import {philippinesVisit} from './philippines-visit.js'
 import {philippineEdge} from './philippine-edge.js'
+import {philippinesFar} from './ext-philippines-far.js'
 import {brazilTransom} from './brazil-transom.js'
+import {yardUnits} from './ext-e-yard-units.js'
 import {pavilionBays} from './pavilion-bays.js'
 import {earthShelf} from './earth-shelf.js'
+import {kansaiWest,kansaiYard} from './ext-kansai-side.js'
+import {kansaiFront,kansaiWhite} from './ext-e-kansai.js'
+import {shellSkins} from './ext-e-shells.js'
 import {bahrainLetters,bahrainVisit} from './bahrain-visit.js'
+import {germanBenches} from './ext-e-germany-benches.js'
 import {bahrainFrame,bahrainDistant} from './bahrain-frame.js'
 import {facadeLamps,singaporeName} from './facade-lamps.js'
 import {gardenFrames,c19Distant} from './garden-frames.js'
 import {walletSash} from './wallet-sash.js'
+import {greyHalls} from './ext-grey-halls.js'
 import {sailFront} from './sail-front.js'
+import {stageShell} from './ext-arena-stage.js'
 import {belgiumEdge} from './belgium-edge.js'
 import {belgiumHeart} from './belgium-heart.js'
+import {southeastYard} from './ext-j-yard.js'
+import {eastLots} from './ext-j-lots.js'
+import {freightYard} from './ext-j-freight.js'
+import {inspectionGate} from './ext-j-gate.js'
+import {freightTerminal} from './ext-j-port.js'
+import {freightNorth} from './ext-j-north.js'
+import {northLot} from './ext-u-north-lot.js'
+import {eastLot} from './ext-u-east-lot.js'
+import {trailerLot} from './ext-i-freight.js'
+import {busChargers} from './ext-j-charger.js'
+import {biogas} from './ext-j-biogas.js'
+import {trunkRoad} from './ext-j-trunk.js'
+import {guestCourt} from './ext-j-court.js'
+import {freightSea} from './ext-j-sea.js'
 import {belgiumFloor} from './belgium-floor.js'
 import {kuwaitQueue} from './kuwait-queue.js'
 import {kuwaitName} from './kuwait-name.js'
+import {westYard,westYardFloor} from './ext-west-yard.js'
 import {kuwaitWing} from './kuwait-wing.js'
 import {kuwaitRim} from './kuwait-rim.js'
 import {australiaVisit} from './australia-visit.js'
@@ -78,43 +196,88 @@ import {courtStone} from './court-stone.js'
 import {omanEnds,omanName,omanExteriorFinish} from './oman-ends.js'
 import {hungaryPosts,hungarySign} from './hungary-posts.js'
 import {motherRibs} from './mother-ribs.js'
+import {miraiBody} from './ext-mirai-body.js'
+import {miraiBack} from './ext-i-mirai-back.js'
+import {miraiBerm,miraiYard} from './ext-i-mirai-berm.js'
+import {nttLawn} from './ext-i-ntt-lawn.js'
+import {miraiPergola} from './ext-i-mirai-pergola.js'
+import {gateBases} from './ext-i-bases.js'
+import {westFront} from './ext-i-west-front.js'
+import {gateDetails} from './ext-i-details.js'
 import {malaysiaLower} from './malaysia-lower.js'
+import {malaysiaRear,malaysiaBamboo} from './ext-e-malaysia-rear.js'
+import {malaysiaBoard,malaysiaFloor,malaysiaStage} from './ext-e-malaysia-board.js'
 import {walletBays} from './wallet-bays.js'
+import {domeYard} from './ext-dome-yard.js'
 import {travelRoom} from './travel-room.js'
 import {podlasiePanel} from './podlasie-panel.js'
 import {koreaRail} from './korea-rail.js'
+import {healthApron} from './ext-e-health-apron.js'
 import {luxAnnex} from './lux-annex.js'
+import {luxWalls} from './ext-e-lux-walls.js'
 import {luxRail} from './lux-rail.js'
 import {luxRetail,luxAperture} from './lux-retail.js'
 import {basho} from './b44-basho-plan.js'
 import {convenience} from './convenience.js'
 import {honeyCafe} from './b44-honey.js?v=240a'
 import {nuriSide} from './nuri-side.js'
+import {bahrainRoof} from './ext-g-bahrain.js'
 import {azFacade} from './az-facade.js'
 import {windStreet} from './wind-street.js'
 import {futureFeet} from './future-feet.js'
+import {futureSkin} from './ext-future-city.js'
+import {grandCourt} from './ext-grand-court.js'
 import {valleyGate} from './valley-gate.js'
 import {lifeBoxes} from './life-boxes.js'
+import {villageSkin,villageFar} from './ext-u-village.js'
+import {boxSkin,boxFar,keepFaces,keepLow} from './ext-u-boxes.js'
+import {czechRest,czechRestNear} from './ext-u-czech.js'
 import {villagePassage} from './village-passage.js'
 import {commonsTrim} from './commons-trim.js'
+import {commonsASlate,commonsACanopy} from './ext-e-commons-a.js'
+import {ringMarkets} from './ext-ring-markets.js'
+import {northMetal,northMetalFar} from './ext-e-north-metal.js'
 import {sideEaves} from './side-eaves.js'
+import {westGateHalls} from './ext-west-hall.js'
+import {pasonaYard} from './ext-b-pasona-yard.js'
+import {wasseYard} from './ext-b-wasse-yard.js'
+import {theatreScreen} from './ext-b-theatre-screen.js'
+import {gundamBenches} from './ext-b-benches.js'
+import {pergolaShades} from './ext-b-pergola.js'
+import {gateSeating} from './ext-b-gate-seats.js'
+import {lawnShade} from './ext-b-lawn-shades.js'
+import {southHut} from './ext-b-south-hut.js'
+import {westDoors} from './ext-b-west-doors.js'
+import {westVerge} from './ext-b-west-verge.js'
+import {restPlaza} from './ext-b-rest-plaza.js'
+import {yardDetails} from './ext-b-yard-details.js'
+import {ringBox} from './ext-b-lawn-details.js'
+import {westWalls,westWallsFar} from './ext-b-reclad.js'
+import {westFarClear,westFarRest,westFarShapes} from './ext-b-far.js'
+import {fabricFar} from './ext-w-fabric-far.js'
+import {villageToiletFar} from './ext-w-village-far.js'
 import {kansaiBands} from './kansai-bands.js'
 import {prepareKansai} from './kansai-ink.js'
 import {monacoCourt} from './monaco-court.js'
-import {nuriFlags} from './nuri-flags.js'
+import {nuriFlags,nuriFlagsFar} from './nuri-flags.js'
 import {kansaiSides} from './kansai-sides.js'
+import {windShopWalls} from './ext-wind-shops.js'
 import {waInfo} from './wa-info.js'
 import {nordicExit} from './nordic-exit.js'
 import {dhowBasin} from './dhow-basin.js'
 import {powerSkin} from './power-skin.js'
 import {womenTrellis} from './women-trellis.js'
+import {saunaRoofCut} from './ext-sauna-deck.js'
 import {nomoShell} from './nomo-shell.js'
 import {nomoCues} from './nomo-cues.js'
 import {romaniaEntries} from './romania-entries.js'
-import {thaiEnds,thaiCourt} from './thai-ends.js'
+import {northRoofs} from './ext-e-roofs.js'
+import {thaiEnds,thaiWall,thaiCourt} from './thai-ends.js'
 import {equilibriumCrown} from './equilibrium-crown.js'
+import {equilibriumRoof} from './ext-g-equilibrium.js'
 import {emiratesPalms} from './emirates-palms.js'
 import {measuredBays} from './measured-bays.js'
+import {eastShrubs} from './ext-arena-east.js'
 import {windowRuns} from './window-runs.js'
 import {groupRoofs} from './group-roofs.js'
 import {marketBays} from './market-bays.js'
@@ -134,12 +297,15 @@ import {beginModels,endModels,readModel,modelSignal} from './resources.js'
 import {roofLinks} from './roof-links.js'
 import {indiaRoof} from './india.js'
 import {turkiyeFront} from './turkiye.js'
+import {plazaShadeRow,updatePlazaBenches} from './ext-plaza-shades.js'
 import {sumitomo} from './sumitomo.js'
 import {dutch} from './dutch.js'
 import {ringElevators} from './ring-elevators.js'
 import {escalators} from './escalators.js'
 import {ringCrossings} from './crossing.js'
+import {serviceRoadNetwork} from './ext-service-roads.js'
 import {vending} from './vending.js'
+import {coolSpotYard} from './ext-cool-spot.js'
 import {australiaRetail} from './australia-retail.js'
 import {inochi} from './inochi.js'
 import {maltaDisplay} from './malta-front.js'
@@ -147,6 +313,13 @@ import {pavilionDepth} from './pavilion-depth.js'
 import {pavilionNight} from './pavilion-night.js'
 import {southSlips} from './bamboo-front.js'
 import {bambooSigns} from './bamboo-court.js'
+import {lapoppoBanner} from './ext-d-lapoppo.js'
+import {dropOldTower} from './ext-l-toilet-tower.js'
+import {farNames} from './ext-l-far-names.js'
+import {dropWestLetters} from './ext-l-belgium.js'
+import {raiseSlabLetters} from './ext-l-bulgaria.js'
+import {nordicFar} from './ext-l-nordic.js'
+import {paperDomePair} from './ext-paper-domes.js'
 import {classifyShell} from './globe-surfaces.js'
 import {skyFacilities} from './roof-rooms.js'
 import {siteFences as installSiteFences} from './site-fences.js'
@@ -155,30 +328,113 @@ import {waRings} from './wa-rings.js'
 import {monuments} from './monuments.js'
 import {steed} from './steed.js'
 import {kuroshio} from './kuroshio.js'
+import {northForecourts} from './ext-forecourts.js'
+import {hillRest,hillSteel} from './ext-d-hill-rest.js'
+import {hillColumns} from './ext-d-hill-columns.js'
+import {hillEdge} from './ext-d-hill-edge.js'
+import {thaiYard} from './ext-d-thai-yard.js'
+import {thaiQueue} from './ext-d-thai-queue.js'
+import {thaiHerbs} from './ext-d-thai-herbs.js'
+import {thaiFront,thaiSkin,saudiWalls} from './ext-d-thai-front.js'
+import {tuft as yardTuft} from './ext-d-thai-yard.js'
+import {turkeyFar,silverDrums} from './ext-d-far.js'
+import {prefabOffices,clearPrefab} from './ext-d-prefab.js'
+import {skinPhotos} from './ext-d-skins.js'
+import {spainRear} from './ext-d-spain-rear.js'
+import {thaiStalls} from './ext-d-thai-stalls.js'
+import {thaiTerrace} from './ext-d-thai-terrace.js'
+import {whiteTree} from './ext-d-white-tree.js'
+import {turkeyFlag} from './ext-d-turkey-flag.js'
+import {oldLog} from './ext-d-old-log.js'
+import {azFront} from './ext-d-az-front.js'
+import {saudiFlag} from './ext-d-saudi-flag.js'
+import {saudiSigns} from './ext-d-saudi-sign.js'
+import {monacoMirror,monacoLetters} from './ext-d-monaco-mirror.js'
+import {treeMural} from './ext-d-tree-mural.js'
+import {kogeiSigns} from './ext-d-kogei.js'
+import {kogeiFront} from './ext-d-kogei-front.js'
+import {kogeiWall,clearKogeiWall} from './ext-d-kogei-wall.js'
+import {monacoAnnex} from './ext-d-monaco-annex.js'
+import {saudiBed,saudiBlockSkin} from './ext-d-small-blocks.js'
+import {saudiCourt} from './ext-d-saudi-court.js'
+import {saudiFloor} from './ext-d-saudi-floor.js'
+import {sushiroBack} from './ext-d-sushiro-back.js'
+import {koreaYard} from './ext-d-korea-yard.js'
+import {saudiRoof,cells as saudiCells} from './ext-d-saudi-roof.js'
+import {saudiStone,saudiLouvres} from './ext-d-saudi-stone.js'
+import {farSkins} from './ext-d-far-skins.js'
+import {walletFar} from './ext-d-wallet-far.js'
+import {trimFar} from './ext-d-distance.js'
+import {monacoGarden} from './ext-d-monaco-garden.js'
+import {monacoYard} from './ext-d-monaco-yard.js'
+import {azApron} from './ext-d-az-apron.js'
+import {stageTent} from './ext-d-stage-tent.js'
+import {turkeyShed} from './ext-d-turkey-shed.js'
+import {turkeyRoof} from './ext-d-turkey-roof.js'
+import {spainYard} from './ext-d-spain-yard.js'
+import {spainPath} from './ext-d-spain-path.js'
+import {spainBack} from './ext-d-spain-back.js'
+import {plantWalls} from './ext-d-plant-walls.js'
+import {westRocks} from './ext-d-west-rocks.js'
+import {eastRocks} from './ext-d-east-rocks.js'
+import {forestVerge,timberPath} from './ext-d-forest-paths.js'
+import {spainNight} from './ext-d-spain-night.js'
+import {stageGarden} from './ext-d-stage-garden.js'
+const exteriorD=(key,meshes,light)=>{
+  skinPhotos(meshes)
+  if(key==='7')thaiSkin(meshes)
+  if(key==='19')hillSteel(meshes,true)
+  if(key==='31'){saudiRoof(meshes,light);saudiBlockSkin(meshes);saudiStone(meshes)}
+  if(key==='7'||key==='31')spainNight(meshes)
+  if(key==='17'||key==='35')clearPrefab(meshes,key)
+  if(key==='5'||key==='6'){silverDrums(meshes);monacoAnnex(meshes);monacoMirror(meshes)}
+}
 import {seasons} from './korea.js'
 import {infiniteGarden} from './infinite.js'
 import {parvis} from './statues.js'
+import {northArtwork} from './ext-arena-artwork.js'
 import {sideMarbles,sideVeil} from './side-marbles.js'
 import {eastGable} from './east-gable.js'
 import {nomoSteps} from './nomo-steps.js'
 import {france,gateSigns} from './france.js'
 import {registration} from './registration.js'
+import {eastGrounds} from './ext-i-grounds.js'
+import {annexWalls} from './ext-i-annex.js'
+import {equipmentYard} from './ext-i-yard.js'
+import {nomoYard} from './ext-i-nomo-yard.js'
+import {nomoStones} from './ext-i-nomo-stones.js'
+import {flowerOfHope} from './ext-i-bloom.js'
+import {miraiEntry,miraiStep} from './ext-i-mirai-entry.js'
+import {miraiDrain} from './ext-i-mirai-drain.js'
+import {miraiForecourt,miraiFore} from './ext-i-mirai-fore.js'
+import {storeAlley} from './ext-i-store-alley.js'
+import {yardWalls} from './ext-i-yard-walls.js'
+import {clearNorthMass} from './ext-i-shop-north.js'
+import {nomoFar} from './ext-i-nomo-far.js'
 import {staff} from './score.js'
 import {osaka} from './osaka.js'
 import {ntt} from './ntt.js'
 import {shopColumns} from './shop-columns.js'
+import {earthRack} from './ext-l-earth.js'
+import {dropOldIndonesia,indonesiaLetters} from './ext-l-indonesia.js'
 import {manekiMenus} from './maneki-menus.js'
+import {southeastGround} from './ext-j-southeast.js'
+import {southeastShore} from './ext-j-shore.js'
 import {portals,withoutOldGates} from './gates.js'
 import {america} from './america.js'
 import {swiss} from './swiss.js'
+import {northShrubs} from './ext-arena-north.js'
 import {terrace} from './terrace.js'
 import {sills} from './sills.js'
+import {hallTower,hallFar,hallRoof,warehouseWalls,warehouseRoof} from './ext-j-hall.js'
+import {eastFaces} from './ext-j-faces.js'
 import {commonsFDoor} from './commons-f-door.js'
 import {joinery} from './joinery.js'
 import {scanCourt} from './scan-court.js'
 import {mirrorPavilion} from './membrane.js'
 import {illumination,webnet} from './fixtures.js'
 import {stardust} from './mirage.js'
+import {vertiportApron} from './ext-vertiport-apron.js'
 import {performances} from "./performance.js"
 import {snack} from "./snack.js"
 import {cascade} from './cascade.js'
@@ -192,9 +448,11 @@ import {finish} from './post.js'
 import {outerStage,clearOuterStage} from './outer-stage.js'
 import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
+import {westWaste} from './ext-west-south.js'
 import {watcher,pen as inkPen,tend as inkTend} from './outline-pen.js'
 import inkLetters from './inside-type.js'
-globalThis.expoInk=ctx=>inkPen(ctx,inkLetters)
+import {record as storeRecord,inkMesh as storeInkMesh} from './ext-l-ink.js'
+globalThis.expoInk=Object.assign(ctx=>inkPen(ctx,inkLetters),{record:storeRecord,inkMesh:storeInkMesh})
 
 // 画面に映るプログラムの有効な画像のうち、まだ転送していない大きなものを選ぶ。
 function images(renderer,objects,programFor){
@@ -334,6 +592,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const [low,ring,stoneData]=await Promise.all([
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip')
   ])
+  keepLow(low) // 離れた形の塗り直す面を、切り抜きと移動の前に控える
   // いのちめぐる冒険の外周に重なっていた手すり。床上約81cmで切れている旧形だけを除く。
   // 位置を照合できない場合は残し、隣の区画と別の柵には触れない。
   {
@@ -350,9 +609,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }
   const bahrainLettering=bahrainLetters(ring)
   lifePlinth(ring,low,light)
+  kuwaitBedCut(ring)
   const lifts=escalators(scene,light,ring,mobile)
+  domeYard(scene,light,terrainMap.ground)
   const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
+  islandRim(scene,light,terrainMap.ground)
   const applyNomo=nomoCues(low)
   maltaDisplay(low,light,false)
   kuraFront(low,light,false)
@@ -367,10 +629,28 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   // rank は配列の順序だけを変える。6館の近景の有無は同じグループを直接参照する。
   const byGroup=Object.fromEntries(groups.map(g=>[g.key,g]))
   omanExteriorFinish(byGroup['67'].lo,false)
+  miraiBody(byGroup['46'].lo,light,scene)
+  // 軽い形では、本体の処理が板を塗り替えるので、道路側は必ず後に置く。
+  miraiBack(byGroup['46'].lo,light,scene)
+  annexWalls(byGroup['46'].lo,light,scene)
+  storeAlley(byGroup['46'].lo,light,scene)
+  for(const k of ['0','46'])yardWalls(k,byGroup[k].lo,light,scene)
+  clearNorthMass(byGroup['46'].lo)
+  for(const m of nomoFar(light)){byGroup['46'].lo.push(m);scene.add(m)}
   rayDistant(byGroup['57'].lo)
+  windShopWalls(byGroup['26'].lo,light,scene)
+  westFarClear(byGroup)
+  westWallsFar(byGroup,light,scene)
+  westFarRest(byGroup,light,scene)
+  fabricFar(byGroup['86'].lo,light,scene)
+  bulgariaFarCourt(byGroup['77'].lo,light,scene)
   const utilities=surveyedUtilities(scene,light,byGroup)
   for(const m of low){classifyShell(m,false);siteShell(m)}
   withoutOldGates(low)
+  villageFar(byGroup['24'].lo,light)
+  villageToiletFar(byGroup['24'].lo,light,scene)
+  boxFar(byGroup,light)
+  czechRest(byGroup,light)
   clearOuterStage(low)
   const reborn=await osaka(scene,light,low,mobile)
   const halls=openHalls()
@@ -439,87 +719,229 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const nttWeight=eastNtt.group.getObjectByName('銀幕の小片')?.material?.uniforms?.probeReady
   const e03=guide.find(o=>o.code==='E03')
   if(e03)e03.rise=.134
+  futureSkin(byGroup['25'].lo,light,scene)
+  grandCourt(byGroup['25'].lo,light,scene)
   const tm=await steed(renderer,scene,light,low,mobile)
-  bahrainDistant(byGroup['59'].lo,light)
+  bahrainDistant(byGroup['59'].lo,light);nordicFar(byGroup['59'].lo,light)
+  powerSkin(byGroup['46'].lo,light,scene)
+  commonsASlate(byGroup['19'].lo,light);commonsACanopy(scene,light)
+  guestHouseWalls(byGroup['46'].lo,light,scene)
+  guestRoof(byGroup['46'].lo,light,scene);guestWest(byGroup['46'].lo,light,scene)
   thaiCourt(scene,ring,light)
+  germanBenches(ring)
+  eastRearWalls(byGroup['46'].lo,light,scene)
   luxRoof(ring,light)
+  nepalFar(byGroup['11'].lo,light,true);nepalYard(scene,light,terrainMap.ground)
   luxAperture(ring)
+  nepalDome(scene,ring,light)
+  kansaiYard(scene,light)
+  kansaiWest(byGroup['1'].lo,light,scene)
+  kansaiWhite(byGroup['1'].lo,light);kansaiFront(byGroup['1'].lo,light,scene)
   const nederland=await dutch(scene,light,low,ring)
   malaysiaName(ring,light)
-  bambooSigns(ring,light)
+  dropOldTower(ring);raiseSlabLetters(ring);bambooSigns(ring,light);lapoppoBanner(scene,light,ring)
+  paperDomePair(scene,light,terrainMap.ground)
+  northMetalFar(byGroup['1'].lo,light,scene)
   kuwaitName(ring,light)
+  healthApron(ring,light)
   kuwaitQueue(ring,light)
+  germanWood(byGroup['17'].lo,light,scene);germanOpenings(scene,light);germanBooth(byGroup['1'].lo,light)
+  germanRoofs(byGroup['17'].lo);germanRoofs(byGroup['1'].lo)
+  germanCowls(byGroup['17'].lo);germanCrown(scene,light)
+  germanTerrace(byGroup['17'].lo,true);germanBeds(scene,light);germanPlants(byGroup['17'].lo,light,scene)
+  germanRampOpen(byGroup['17'].lo);germanRamp(scene,light)
   rinnLight(ring,light,true)
+  irelandSkin(byGroup['13'].lo,light);irelandCrown(byGroup['13'].lo,light,scene)
   hungarySign(ring,light)
-  omanName(ring,light)
+  malaysiaRear(byGroup['13'].lo,light,scene);malaysiaBamboo(byGroup['13'].lo,light,scene);malaysiaBoard(ring,light);malaysiaFloor(ring,light);malaysiaStage(byGroup['13'].lo,light,scene)
+  greyHalls(byGroup['26'].lo,light,scene,26)
+  greyHalls(byGroup['44'].lo,light,scene,44)
+  omanName(ring,light);omanPosts(ring,light)
   canadaName(ring,light)
+  yardUnits(ring,light)
   singaporeName(ring,light)
+  luxWalls(byGroup['11'].lo,light,scene)
   scene.add(...low,...ring)
   early()
   await parvis(scene,light,ring)
+  const northArt=northArtwork(scene,light,mobile)
   await sideMarbles(scene,light,ring)
   italyLeft(scene,ring,light)
   const austria=await staff(scene,light,ring,gateSigns)
+  stageShell(byGroup['44'].lo,light,scene)
   const updateShopColumns=shopColumns(scene,light,mobile,ring)
+  earthRack(scene,light,mobile,ring)
+  dropOldIndonesia(scene);indonesiaLetters(scene,light,terrainMap.ground)
   const updateManeki=manekiMenus(scene,light,mobile,ring)
+  const seaWaste=mobilityGround.build(scene,light)
   const gateways=await portals(scene,light)
+  westYard(byGroup['44'].lo,light,scene)
+  westYardFloor(scene,light,terrainMap.ground)
   progress(84)
   pendingEarly=early(true)
   if(pendingEarly)await pendingEarly
   const eastOuter=outerStage(scene,light,guide,mobile)
   const portable=portableStages(scene,light,guide,mobile)
+  southeastGround(scene,light)
+  southeastShore(scene,light)
   const eastInner=await eastStage(scene,light,ring,mobile)
   const hill=jellyHill(light)
   const originalGround=terrainMap.park.ground
   terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??hill.level(x,z)??arenaBackLevel(x,z)??originalGround(x,z)
+  const beforeEntry=terrainMap.ground
+  terrainMap.ground=terrainMap.park.ground=(x,z)=>miraiStep(x,z)??miraiFore(x,z)??beforeEntry(x,z)
   const crossings=ringCrossings(scene,light,terrainMap.ground)
+  serviceRoadNetwork(scene,light,terrainMap.ground)
   const tactiles=tactile(scene,light,terrainMap.ground,mobile,terrainMap)
+  eastYard(scene,light)
+  northRoofs(byGroup['1'].lo)
   island(scene,light,terrainMap.park)
+  const eastShrubSet=eastShrubs(scene,light,terrainMap.ground,mobile)
   const retail=australiaRetail(scene,ring,light,mobile)
+  hallTower(byGroup['46'].lo,light,scene)
+  hallFar(byGroup['46'].lo,light,scene)
+  hallRoof(byGroup['46'].lo,light,scene)
+  warehouseRoof(byGroup['64'].lo,light,scene)
+  warehouseWalls(byGroup['64'].lo,light,scene)
+  eastFaces(byGroup['46'].lo,light,scene)
   const parkMist=inochi(scene,light,mobile)
   const drinks=vending(scene,light,mobile)
+  coolSpotYard(scene,light,terrainMap.ground)
   const post=finish(renderer,camera,light,mobile,film)
   const infinity=infiniteGarden(renderer,scene,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile,ring)
   pendingEarly=early(true,post.passes)
   if(pendingEarly)await pendingEarly
   if(film)await landscape.loadRoof()
+  vertiportApron.build(scene,light)
+  southeastYard(scene,light)
+  eastLots(scene,light)
+  freightYard(scene,light)
+  inspectionGate(scene,light)
+  freightTerminal(scene,light)
+  freightNorth(scene,light)
+  northLot(scene,light)
+  eastLot(scene,light)
+  trailerLot(scene,light)
+  busChargers(scene,light)
+  biogas(scene,light)
+  trunkRoad(scene,light)
+  guestCourt(scene,light)
+  freightSea(scene,light)
   const westWall=megaCanvas(renderer,scene,light,terrainMap,mobile)
   const india=indiaRoof(scene,light)
+  zoneC(scene,light,terrainMap.ground,byGroup)
+  serbiaWalk(terrainMap)
   const usa=await america(renderer,scene,light,low,ring,mobile)
   const helvetia=await swiss(scene,light,low)
+  backYardFloor(scene,light,terrainMap.ground)
   const p22=guide.find(o=>o.code==='P22')
   if(p22)Object.assign(p22,{
     door:[[147.1037,1.67,136.6868],[168.9736,1.67,130.5295]],
     fov:48,rise:.209
   })
   const refund=await registration(scene,light)
+  const windArborSet=windArbor(scene,light,mobile)
   const craft=await joinery(scene,light)
+  eastGrounds(scene,light,terrainMap.ground)
+  miraiEntry(scene,light)
+  miraiDrain(scene,light)
+  miraiForecourt(scene,light)
+  miraiYard(scene,light)
+  miraiPergola(scene,light)
+  nttLawn(scene,light,terrainMap.ground)
+  gateBases(scene,light)
+  westFront(scene,light,terrainMap.ground)
+  gateDetails(scene,light)
+  // 土手の高さは歩くときだけに使う。先に渡すと、平らな舗装の面まで土手に沿って持ち上がり、土の上に重なる。
+  const beforeBerm=terrainMap.ground
+  terrainMap.ground=(x,z)=>miraiBerm(x,z)??beforeBerm(x,z)
+  equipmentYard(scene,light,terrainMap.ground)
+  nomoYard(scene,light,terrainMap.ground)
+  nomoStones(scene,light,terrainMap.ground)
+  flowerOfHope(scene,light,terrainMap.ground)
   const turkiye=turkiyeFront(scene,light)
+  plazaShadeRow(scene,light,terrainMap.ground)
   const pergola=stonePergola(scene,light,terrainMap.ground,stoneData)
   const westPlay=westGarden(scene,light,terrainMap.ground,mobile)
+  const belgiumFront=belgiumYard(scene,light,terrainMap.ground)
   const schoolTents=groupShelters(scene,light,terrainMap.ground,mobile)
+  groveDining(scene,light,terrainMap.ground);plazaDining(scene,light,terrainMap.ground);dutchBedEdge(scene,light,terrainMap.ground);italyFront(scene,light,terrainMap.ground);studioSide(scene,light,terrainMap.ground,ring);floorFigures(scene,light,terrainMap.ground)
+  squareParasols(scene,light,terrainMap.ground)
+  serviceYard(scene,light,terrainMap.ground)
+  northRoad(scene,light,terrainMap.ground)
+  nttRear(scene,light,terrainMap.ground)
+  rearYard(scene,light,terrainMap.ground)
+  usaTents(scene,light,terrainMap.ground)
+  forestSeats(scene,light,terrainMap.ground)
   const sweetsTent=sweets(scene,light,mobile,renderer)
+  const windDiningSet=windDining(scene,light,terrainMap.ground)
+  const canadaSeats=canadaPlaza(scene,light,terrainMap.ground,ring),turnFoldRoofs=foldRoofs(scene,light),turnCourts=courts(scene,light,terrainMap.ground),vines=swissVines(scene,light,mobile),lotWest=southLot(scene,light),turnBlackHall=(qatarWater(scene,light,terrainMap.ground),pavilionFlags(scene,light,terrainMap.ground),rayLane(scene,light,terrainMap.ground),rayCourt(scene,light,terrainMap.ground),northLane(scene,light,terrainMap.ground),backYards(scene,light,terrainMap.ground),canadaRoof(scene,light),blackHall(scene,light)),turnRingSouth=ringSouth(scene,light,terrainMap.ground,mobile),turnFarLawn=southeastGrounds(scene,light,terrainMap.ground)
   const gardenToilet=gardenRestroom(scene,light,terrainMap.ground)
   const toiletSites=siteFittings(scene,light,terrainMap.ground)
+  const windBedsSet=windBeds(scene,light,terrainMap.ground,mobile)
+  const plantEdgeSet=plantEdges(scene,light,terrainMap.ground,mobile)
+  isleEdges(scene,light,terrainMap.ground)
+  const stopMulch=mulch(scene,light,terrainMap.ground,mobile)
   const siteFences=installSiteFences(scene,light,mobile,terrainMap.ground,byGroup)
   skyFacilities(scene,light,ring,toiletSites)
+  whiteDome(byGroup['44'].lo,light,scene)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
   coCloudDistant(byGroup['49'].lo,light,scene)
+  mobilityWalls(byGroup['47'].lo,light,scene)
+  for(const m of byGroup['56'].lo)for(const k of [m.material].flat())ropeHouse(k)
   commonsCorners(byGroup['37'].lo,light,scene)
+  studioFar(byGroup['61'].lo,light,scene,61)
+  westFarShapes(byGroup,light,scene)
+  const theatreScreenSet=theatreScreen(scene,light,terrainMap.ground)
+  const gundamBenchSet=gundamBenches(scene,light,terrainMap.ground)
+  westVerge(scene,light)
+  restPlaza(scene,light)
+  yardDetails(scene,light,terrainMap.ground)
+  const ringBoxSet=ringBox(scene,light,terrainMap.ground)
+  const pergolaSet=pergolaShades(scene,light,terrainMap.ground)
+  const gateSeatSet=gateSeating(scene,light,terrainMap.ground)
+  const lawnShadeSet=lawnShade(scene,light,terrainMap.ground)
+  southHut(scene,light,terrainMap.ground)
+  const westDoorSet=westDoors(scene,light,terrainMap.ground)
+  const wasseYardSet=wasseYard(scene,light,terrainMap.ground)
+  const pasonaYardSet=pasonaYard(scene,light,terrainMap.ground)
+  studioFar(byGroup['88'].lo,light,scene,88)
   cellWest(byGroup['68'].lo,light,true)
+  saunaScreen(byGroup['27'].lo,light,scene)
   commonsFDoor(scene)
+  cellConcrete(byGroup['68'].lo,light)
   commonsCOpen(scene,light)
+  philippinesFar(byGroup['14'].lo,light,scene)
   const pair=await monuments(scene,light,craft.letters,terrainMap.ground)
+  earthThatch(byGroup['66'].lo,light)
   const korean=await seasons(scene,light,craft.letters,low,mobile)
   const spanish=await kuroshio(scene,light,low)
-  const shore=await terrace(scene,light,craft.letters)
+  northForecourts(scene,light,terrainMap.ground)
+  hillRest(scene,light,terrainMap.ground);hillColumns(scene,light,terrainMap.ground);hillEdge(scene,light,terrainMap.ground)
+  thaiYard(scene,light,terrainMap.ground)
+  thaiQueue(scene,light,terrainMap.ground)
+  thaiHerbs(scene,light,terrainMap.ground)
+  spainYard(scene,light,terrainMap.ground);spainPath(scene,light,terrainMap.ground,spanish.stairs);spainBack(scene,light,terrainMap.ground);plantWalls(scene,light,terrainMap.ground);westRocks(scene,light,terrainMap.ground,terrainMap.park);eastRocks(scene,light,terrainMap.ground,terrainMap.park,terrainMap.park.texture);forestVerge(scene,light,terrainMap.ground,terrainMap.park);timberPath(scene,light,terrainMap.ground,terrainMap.park.texture)
+  thaiFront(scene,light,terrainMap.ground,yardTuft)
+  thaiStalls(scene,light,ring);thaiTerrace(scene,light,terrainMap.ground);whiteTree(scene,light,ring);turkeyFlag(scene,light,terrainMap.ground);oldLog(scene,light,terrainMap.ground);sushiroBack(scene,light);koreaYard(scene,light,terrainMap.ground);monacoGarden(scene,light);monacoYard(scene,light,terrainMap.ground);azApron(scene,light,terrainMap.ground);stageTent(scene,light,terrainMap.ground);azFront(scene,light,terrainMap.ground);saudiFlag(scene,light);saudiSigns(scene,light,ring,[{c:[-81.770,-288.103],n:[.903,.430],y:1.035,foot:.94,old:36}]);monacoLetters(scene,light,terrainMap.ground)
+  spainRear(scene,scene.getObjectByName('スペイン館・段床と切文字'),light)
+  thaiSkin(byGroup['7'].lo,true);saudiWalls(byGroup['31'].lo);spainNight(byGroup['7'].lo);hillSteel(byGroup['19'].lo,true);saudiRoof(byGroup['31'].lo,light);saudiBlockSkin(byGroup['31'].lo);saudiStone(byGroup['31'].lo,true);saudiLouvres(scene,light,saudiCells);spainNight(byGroup['31'].lo);for(const k of ['4','5','6','17','18','35'])farSkins(byGroup[k].lo);walletFar(byGroup['4'].lo,light,true);turkeyFar(byGroup['5'].lo,light);silverDrums(byGroup['5'].lo,true);silverDrums(byGroup['6'].lo,true);monacoAnnex(byGroup['5'].lo,true);monacoAnnex(byGroup['6'].lo,true);monacoMirror(byGroup['5'].lo);monacoMirror(byGroup['6'].lo);hillSteel(ring.filter(m=>m.userData.group===204))
+  farNames(byGroup,light,scene) // 離れた形の塗り（farSkins）の後。先に置くと館名にも壁の模様がかかる
+  kogeiSigns(scene,light);kogeiFront(scene,light,terrainMap.ground);kogeiWall(scene,light);clearKogeiWall(byGroup['6'].lo);saudiBed(scene,light);saudiCourt(scene,light);saudiFloor(scene,light,terrainMap.ground);nuriFlagsFar(scene,light,terrainMap.ground)
+  treeMural(scene,light);turkeyShed(scene,light);turkeyRoof(scene,light);prefabOffices(scene,light);clearPrefab(byGroup['17'].lo,'17',true);clearPrefab(byGroup['35'].lo,'35',true)
+  stageGarden(scene,light,terrainMap.ground)
+  trimFar(scene) // 区域D。離れた時だけ粗い形に替える
+  const shore=await terrace(scene,light,craft.letters,byGroup)
   const stair=await france(renderer,scene,light,mobile,film)
+  saunaRoofCut(byGroup['27'].lo,light,scene)
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film,terrainMap.ground)
   const court=scanCourt(scene,light,ring,terrainMap.ground,pavilion.reflect)
+  const northShrubSet=northShrubs(scene,light,terrainMap.ground,mobile)
   const fittings=await illumination(scene,light,mobile,terrainMap.ground,terrainMap.sky)
   const firstSign=scene.children.length
   const waReflection=waRings(scene,light,ring,renderer,mobile)
+  const seaIslandSet=seaIsland(scene,light,terrainMap.ground,mobile)
   // 撮影が済むまで、準備中の六面を読ませない。追加された案内の反射の強さだけを受け取る。
   let signWeight
   if(phone&&waReflection)for(let i=firstSign;i<scene.children.length;i++)scene.children[i].traverse(o=>{
@@ -527,22 +949,55 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(u?.signMirror&&u.signNear)signWeight=u.signNear
   })
   const meshFence=ring.find(m=>m.userData.group===200)
+  ringSlats(scene,light,ring)
+  ringFittings(scene,light)
+  ringStairs(scene,light,ring)
+  southRails(scene,light)
+  ringDrains(scene,light)
+  ringPostKit(scene,light)
+  ringPostEyes(scene,light)
+  ringTrailer(scene,light)
+  rampBeams(scene,light)
+  rampKit(scene,light)
+  roofBlooms(scene,light)
+  slopeKit(scene,light)
   const table=snack(scene,light)
+  const centralSouth=southZone(scene,light,terrainMap.ground,mobile,byGroup)
   const jets=plaza(scene,light,mobile)
   const arch=await cascade(renderer,scene,light,ring,mobile,film)
   const draw=await water(renderer,scene,light,mobile,film,jets,terrainMap.park,arch)
+  westWaste.build(scene,light)
   Object.assign(post.photo,{water:draw.photoWater,pixelHeight:jets.material.uniforms.pixelHeight,rest:typeof rest==='undefined'?null:rest})
   const dust=stardust(scene,light,jets.material.uniforms.pixelHeight,mobile)
+  polandTone(byGroup['69'].lo,light)
+  polandCourt(scene,light,terrainMap.ground)
+  singaporeYard(scene,light,terrainMap.ground)
+  southYard(scene,light,terrainMap.ground)
+  romaniaCourt(scene,light,terrainMap.ground,byGroup['70'].lo,ring)
+  pebbleEdge(scene,light,terrainMap.ground,zoneFBeds,undefined,.42,undefined,1,.31)
+  pebbleEdge(scene,light,terrainMap.ground,streetBeds,'通りの植え床の玉石の縁',.42,[.64,.60,.60],1,.28)
+  pebbleEdge(scene,light,terrainMap.ground,plazaBeds,'広場の植え床の玉石の縁',.44,[.66,.62,.61],1,.33)
+  omanForecourt(scene,light,terrainMap.ground);hungaryForecourt(scene,light,terrainMap.ground);hillShades(scene,light,terrainMap.ground);hungaryBed(scene,light,terrainMap.ground);doorGuide(scene,light,terrainMap.ground);angolaRoof(scene,light);omanShade(scene,light)
+  backLanes(scene,light,terrainMap.ground)
+  rearE(scene,light,terrainMap.ground);ukFront(scene,light,terrainMap.ground);back84(scene,light,terrainMap.ground);dropSmall(scene)
+  for(const k of [38,40,66,67,70,71,76,77,84,88])wallTones(byGroup[k].lo,light,k)
+  commonsDWalls(scene,light,terrainMap.ground);commonsDYard(scene,light,terrainMap.ground)
+  commonsEWalls(scene,light,terrainMap.ground)
+  pavilionWalls(scene,light,terrainMap.ground)
+  angolaFront(scene,light,terrainMap.ground)
+  loungeHut(scene,light,terrainMap.ground)
   const shows=performances(scene,light,jets,mobile,film)
 
   let now=0,last=-10,lastShadow=-10,pending=null,loading=null
   let selected=[],exterior
+  boxFar(byGroup,light,'14')
   const preferExterior=distantFacade()
   // 同じ棟が通常の距離内に入ったら、外形だけの状態を入館可能な近景として扱わない。
   const stale=g=>g.hi&&(!selected.includes(g)||g.hi.exteriorOnly&&g!==exterior)
   const walkQueue={get selected(){return selected},get loading(){return loading},fetchTime:0,setupTime:0}
   // 直前の選択からの平均の速度（m/秒）と、1区画を読み終えて取り付けるまでの秒数。秒数は実際にかかった時間でならす。
   const drift=new T.Vector3(),stood=new T.Vector3(),due=new T.Vector3()
+  bahrainRoof(scene,light,byGroup['59'].lo)
   let span=3
   // ブラウザの寸法変更と近景の画像転送を同じ描画周期に集中させない。
   let resizingUntil=0,lastTransfer=-Infinity
@@ -629,7 +1084,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         const stand=new T.ShaderMaterial({
           defines:{...m.defines},vertexShader:m.vertexShader,fragmentShader:m.fragmentShader,
           side:m.side,vertexColors:m.vertexColors,transparent:m.transparent,forceSinglePass:m.forceSinglePass,
-          uniforms:{kind:{value:0}}
+          uniforms:{kind:{value:0},venueGroup:{value:m.uniforms.venueGroup?.value}}
         })
         stand.onBeforeCompile=m.onBeforeCompile
         stand.customProgramCacheKey=m.customProgramCacheKey
@@ -687,6 +1142,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }
   // 区画の組み立て。大きな区画では続けて1秒近くかかるので、yield の所で描画と操作に譲る。
   function* install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios,visitorServices){
+    keepFaces(meshes)
     utilities.install(g.key,meshes)
     if(g.key==='31')spanish.split(meshes)
     if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
@@ -719,6 +1175,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='52')brazilBay(meshes,light)
     if(g.key==='59')bahrainFrame(meshes,light)
     if(g.key==='59')nordicScreen(meshes,light)
+    centralSouth.near(g.key,meshes)
     if(g.key==='56')canadaLight(meshes,light)
     if(g.key==='60')czechGlass(meshes,light)
     if(g.key==='40')italyFoyer(meshes,light)
@@ -742,8 +1199,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     eventWalls(g.key,meshes,light)
     yield
     if(g.key==='27')arenaBack(meshes,light)
+    if(g.key==='27')saunaScreen(meshes,light)
     if(g.key==='11')nepalCourt(meshes,light)
     if(g.key==='11')courtRibbon(meshes,light)
+    if(g.key==='27')saunaRoofCut(meshes,light)
     if(g.key==='66')dialogueEntry(meshes,light)
     if(g.key==='14'){philippineEdge(meshes,light);philippinesVisit(meshes,light,mobile)}
     yield
@@ -751,7 +1210,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     yield
     pavilionBays(g.key,meshes,light)
     if(g.key==='66')earthShelf(meshes,light)
+    if(g.key==='66')earthThatch(meshes,light)
     if(g.key==='40')belgiumEdge(meshes,light)
+    if(g.key==='40')dropWestLetters(meshes)
     if(g.key==='40')belgiumHeart(meshes,light)
     yield
     if(g.key==='40')belgiumFloor(meshes,light)
@@ -759,6 +1220,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     yield
     if(g.key==='31')sailFront(meshes,light)
     if(g.key==='36')gardenFrames(meshes,light,mobile,g.lo)
+    zoneCNear(g.key,meshes,light)
     if(g.key==='17')walletSash(meshes,light)
     if(g.key==='40'||g.key==='76')facadeLamps(g.key,meshes,light)
     if(g.key==='76')singaporeVisit(meshes,light,mobile)
@@ -774,36 +1236,59 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='67')omanEnds(meshes,light)
     if(g.key==='67')hungaryPosts(meshes,light)
     if(g.key==='46')motherRibs(meshes,light)
+    if(g.key==='46')miraiBack(meshes,light)
+    if(g.key==='46')miraiBody(meshes,light)
+    if(g.key==='46')annexWalls(meshes,light)
     if(g.key==='13')malaysiaLower(meshes,light)
+    if(g.key==='13')malaysiaRear(meshes,light)
+    if(g.key==='46')eastRearWalls(meshes,light)
     if(g.key==='4')walletBays(meshes,light)
     if(g.key==='4')travelRoom(meshes,light)
     if(g.key==='69')podlasiePanel(meshes,light)
+    if(g.key==='46'){hallTower(meshes,light);hallRoof(meshes,light)}
+    if(g.key==='46')eastFaces(meshes,light)
+    if(g.key==='64'){warehouseWalls(meshes,light);warehouseRoof(meshes,light)}
     if(g.key==='4')koreaRail(meshes,light)
     if(g.key==='11')luxAnnex(meshes,light)
     if(g.key==='11')luxRail(meshes,light)
+    if(g.key==='69')polandTone(meshes,light)
+    if([38,40,66,67,70,71,76,77,84,88].includes(+g.key))wallTones(meshes,light,+g.key)
     if(g.key==='11')luxVisit(meshes,scene,renderer,light,mobile,landscape.trees,ring)
     yield
     if(g.key==='6')nuriSide(meshes,light)
     if(g.key==='4')azFacade(meshes,light,ring,renderer,terrainMap.ground)
     yield
     if(g.key==='25'){futureFeet(meshes,light);windStreet(meshes,light)}
-    if(g.key==='11'){valleyGate(meshes,light);nepalVisit(meshes,light,mobile,ring);yield;nepalOuterMaskRelief(meshes,light,mobile)}
+    if(g.key==='11'){valleyGate(meshes,light);nepalVisit(meshes,light,mobile,ring);yield;nepalOuterMaskRelief(meshes,light,mobile);nepalFar(meshes,light)}
     yield
     if(g.key==='11')luxRetail(meshes,light,mobile,renderer)
+    if(g.key==='11')luxWalls(meshes,light)
     basho(g.key,meshes,light,mobile,renderer)
     convenience(g.key,meshes,light,mobile,renderer)
     if(g.key==='44')honeyCafe(meshes,light,mobile,renderer)
+    if(g.key==='44')whiteDome(meshes,light)
     yield
     if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='24')villagePassage(meshes,light,terrainMap.ground)
-    if(g.key==='19')commonsTrim(meshes,light)
+    if(g.key==='24')villageSkin(meshes,light)
+    boxSkin(meshes,light,g.key)
+    if(g.key==='19'){commonsTrim(meshes,light);commonsASlate(meshes,light)}
+    if(g.key==='26')windShopWalls(meshes,light)
     if(g.key==='1')kansaiSides(meshes,light)
     yield
     if(g.key==='17')waEave(meshes,light)
+    if(g.key==='17')germanWood(meshes,light)
+    if(g.key==='17'){germanRoofs(meshes);germanRoofPlants(meshes,light)}
+    if(g.key==='17')germanCowls(meshes)
+    if(g.key==='17'){germanTerrace(meshes);germanGarden(meshes,light);germanRampOpen(meshes);germanRampWires(meshes,light)}
     if(g.key==='1')waInfo(meshes,light)
+    if(g.key==='1')germanRoofs(meshes)
     if(g.key==='5'||g.key==='6')monacoCourt(g.key,meshes,light)
-    if(g.key==='6')nuriFlags(meshes,light,terrainMap.ground)
+    if(g.key==='6'){nuriFlags(meshes,light,terrainMap.ground);clearKogeiWall(meshes)}
+    if(g.key==='26')greyHalls(meshes,light,null,26)
     if(g.key==='1')kansaiBands(meshes,light)
+    if(g.key==='1')kansaiWest(meshes,light)
+    if(g.key==='1')kansaiWhite(meshes,light)
     yield
     if(g.key==='59')nordicExit(meshes,light)
     if(g.key==='46'){
@@ -816,12 +1301,18 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     yield
     if(g.key==='46')nomoSteps(meshes,light)
     if(g.key==='13')cornerSlats(meshes,light)
+    if(g.key==='13')malaysiaBamboo(meshes,light)
     if(g.key==='13')rinnLight(meshes,light)
+    if(g.key==='13')irelandSkin(meshes,light)
     if(g.key==='70')romaniaEntries(meshes,light)
+    if(g.key==='1')northRoofs(meshes)
     if(g.key==='7')thaiEnds(meshes,light)
-    if(g.key==='88')equilibriumCrown(meshes,light)
+    exteriorD(g.key,meshes,lighting)
+    if(g.key==='7')thaiWall(meshes) // 区域D。鏡に映る景色の関数は thaiSkin が足すので、その後に呼ぶ
+    if(g.key==='88'){equilibriumCrown(meshes,light);equilibriumRoof(meshes)} // 描画の準備より前に膜を本来の材質へ
     if(g.key==='47')emiratesPalms(meshes,light)
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
+    if(g.key==='44')stageShell(meshes,light)
     pavilionNight(g.key,meshes)
     pavilionDepth(g.key,meshes)
     yield
@@ -831,10 +1322,16 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='0')eastGable(meshes,light)
     if(g.key==='49')coCloud(meshes,light)
     if(g.key==='47')myakuEntry(meshes,light)
+    if(g.key==='47')mobilityWalls(meshes,light)
     if(g.key==='47')myakuService(meshes,light)
     if(g.key==='47')myakuEave(meshes,light)
+    if(g.key==='46')guestHouseWalls(meshes,light)
+    if(g.key==='46'){guestRoof(meshes,light);guestWest(meshes,light)}
     if(g.key==='37')commonsCorners(meshes,light)
+    if(g.key==='1'||g.key==='3')ringMarkets(g.key,meshes,light)
     sideEaves(g.key,meshes,light)
+    if(g.key==='44')westGateHalls(meshes,light)
+    westWalls(g.key,meshes,light)
     if(g.key==='46'){
       nomoFan(meshes,light)
       yield
@@ -842,17 +1339,24 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       yield
     }
     if(g.key==='88')waterReturns(meshes,light)
+    if(g.key==='44')westYard(meshes,light)
     if(g.key==='53'){
       meshes.lifeVisit=lifeEntrance(meshes,light,hill,gateLight)
       meshes.push(jellyVerge(T,light))
     }
     visitorServices?.(g.key,meshes,light,mobile)
+    if(g.key==='1')northMetal(meshes,light)
     yield
     studios?.(g.key,meshes,light,terrainMap)
     yield
     // リンクと画像の転送中は、まだ親のない展示の更新や床への進入を始めない。
     if(hallModules)yield* halls.attach(g.key,hallModules,{meshes,light,renderer,mobile,terrainMap},()=>g.hi===meshes)
+    if(g.key==='60')czechRestNear(meshes,light)
+    if(g.key==='25'){futureSkin(meshes,light);grandCourt(meshes,light)}
     if(g.key==='68')cellWest(meshes,light)
+    if(g.key==='68')cellConcrete(meshes,light)
+    if(g.key==='46')storeAlley(meshes,light)
+    if(g.key==='0'||g.key==='46')yardWalls(g.key,meshes,light)
     // 版の字を輪郭で重ねる。材質の準備より前に済ませ、後から描かれる版は毎回の更新で拾う。
     yield
     meshes.ink=watcher(meshes,0);meshes.ink()
@@ -916,11 +1420,28 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(exteriorOnly){
           // 館内、案内所、動的な展示物を取り寄せず、測量済みの外形だけを使う。
           meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
+          keepFaces(meshes)
+          exteriorD(g.key,meshes,lighting) // 区域D。外形だけの近景にも同じ張り替え
           meshes.exteriorOnly=true
+          if(g.key==='4')walletFar(meshes,light) // 館内の部品が無い外形だけの近景にも、テントと床を置く
+          if(g.key==='25')boxSkin(meshes,light,g.key) // 海側の裏は、futureSkin が面を移す前に重ねる
+          // 離れて正面に見るときの外形だけの近景にも、同じ壁の素材を張る。
+          if([38,66,70,71,84].includes(+g.key))wallTones(meshes,light,+g.key)
+          // 150〜242m離れて見る外形だけの表示にも、同じ壁を張る。
+          if(g.key==='26'){windShopWalls(meshes,light);greyHalls(meshes,light,null,26)}
+          if(g.key==='25'){futureSkin(meshes,light);grandCourt(meshes,light)}
           if(signal.aborted||exterior!==g)continue
           for(const m of meshes){classifyShell(m,true);siteShell(m)}
+          zoneCShell(g.key,meshes,light)
+          if(g.key==='24')villageSkin(meshes,light)
+          boxSkin(meshes,light,g.key)
           if(!firstView)await rest.arrive(meshes,post.rt,signal)
           if(signal.aborted||exterior!==g)continue
+          if(g.key==='1'){kansaiWest(meshes,light);kansaiWhite(meshes,light);kansaiFront(meshes,light)}
+          shellSkins(g.key,meshes,light)
+          // 外形だけの近景にも、写真を使わない西側の壁を付ける。34・80の区画は常設の部品も一緒に出る。
+          if(g.key==='34'||g.key==='80')entries.split(g.key,meshes)
+          westWalls(g.key,meshes,light,g.key!=='34')
           attach(g,meshes)
           lastDetail=performance.now()
           continue
@@ -1032,7 +1553,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     let request=loadDetail(pos,range,count)
     if(indonesia.indonesiaWanted&&selected.includes(indonesia)&&!indonesia.hi?.indonesia){
       // この館に近づくまで館内のコード・植栽・文字を読み込まない。離脱時は外壁の元の面を戻す。
-      const indonesiaURL=new URL('./indonesia-visit.js?v=75f8da3b84',import.meta.url)
+      const indonesiaURL=new URL('./indonesia-visit.js?v=cc0a643e76',import.meta.url)
       request=Promise.all([request,import(indonesiaURL.href)]).then(([,room])=>{
         const meshes=indonesia.hi
         if(indonesia.indonesiaWanted&&meshes&&!meshes.indonesia&&selected.includes(indonesia)){
@@ -1281,18 +1802,23 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     retail(camera.position)
     if(nederland)nederland.update(camera)
     utilities.update(camera.position)
+    northArt.update(camera.position)
     halls.update(camera,seconds)
     for(const g of groups)g.hi?.ink?.()
     inkTend(scene)
     byGroup['60']?.hi?.maltaTransomOrder?.(camera.position.y)
     sumitomoHall.update(camera.position)
+    centralSouth.update(camera.position)
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
     landscape.update(camera.position,camera.fov)
+    belgiumFront.update(camera.position)
     westWall.update(camera,travelClock)
     tactiles.update(camera.position)
     crossings.update(camera.position,travelClock)
+    seaWaste.update(camera.position)
     lifts.update(camera.position,travelClock)
+    northShrubSet.update(camera.position)
     elevators.update(camera.position,travelClock)
     drinks.update(camera.position)
     byGroup['44']?.hi?.basho?.(camera.position)
@@ -1302,10 +1828,24 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     byGroup['27']?.hi?.kuraView?.(camera.position,mobile,renderer)
     pergola.update(camera.position)
     westPlay.update(camera.position,seconds)
+    windArborSet.update(camera.position)
     schoolTents.update(camera.position)
+    pasonaYardSet.update(camera.position);ringBoxSet.update(camera.position)
+    wasseYardSet.update(camera.position)
+    theatreScreenSet.update(camera.position)
+    gundamBenchSet(camera.position)
+    pergolaSet.update(camera.position)
+    gateSeatSet.update(camera.position)
+    lawnShadeSet.update(camera.position)
+    westDoorSet.update(camera.position)
     sweetsTent.update(camera.position)
+    windDiningSet.update(camera.position)
+    updatePlazaBenches(camera.position)
     gardenToilet.update(camera.position)
     toiletSites.update(camera.position)
+    windBedsSet.update(camera.position)
+    plantEdgeSet.update(camera.position)
+    stopMulch(camera.position)
     siteFences.update(camera.position)
     helvetia.update(camera.position)
     reborn.update(camera.position,seconds)
@@ -1313,6 +1853,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     entries.update(groups,seconds,camera.position)
     eastOuter.update(camera,seconds)
     portable.update(camera.position)
+    canadaSeats.update(camera.position)
+    turnFoldRoofs(camera.position)
+    turnCourts(camera.position)
+    turnBlackHall(camera.position,byGroup['55']?.hi)
+    turnRingSouth(camera.position)
+    turnFarLawn(byGroup['46'].hi)
     india.update(camera,seconds)
     usa.update(camera,seconds)
     tm.update(camera,seconds)
@@ -1329,9 +1875,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     byGroup['77']?.hi?.exhibitView?.(camera.position)
     byGroup['4']?.hi?.azView?.(camera.position,seconds)
     austria.update(camera.position,!!byGroup['52']?.hi)
+    seaIslandSet.update(camera.position)
     updateShopColumns(camera.position)
     updateManeki(camera.position)
     gateways.update(camera.position,seconds)
+    eastShrubSet.update(camera.position)
     // 携帯の最初の一枚は選んだ入口の原寸近景で描く。次の区画は初回コンパイル後に選ぶ。
     // 行き先を切り替えたら次の周期を待たない。離れた近景を先に降ろし、新しい場所の物を送る前に領域を空ける。
     if(!film && !(initial&&mobile) && (relocated||now-last>.42)){
@@ -1348,7 +1896,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     table.visible=camera.position.y<30&&Math.hypot(camera.position.x+57,camera.position.z-183.22)<64
     // 準備で描画を見送る間は stage.visible が false のまま。上演状態は play() が設定した値を使う。
     const active=light.uniforms.spectacle.value===1
-    shows.stage.visible=false; jets.visible=false; dust.visible=false
+    shows.hideAircraft(); shows.stage.visible=false; jets.visible=false; dust.visible=false
     fittings.group.visible=false
     meshFence.visible=false
     pair.update(camera.position)
@@ -1477,7 +2025,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }
   function shade(seconds){
     court.update(camera.position)
-    const update=()=>light.update(camera.position,seconds,landscape.view)
+    const update=()=>{light.update(camera.position,seconds,landscape.view);landscape.updateEdge(seconds)}
     if(film)update();else rest.shadow(update,light.refresh)
   }
   // 地上への切替後も、端末によっては公演用の材質だけが数秒遅れて仕上がる。
@@ -1498,8 +2046,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     fittings.group.visible=true
     fittings.update(camera)
     shows.stage.visible=active
+    shows.update(seconds,camera)
     jets.visible=[1,2].includes(jets.material.uniforms.mode.value)
-    shows.update(seconds)
     arch.illuminate(seconds,jets.material.uniforms.score.value)
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
     // 階段の反射には画角外の棟も映る。移動したら前の位置の準備を引きずらない。
@@ -1540,7 +2088,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     camera.fov=fov
     // 低い位置でも遠くの文字と薄膜の前後が入れ替わらないようにする。接写時だけ最短距離を詰める。
     const range=Math.hypot(p[0]-t[0],p[1]-t[1],p[2]-t[2])
-    camera.near=camera.position.y>80?1.2:range<.71?.013:.131
+    camera.near=camera.position.y>80?1.2:range<.71?.013:camera.position.y>32?.9:.131
     camera.updateProjectionMatrix()
   }
   pendingEarly=early(true)

@@ -26,7 +26,7 @@ export function drawSheet(pen){
   const {rect,oval,ring,poly,line,text}=pen,areas={},cells=[]
   const cell=(name,w,h,fn)=>cells.push([name,w,h,fn])
   // 読めない行。長さと濃さだけを残す。
-  function lines(c,x,y,w,n,step,t=3){for(let i=0;i<n;i++)rect(c,x,y+i*step,w*(.62+.38*Math.abs(Math.sin(i*2.7+x))),t)}
+  function lines(c,x,y,w,n,step,t=3){/* 読めない行。文字に見せかけないため描かない（未確認） */}
   const bits=(n,fn)=>{for(let i=0;i<n;i++)fn(i,Math.sin(i*12.9898)*43758.5453%1,Math.sin(i*78.233)*12543.123%1)}
   function chicken(x,y,r,dark){
     oval('#f3ece2',x,y,r,r*.94);oval(dark?'#7c1d14':'#b4531c',x,y,r*.84,r*.77)
@@ -110,30 +110,30 @@ export function drawSheet(pen){
   })}
   pill('line4',380,'#8be7ff','#12a8f0','4','명동',true);pill('line2',400,'#8dffd0','#0fd98a','2','을지로입구',false)
   cell('entrance',240,64,(w,h)=>{rect('#c5202b',0,0,w,h);text('ENTRANCE',120,20,20,'#fbeeee',{font:latin});text('入口',120,46,21,'#fbeeee')})
-  cell('caption',280,58,(w,h)=>{rect('#bd2430',0,0,w,h);rect('#f2c9c9',64,15,152,8);rect('#f2c9c9',88,34,104,8)})
+  cell('caption',280,58,(w,h)=>{rect('#bd2430',0,0,w,h);/* 読めない行。描かない（未確認） */})
   cell('super',220,220,(w,h)=>{rect('#1a7bd6',0,0,w,h);for(const [a,b]of [[1,1],[-1,1],[1,-1],[-1,-1]])for(const k of [0,1])line('#d9ecfb',7,[[110+a*(74-k*0),110+b*(78)],[110+a*98,110+b*98]]);oval('#f5f9fd',110,110,76,88);text('행복',110,76,62,'#c5202e',{font:kr,weight:900,w:112});text('슈퍼',110,144,62,'#c5202e',{font:kr,weight:900,w:112})})
-  cell('jokbal',290,220,(w,h)=>{rect('#d5204c',0,0,w,h);oval('#fbf7f3',145,42,66,25);lines('#a8243d',104,34,82,2,13,6);for(const [c,o]of [['#f7fbf5',15],['#12924a',0]])text('인생족발',145,120,68,c,{font:kr,weight:900,w:252,outline:o});rect('#fbe6ea',28,177,102,13);rect('#fbe6ea',150,177,112,13)})
-  cell('chimaek',210,220,(w,h)=>{rect('#eef3fb',0,0,w,110);rect('#5cb03c',0,110,w,110);text('강남',105,62,70,'#1f2a33',{font:kr,weight:700,w:160});rect('#c03040',128,102,72,15);text('치킨',62,160,47,'#fbfff6',{font:kr,weight:800,w:92});text('맥주',150,184,44,'#fbfff6',{font:kr,weight:800,w:88});rect('#ccecff',118,140,60,11)})
-  cell('diner',220,220,(w,h)=>{oval('#28a5dc',110,110,109);text('서울식당',110,86,49,'#f8fdff',{font:kr,weight:900,w:168});rect('#c62f4a',42,117,136,20);rect('#f6dfe3',50,123,118,7);text('5m',142,158,24,'#f8fdff',{font:latin});poly('#f8fdff',[[56,178],[88,162],[84,174],[164,174],[164,181],[56,181]])})
-  cell('dakgang',262,300,(w,h)=>{rect('#efd9c4',0,0,w,h);chicken(131,118,104,true);rect('#4a2620',86,240,90,16);lines('#4a262088',70,266,122,2,13,5)})
-  cell('fried',262,300,(w,h)=>{rect('#efd9c4',0,0,w,h);chicken(131,118,104,false);rect('#4a2620',86,240,90,16);lines('#4a262088',70,266,122,2,13,5)})
-  cell('mug',190,268,(w,h)=>{rect('#eab527',0,0,w,h);ring('#22180f',9,136,140,26,34);rect('#eab527',56,92,82,118);line('#22180f',8,[[52,92],[58,214],[132,214],[138,92]]);bits(12,(i,a,b)=>oval('#fbf4df',95+a*38,86+b*12,14,11));for(let i=0;i<5;i++)rect('#22180f',68,116+i*18,54+(i%2)*6,9);rect('#22180f',52,24,86,9)})
-  cell('round',190,268,(w,h)=>{rect('#efe5da',0,0,w,h);chicken(95,104,74,false);rect('#30211d',52,206,86,11);rect('#30211d',62,226,66,11);rect('#d7552a',18,14,54,7)})
-  cell('set',250,268,(w,h)=>{rect('#ecd6cd',0,0,w,h);rect('#c23a33',75,12,100,14);for(let i=0;i<9;i++){const X=46+i%3*79,Y=66+Math.floor(i/3)*70;oval('#f8f2ea',X,Y,31,25);oval(['#b9341f','#dd9238','#7e2a1c','#e4bb67'][i%4],X,Y,23,17);rect('#5d3b35',X-22,Y+30,44,5)}})
-  cell('screenA',270,152,(w,h)=>{rect('#e9eef7',0,0,w,h);chicken(52,42,35,false);chicken(138,46,40,true);bits(4,(i)=>oval(['#e5c26a','#c9472d','#e9b545','#97b45a'][i],50+i*56,118,22,13));rect('#c5303a',186,16,66,8);lines('#73798a',190,34,62,5,12,4)})
+  cell('jokbal',290,220,(w,h)=>{rect('#d5204c',0,0,w,h);oval('#fbf7f3',145,42,66,25);lines('#a8243d',104,34,82,2,13,6);for(const [c,o]of [['#f7fbf5',15],['#12924a',0]])text('인생족발',145,120,68,c,{font:kr,weight:900,w:252,outline:o});/* 読めない行。描かない（未確認） */})
+  cell('chimaek',210,220,(w,h)=>{rect('#eef3fb',0,0,w,110);rect('#5cb03c',0,110,w,110);text('강남',105,62,70,'#1f2a33',{font:kr,weight:700,w:160});/* 読めない行。描かない（未確認） */text('치킨',62,160,47,'#fbfff6',{font:kr,weight:800,w:92});text('맥주',150,184,44,'#fbfff6',{font:kr,weight:800,w:88});/* 読めない行。描かない（未確認） */})
+  cell('diner',220,220,(w,h)=>{oval('#28a5dc',110,110,109);text('서울식당',110,86,49,'#f8fdff',{font:kr,weight:900,w:168});rect('#c62f4a',42,117,136,20);/* 読めない行。描かない（未確認） */text('5m',142,158,24,'#f8fdff',{font:latin});poly('#f8fdff',[[56,178],[88,162],[84,174],[164,174],[164,181],[56,181]])})
+  cell('dakgang',262,300,(w,h)=>{rect('#efd9c4',0,0,w,h);chicken(131,118,104,true);/* 読めない行。描かない（未確認） */lines('#4a262088',70,266,122,2,13,5)})
+  cell('fried',262,300,(w,h)=>{rect('#efd9c4',0,0,w,h);chicken(131,118,104,false);/* 読めない行。描かない（未確認） */lines('#4a262088',70,266,122,2,13,5)})
+  cell('mug',190,268,(w,h)=>{rect('#eab527',0,0,w,h);ring('#22180f',9,136,140,26,34);rect('#eab527',56,92,82,118);line('#22180f',8,[[52,92],[58,214],[132,214],[138,92]]);bits(12,(i,a,b)=>oval('#fbf4df',95+a*38,86+b*12,14,11));/* 読めない行。描かない（未確認） */})
+  cell('round',190,268,(w,h)=>{rect('#efe5da',0,0,w,h);chicken(95,104,74,false);/* 読めない行。描かない（未確認） */})
+  cell('set',250,268,(w,h)=>{rect('#ecd6cd',0,0,w,h);/* 読めない行。描かない（未確認） */for(let i=0;i<9;i++){const X=46+i%3*79,Y=66+Math.floor(i/3)*70;oval('#f8f2ea',X,Y,31,25);oval(['#b9341f','#dd9238','#7e2a1c','#e4bb67'][i%4],X,Y,23,17);/* 読めない行。描かない（未確認） */}})
+  cell('screenA',270,152,(w,h)=>{rect('#e9eef7',0,0,w,h);chicken(52,42,35,false);chicken(138,46,40,true);bits(4,(i)=>oval(['#e5c26a','#c9472d','#e9b545','#97b45a'][i],50+i*56,118,22,13));/* 読めない行。描かない（未確認） */lines('#73798a',190,34,62,5,12,4)})
   cell('screenB',270,152,(w,h)=>{rect('#e9eef7',0,0,w,h);for(let i=0;i<6;i++){const X=46+i%3*89,Y=44+(i>2)*68;oval(['#c4362a','#e8cf58','#d88a35'][i%3],X,Y,30,19);lines('#73798a',X-28,Y+25,56,2,7,3)}})
   // 縁の色、図柄の配置、題字の位置だけを取った昔風の貼り紙。人物の部分は色の塊に置き換える。
   const olds=[['#e3cfae','#a34a2b'],['#24405f','#d8d6c6'],['#f0a071','#7a3c25'],['#dcd2bc','#38566d'],['#7f2620','#efd8a8'],['#8fb8cf','#2c3a52'],['#d5c39c','#5d7a48'],['#c79f63','#a32a20'],['#efe4d1','#c43c2a'],['#3f5b3f','#e8dcb8']]
   olds.forEach(([a,b],i)=>cell('old'+i,150,204,(w,h)=>{
-    rect(a,0,0,w,h);rect(b,6,6,w-12,3);rect(b,6,h-9,w-12,3);rect(b,6,6,3,h-12);rect(b,w-9,6,3,h-12);rect(b,30,18,90,i%2?14:22)
+    rect(a,0,0,w,h);rect(b,6,6,w-12,3);rect(b,6,h-9,w-12,3);rect(b,6,6,3,h-12);rect(b,w-9,6,3,h-12);/* 読めない行。描かない（未確認） */
     if(i===2||i===7){oval('#f7ecd8',75,118,52,37);chicken(75,114,38,i===7)}else bits(7+i%3,(k,p,q)=>oval([b,'#efe3cc','#6b5446','#c9854f'][k%4]+'cc',75+p*42,112+q*42,20,14,p*3))
-    rect(b,38,172,74,6);rect(b,48,184,54,4)
+    /* 読めない行。描かない（未確認） */
   }))
   // ── 讃岐うどん
   const sign=(w,h)=>rect('#dd4a45',0,0,w,h)
   cell('udonL',300,88,(w,h)=>{sign(w,h);text('UDON',150,46,57,'#fff8f3',{font:'Georgia,"Times New Roman",serif',weight:900,w:180})})
   cell('udonJ',300,88,(w,h)=>{sign(w,h);text('うどん',150,46,58,'#fff8f3',{font:mincho,weight:900,w:170})})
-  cell('step',120,120,(w,h)=>{rect('#f2eeea',0,0,w,h);poly('#cf5247',[[60,16],[88,46],[74,46],[74,78],[46,78],[46,46],[32,46]]);rect('#cf5247',40,86,40,8);rect('#cf5247',44,99,32,6)})
+  cell('step',120,120,(w,h)=>{rect('#f2eeea',0,0,w,h);poly('#cf5247',[[60,16],[88,46],[74,46],[74,78],[46,78],[46,46],[32,46]]);/* 読めない行。描かない（未確認） */})
   cell('panel',800,240,(w,h)=>{
     rect('#1c1614',0,0,w,h);rect('#e9e2d3',7,7,w-14,h-14);bits(46,(i,a,b)=>line('#cbb99655',1.4,[[400+a*390,120+b*110],[400+a*390+b*22,120+b*110+a*12]]))
     const col=(t,x,y,s,c,f=mincho,k=1.06)=>[...t].forEach((q,i)=>text(q,x,y+i*s*k,s,c,{font:f,weight:900}))

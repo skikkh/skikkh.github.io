@@ -39,7 +39,8 @@ export const deckLoop=[
   [19.28,10.18],[18.56,11.72],[11.2,10.42],[11.0,11.40],[8.35,11.40]
 ]
 export const chairs=[10.0,10.95,11.9,12.85].map(u=>[u,4.15])
-export const loungers=[4.55,5.95,7.35,8.75].map((u,i)=>[u,14.55-.03*i])
+// 空中写真では車道の縁石、防護柵、植え込みが v=13.1 より海側に並ぶ。寝椅子はその内側。
+export const loungers=[7.9,11.4,12.5,13.6].map(u=>[u,12.75])
 export const beds=Array.from({length:10},(_,i)=>18+36*i)
 // 写: 竣工写真20の根元と先端の6点から逆算。60度ごとの六枠のうち、長棟側の一枠を入口として空ける。
 export const petals=[-30,30,90,150,210]
@@ -184,11 +185,11 @@ function yard(u,v){
   // 熱室の海側を回る樹脂舗装と、寝椅子の並ぶ舗装。植え込み側は通さない。
   if(u>18.7){
     if(u>30.9)return
-    if(v>14.75||v<11.0)return false
+    if(v>13.0||v<11.0)return false
     if(u>29.5&&v<11.5)return false
     return GROUND
   }
-  if(near(u,3.6,10.6)&&v>13.0-(u>8.9?.3:0)&&v<15.35){
+  if(near(u,7.2,14.2)&&v>(u>8.95&&u<10.35?12.7:12.1)&&v<13.08){
     for(const [a,b] of loungers)if(Math.abs(u-a)<.42&&Math.abs(v-b)<.92)return false
     return GROUND
   }

@@ -1,6 +1,8 @@
+import {pen2d} from './ext-l-ink.js'
 // 進歩の広場。06OC95981B/Cの柱16本と卓上面。単位m。東西の妻を結ぶのがu、北の正面がv=0。
 import {workbench} from './facility-kit.js'
 import {contacts} from './contacts.js'
+import {shinpoSeats} from './ext-shinpo-seats.js'
 export const southHall=['S19',-122.60597,70.08709,.28852442,20,[],[]]
 export function southTables(){
  const rows=[]
@@ -23,7 +25,7 @@ export function southTables(){
 export function southSheet(){
  const c=document.createElement('canvas')
  c.width=512;c.height=1024
- const a=c.getContext('2d',{alpha:false})
+ const a=pen2d(c,{alpha:false})
  a.fillStyle='#f8f8f5';a.fillRect(0,0,512,1024)
  a.textAlign='center';a.textBaseline='middle'
  a.fillStyle='#e86428';a.beginPath();a.roundRect(9,23,254,132,66);a.fill()
@@ -157,91 +159,33 @@ export function frontBlocked(x,z){
  return false
 }
 
-// Shinpo-09の西向きと南向き、Shinpo-26の北向き。撮影時の並びを使う。
-// 点群撮影時は座板がほぼ東西向き。現在の写真側の配列とは重ねない。
-export const islands=[[-113.505,45.602,.171],[-105.328,47.945,.184]]
-// 862-4で見える座面両端を地面に平行な高さ0.428mへ戻し、台座との隙間を残す。
-export const benchLocations=[[-2.4,.08],[-1.65,-.08],[-.87,-.31],[.668,-.49],[1.29,.28]]
 export const lamps=[[-110.595,49.331,6.036],[-125.264,75.421,6.15]]
 function lantern(k,[x,z,h],flag){
  const steel=0x646367
  const stem=(low,high,r,color=steel,n=8)=>k.pipe([x,low,z],[x,high,z],r,color,'普通',n)
  stem(0,.079,.167)
  stem(.06,1.03,.115)
- stem(1.03,h-.11,.083)
- stem(h-.19,h-.062,.122)
- stem(h-.084,h,.354,steel,16)
- stem(h-.092,h-.084,.309,0xe2e2da,16)
+ stem(1.03,5.42,.083);stem(5.42,5.84,.0345)
+ // 笠と光る面は四角い形で ext-common-q-disc-lamp.js が描く。
  k.collide([x-.116,z],[x+.116,z],.232)
  if(!flag)return
- // 柱の北側に下がる幕。862-4と879-0で分かる色面のみ。特定できない文字・意匠は足さない。
+ // 柱の北側の旗の腕。旗の絵は ext-common-q-disc-lamp.js が公式の図の輪郭で描く。
  stem(4.285,4.363,.111)
  k.pipe([x,4.33,z],[x+.043,4.33,z-.92],.022,steel)
- const P=(u,v)=>[x+.05*u+.032*Math.sin(u*5+v*3),4.26-1.55*v,z-.13-u*.731]
- const face=(a,b,c,d,col)=>k.surface([P(...a),P(...b),P(...c),P(...d)],[0,1,2,0,2,3],col)
- face([0,0],[1,0],[1,.26],[0,.43],0xb6cfe3)
- face([0,.43],[1,.26],[1,.51],[0,.67],0x80b2d1)
- face([0,.67],[1,.51],[1,1],[0,1],0xcdbad9)
 }
 export function progressSeats(scene,light,ground){
  const court=workbench(scene,light,'S16 正面・三つの白い膜と上側の骨',-144,31,13,ground)
  courtyard(scene,court)
  const front=court.end()
- const k=workbench(scene,light,'進歩の広場・片持ちの白い日除けと長椅子',-110,47,13,ground)
+ const k=workbench(scene,light,'進歩の広場・片持ちの白い日除けと長椅子',-110,47,28,ground)
  lantern(k,lamps[0],true)
  const west=workbench(scene,light,'S19 ポーランド館側の街灯',-125.264,75.421,1,ground)
  lantern(west,lamps[1],false)
  const lamp=west.end()
  const shadeGroup=contacts(scene)
- const steel=0x292b30
- for(const [x,z,a]of islands){
-  const c=Math.cos(a),s=Math.sin(a)
-  const at=(u,h,v)=>[x+c*u-s*v,h,z+s*u+c*v]
-  const bar=(u,y,v,w,h,d,col)=>k.box(...at(u,y,v),w,h,d,a,col)
-  const line=(u,v,r,t,w)=>{const [x,,z]=at(u,0,v),[X,,Z]=at(r,0,t);k.collide([x,z],[X,Z],w)}
-  const shadow=(u,v,w,d,o,r)=>{const [x,,z]=at(u,0,v);shadeGroup(x,z,w,d,o,-a,.002,r)}
-  bar(0,1.383,0,.103,2.766,.102,steel)
-  bar(0,.036,0,.905,.072,.905,steel)
-  line(-.46,0,.46,0,.92)
-  for(const sign of [-1,1])for(const t of [-1,1]){
-   const u=.219*sign,v=.219*t
-   bar(u,.127,v,.421,.184,.422,0x424044)
-   bar(u,.224,v,.11,.024,.168,0x888788)
-   bar(u,.237,v,.064,.01,.118,0x444245)
-  }
-  shadow(0,0,.922,.922,.37,.14)
-  for(const d of [-1,1]){
-   const rod=(p,q,r)=>k.pipe(at(...p),at(...q),r,steel,'普通',5)
-   const q=1.431*d
-   rod([0,2.743,0],[q*.62,2.372,0],.034)
-   rod([0,2.366,0],[q,2.527,0],.042)
-   rod([q,2.025,0],[q,2.531,0],.032)
-   rod([0,2.497,d*.087],[0,2.227,d*.087],.018)
-   const ring=[]
-   for(let j=0;j<8;j++){
-    const u=Math.round(Math.cos(j*Math.PI/4))*1.327,v=Math.round(Math.sin(j*Math.PI/4))*1.327
-    ring.push([q+u,2.273+(j%2)*.028,v])
-   }
-   for(let j=0;j<8;j++){
-    const p=ring[j],b=ring[(j+1)%8],mid=[q,2.532,0]
-    k.surface([at(...mid),at(...b),at(...p)],[0,1,2],j%2?0xf3f1eb:0xeeeae4)
-    rod([q,2.515,0],[p[0],p[1]-.012,p[2]],.019)
-    rod([q,2.028,0],[q+(p[0]-q)*.572,2.37,p[2]*.572],.013)
-    rod([p[0],p[1]-.042,p[2]],[p[0],p[1]+.018,p[2]],.025)
-   }
-  }
-  for(const [u,v]of benchLocations){
-   for(let i=0;i<4;i++)bar(u+(i-1.5)*.1,.382,v,.097,.092,1.84,[0xb9947a,0xc39b7d,0xba9177,0xc49f82][i])
-   for(const d of [-.795,.795]){
-    bar(u,.007,v+d,.37,.014,.044,steel)
-    bar(u,.326,v+d,.37,.02,.044,steel)
-    for(const j of [-.18,.18])bar(u+j,.165,v+d,.015,.321,.044,steel)
-   }
-   line(u,v-.92,u,v+.92,.397)
-   shadow(u,v,.384,1.76,.18,.285)
-  }
- }
- const group=k.end(),shadows=shadeGroup.add()
+ const group=k.end()
+ shinpoSeats(group.group,light,-110,47,ground,shadeGroup)
+ const shadows=shadeGroup.add()
  return {
   block:(x,z)=>x>=-119&&x<=-100&&z>=42&&z<=52&&group.block(x,z),
   westBlock:lamp.block,

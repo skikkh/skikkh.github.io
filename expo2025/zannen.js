@@ -1,7 +1,8 @@
 import * as T from './lib/three.module.min.js'
-import {rockDetails,rockMask} from './granite-wash.js'
+import {lowerSouthWall,rockDetails,rockMask} from './granite-wash.js'
+import {doorPicture} from './ext-w-door-picture.js'
 import {bankHeight,clearShell,lamps,rockGarden,rockLane,stoneBlock} from './zannen-rock.js'
-import {heading} from './garden-title.js'
+import {guideBoard,stoneMap,stoneSize} from './ext-w-guide-maps.js'
 import {workbench} from './facility-kit.js'
 // S72 トイレ2。建屋の外壁は会場の既存形状、残念石・築山・屋根は zannen-rock.js。
 function build(scene,light,ground){
@@ -9,6 +10,7 @@ function build(scene,light,ground){
   const {box,pipe,collide}=kit
   const at=(x,z,c,s,u,v)=>[x+c*u-s*v,z+s*u+c*v]
   // 二つの案内板の中心と向きは反射点による。背面は表示未確認。
+  const maps=[]
   function board(x,z,theta,display){
     const c=Math.cos(theta),s=Math.sin(theta),total=1.35
     const pt=(u,v)=>at(x,z,c,s,u,v)
@@ -21,36 +23,9 @@ function build(scene,light,ground){
     collide(pt(-.157,0),pt(.157,0),.064)
     if(!display)return
     draw(0,.033,1.05,.306,.578,.002,0,0x8b8988)
-    const scale=.268/1616
-    for(const [row,letters] of heading.entries())for(const contours of letters){
-      const loops=contours.map(points=>{
-        const loop=[]
-        for(let j=0;j<points.length;j+=2)loop.push(new T.Vector2(points[j]*scale-.143,1.339-row*.024-points[j+1]*scale))
-        return loop
-      })
-      const faces=T.ShapeUtils.triangulateShape(loops[0],loops.slice(1)).flat()
-      const vertices=loops.flat().map(({x,y})=>{const [a,b]=pt(x,.0352);return [a,y,b]})
-      kit.surface(vertices,faces,0xe1e1df)
-    }
-    // 現地の円形配置図。印刷の線を面と短い区画線に分解。
-    function dot(u,y,r,col){
-      const [a,b]=pt(u,.0344),[j,k]=pt(u,.0356)
-      pipe([a,y,b],[j,y,k],r,col,'普通',48)
-    }
-    dot(0,1.046,.133,0xb9c4c5)
-    function plan(x,y,d,e,w,h,color,a=0){
-      const X=x+d*Math.cos(a)-e*Math.sin(a),Y=y+d*Math.sin(a)+e*Math.cos(a)
-      const p=(i,j)=>{
-        const [u,v]=pt(X+i*Math.cos(a)-j*Math.sin(a),.0368+(color===0x817977?0:.0006))
-        return [u,Y+i*Math.sin(a)+j*Math.cos(a),v]
-      }
-      kit.surface([p(-w/2,-h/2),p(w/2,-h/2),p(w/2,h/2),p(-w/2,h/2)],[0,1,2,0,2,3],color)
-    }
-    for(const [u,y,w,h,a,n]of [[-.052,1.069,.068,.107,-.692,4],[.066,1.052,.05,.089,.054,2]]){
-      plan(u,y,0,0,w,h,0x817977,a)
-      for(let j=1;j<n;j++)plan(u,y,0,(j/n-.5)*h,w,.002,0xbfbabb,a)
-      if(n===4)plan(u,y,0,0,.004,h,0xbfbabb,a)
-    }
+    // 字、間取り、図記号は、案内図の昼の写真から読んで描く。
+    const q=(u,y)=>{const [a,b]=pt(u,.0385);return [a,y,b]}
+    maps.push([q(-.153,.7605),q(.153,.7605),q(.153,1.346),q(-.153,1.346)])
   }
   // 会期前後の実写から解いた位置。
   board(-228.35,74.51,Math.PI+.217,true)
@@ -132,7 +107,7 @@ function build(scene,light,ground){
     const faces=[];for(let j=0;j<10;j++)for(let k=0;k<18;k++){const a=j*18+k,b=j*18+(k+1)%18;faces.push(a,a+18,b,b,a+18,b+18)}
     kit.surface(rings.flat(),faces,0x9a9da0);pipe([x-nx*.01,y,z-nz*.01],[o[0],y,o[2]],.018,0x6d7175,'鋼板',12)
   }
-  // 戸と壁の白い絵記号。位置と大きさは竣工写真b02・b03・b04。小さい文字は読めないため、行の位置だけを細い帯で示す。
+  // 戸と壁の白い絵記号。位置と大きさは竣工写真b02・b03・b04。個室と男性入口の形と英字はTOTOの納入事例2581の拡大写真から起こす。石の庭側の三室と西の二室の小さい文字は読めないため描かない（未確認）。
   function sign(o,nx,nz,draw,ink=0xe9ebec){
     const at=(u,v)=>[o[0]+nz*u,o[1]+v,o[2]-nx*u]
     const shape=loop=>{const f=T.ShapeUtils.triangulateShape(loop.map(q=>new T.Vector2(...q)),[]).flat();kit.surface(loop.map(q=>at(...q)),f,ink)}
@@ -153,22 +128,30 @@ function build(scene,light,ground){
       a:'.1,.9 .5,1 .8,.85 .8,0;.8,.55 .3,.55 .05,.3 .25,0 .6,.05 .8,.25',k:'0,0 0,1.45;.75,1 0,.42;.25,.6 .8,0',r:'0,0 0,1;0,.65 .3,.95 .6,1',s:'.75,.85 .4,1 .08,.8 .2,.58 .62,.45 .75,.2 .4,0 .02,.15',
       t:'.3,1.35 .3,.2 .5,0 .75,.05;0,1 .7,1',n:'0,0 0,1;0,.7 .4,1 .75,.8 .75,0',d:'.8,0 .8,1.45;.8,.7 .4,1 .08,.75 .08,.25 .4,0 .8,.3'}
     const text=(word,u,v,unit,pitch,w)=>{let x=u;for(const l of word){if(l!==' ')for(const line of strokes[l].split(';')){const p=line.split(' ').map(q=>q.split(',').map(Number));for(let i=0;i+1<p.length;i++)bar([x+p[i][0]*unit*.8,v+p[i][1]*unit],[x+p[i+1][0]*unit*.8,v+p[i+1][1]*unit],w)}x+=pitch*(l===' '?.45:l==='T'||l==='k'?1.05:l==='r'||l==='t'?.86:1.06)}}
-    draw({person,chair,bar,arc,move,text})
+    draw({person,chair,bar,arc,move,text,...doorPicture({shape,round,bar})})
   }
   // 南の庭に面した個室4つは男女の並び、男性入口の脇は小便器の印、石の庭に面した個室は一人、西の二室は車いす。
   const south=(u,h,d=.004)=>{const [x,z]=garden(u,d);return [x,h,z]}
-  const wash=k=>{k.bar([-.008,.018],[.009,-.014],.016);k.bar([.011,.010],[.016,-.018],.006)}
   for(const u of [-.720,.286,1.293,2.324])sign(south(u,1.650),.607,.795,k=>{
-    k.person(-.027,0,.100,false);k.person(.027,0,.100,true);k.move(0,-.123,wash);k.bar([-.080,-.208],[.080,-.208],.009);k.bar([-.024,-.224],[.024,-.224],.003)
+    k.pair();k.babySeat();k.word('All gender toilet',0,-.2303,.161,.0117);k.word('Baby chair',0,-.2453,.052,.0064)
   })
-  sign(south(-2.289,1.744,.134),.607,.795,k=>{k.person(-.022,0,.100,false);k.bar([.012,.042],[.012,-.046],.004);k.arc(.026,-.032,.012,.006,0,Math.PI*2,12);k.bar([.026,.036],[.026,-.018],.010);k.bar([-.088,-.109],[.088,-.109],.010)})
+  sign(south(-2.289,1.744,.134),.607,.795,k=>{k.menUrinal();k.word("Men's urinal / Men",.006,-.1245,.177,.013)})
   for(const u of [2.395,1.393,.395]){
-    const [x,z]=at(-226.365,83.47,.795,-.607,u,-1.776);sign([x,1.537,z],-.607,-.795,k=>{k.person(0,0,.105,true);k.move(0,-.132,wash);k.bar([-.032,-.225],[.032,-.225],.007)})
+    const [x,z]=at(-226.365,83.47,.795,-.607,u,-1.776);sign([x,1.537,z],-.607,-.795,k=>{k.woman();k.babySeat()})
   }
   for(const v of [1.128,-.504]){const [x,z]=front(v,.004);sign([x,1.606,z],-.9654,-.261,k=>{
     k.chair(0,0,.104);k.person(-.058,-.123,.052,true);k.person(.004,-.123,.052,false);k.person(.026,-.123,.052,true);k.chair(.090,-.123,.054)
-    k.bar([-.062,-.202],[.104,-.202],.013);k.bar([-.062,-.215],[.104,-.215],.003);k.bar([.002,-.224],[.044,-.224],.004);k.bar([-.034,-.238],[.076,-.238],.005)
   })}
+  // 手洗いの奥の壁の札3枚。886と874で位置と大きさが読める。字と図は読めないので地だけ（未確認）。
+  for(const [v,y,w,h,ink]of [[-1.362,1.309,.42,.29,0x5f6168],[-1.470,1.788,.13,.14,0x96989c],[-.930,1.695,.42,.26,0x5f6168]])kit.strip(at(-232.295,79.76,.9654,.261,1.437,v-w/2),at(-232.295,79.76,.9654,.261,1.437,v+w/2),y-h/2,y+h/2,.014,ink)
+  // 築山の外周の舗装にある白い印。地点886の1枚だけで読めた位置（資料1点）。
+  {const mark=(p,q,w=.035)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]),a=-(q[1]-p[1])/l*w/2,b=(q[0]-p[0])/l*w/2,v=[[p[0]-a,p[1]-b],[q[0]-a,q[1]-b],[q[0]+a,q[1]+b],[p[0]+a,p[1]+b]]
+    kit.surface(v.map(([x,z])=>[x,ground(x,z)+.006,z]),[0,2,1,0,3,2],0xe4e6ea)}
+  for(const [tip,tail]of [[[-221.62,83.29],[-221.58,82.84]],[[-221.09,81.13],[-221.14,80.58]]]){
+    mark(tip,tail);const l=Math.hypot(tail[0]-tip[0],tail[1]-tip[1]),u=[(tail[0]-tip[0])/l,(tail[1]-tip[1])/l]
+    for(const s of [-1,1])mark(tip,[tip[0]+.11*u[0]-s*.10*u[1],tip[1]+.11*u[1]+s*.10*u[0]])
+  }
+  mark([-221.16,81.99],[-221.05,81.64])}
   // 西棟の北の壁の配線室の扉（EPS）。石Cと石Dの間。左右と上下の縁・丁番・引手・錠・文字の位置は竣工写真b02。中は設備室なので開かない。
   {
     const wall=(u,d)=>at(-232.295,79.76,.9654,.261,u,-2.690-d),line=(a,b,y0,y1,d,c,k='普通')=>kit.strip(wall(a,d/2),wall(b,d/2),y0,y1,d,c,k),gap=0x14171b
@@ -195,6 +178,7 @@ function build(scene,light,ground){
   const open=rockDetails(kit,scene)
   const rock=rockGarden(scene,light)
   const o=kit.end()
+  for(const q of maps)o.group.add(guideBoard(light,q,stoneSize,stoneMap,'トイレ2の案内図',o.group.position))
   // 庭の小径灯の乳白筒のみ。鋼製の下部と壁の金物には発光を掛けない。
   const lamp=o.group.getObjectByName('小径灯').material
   const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
@@ -206,7 +190,7 @@ function build(scene,light,ground){
     update(p){o.update(p);rock.update(p)}}
 }
 // 外壁はつやのある濃灰のほうろう板。縦目地と切欠きの位置は写真2〜3枚で一致した値。日陰では空を映して青く明るみ、夜は小径灯を映して銀色に見える。室内と戸は従来の扱いを保つ。
-export const zannen={build,...rockMask,cut:clearShell,groups:[73],finish:`
+export const zannen={build,...rockMask,cut:m=>{clearShell(m);lowerSouthWall(m)},groups:[73],finish:`
     {
       vec2 a=P.xz-vec2(-232.295,79.76);
       vec2 b=P.xz-vec2(-226.365,83.47);
@@ -234,13 +218,13 @@ export const zannen={build,...rockMask,cut:clearShell,groups:[73],finish:`
         else if(first&&facing.y<0.)seam=min(P.y>2.30||P.y<.665?min(abs(along-.21),abs(along+.855)):9.,min(abs(along-.398),abs(along+1.010)));
         else if(first)seam=abs(along+.660);
         float lit=smoothstep(.0,.30,lightAt(P,n)),day=(1.-night)*(1.-after);
-        vec3 plate=vec3(.395,.408,.430)*(.97+.05*sampleGrit.r),mirror=reflect(-view,n);
+        vec3 plate=vec3(.404,.404,.412)*(.97+.05*sampleGrit.r),mirror=reflect(-view,n);
         // 屋根の外形（楕円で近似）。壁の前が屋根の下かどうかと、映り込む先が屋根の陰かどうかを見る
         mat2 span=mat2(-.5286,.8489,-.8489,-.5286);
         vec2 own=(P.xz+n.xz*.30-vec2(-228.475,79.889))*span/vec2(4.562,4.119);
         float shelter=1.-smoothstep(-.10,.16,length(own)-1.);
         // 日陰では空と砕石の照り返しを受けて青く明るむ。屋根の下は暗い
-        base=plate*mix(vec3(1.),mix(mix(vec3(1.55,1.44,1.54),vec3(.86,.84,.90),shelter),vec3(.93,.96,1.06),lit),day);
+        base=plate*mix(vec3(1.),mix(mix(vec3(1.58,1.44,1.50),vec3(.88,.84,.87),shelter),vec3(.94,.96,1.02),lit),day);
         if(dist<120.){
           // ほうろうのつや。視線の先の砕石・空・屋根裏を、離れるほどぼかして映す
           float down=1.-smoothstep(-.05,.05,mirror.y),reach=min(mix((2.95-P.y)/max(mirror.y,.03),(P.y-.20)/max(-mirror.y,.03),down),24.);
@@ -264,8 +248,8 @@ export const zannen={build,...rockMask,cut:clearShell,groups:[73],finish:`
           }
           base=mix(base,plate*mix(vec3(2.0,2.15,2.35),vec3(1.45,1.85,2.60),smoothstep(.5,2.4,P.y)),wallPowerS72)+wallPowerS72*glow;
         }
-        if(!door||P.y>2.235)base*=1.-.40*(1.-smoothstep(.0018,.0018+aa*1.3,seam))*(1.-smoothstep(.004,.03,aa));
-        base*=1.-.30*(1.-smoothstep(.0012,.0012+aa*1.3,abs(P.y-2.735)))*(1.-smoothstep(.004,.03,aa));
+        if(!door||P.y>2.235)base*=1.-.11*(1.-smoothstep(.0018,.0018+aa*1.3,seam))*(1.-smoothstep(.004,.03,aa));
+        base*=1.-.12*(1.-smoothstep(.0012,.0012+aa*1.3,abs(P.y-2.735)))*(1.-smoothstep(.004,.03,aa));
         gloss=.34;
       }else base=vec3(.375,.388,.410)*(.92+.15*sampleGrit.r);
     }

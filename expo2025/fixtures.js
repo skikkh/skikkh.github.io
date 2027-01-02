@@ -1,5 +1,9 @@
+import {ringScreens} from './ext-b-ring-screens.js'
+import {ringSpots,spotBody} from './ext-r-spots.js'
 import {finePattern} from './fine-pattern.js'
 import {eastLanternLight} from './east-lantern.js'
+import {armLamps} from './ext-common-q-arm-lamp.js'
+import {lampRow,extraTwin,twinLamp,twinPole,SLIM,SILVER} from './ext-common-q-twin-lamp.js'
 import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
@@ -11,7 +15,7 @@ const cylinder=(n=10)=>new T.CylinderGeometry(.5,.5,1,n)
 
 // 70 mm の開口を持つステンレス網。遠方は1画素内の被覆率を積分してちらつきを抑える。
 export function webnet(light){
-  const net=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,transparent:true,depthWrite:false,side:T.DoubleSide,fragmentShader:varying+air+finePattern+`
+  const net=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,fragmentShader:varying+air+finePattern+`
   float wire(float x,float size){
     float w=strandWidth(x);
     // 1画素未満の菱網は手前と奥の線が重なる。実寸を解像する近景と周期平均は残す。
@@ -19,7 +23,7 @@ export function webnet(light){
     return strand(x,size*(1.-.27*unresolved),w);
   }
   void main(){
-    vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+    vec3 n=cross(dFdx(P),dFdy(P));n*=inversesqrt(max(dot(n,n),1e-30)); // 細い灯が画素より小さいときの0割りを防ぐ
     float r=length(P.xz);
     float angle=atan(P.z,P.x);
     float s=angle*51.328*.999;
@@ -27,6 +31,8 @@ export function webnet(light){
     vec2 weave=vec2(s*89.7625,P.y/.12124);
     if(r>332.)weave.x=angle*765.944;
     else if(r<309.)weave.x=angle*698.723;
+    // 通路の脇のようにリングの中心から外へ延びる網は、方位がほぼ一定で網目が一枚板になる。長さは中心からの距離で数える。
+    if(abs(dot(n.xz,P.xz))<.5*r*length(n.xz))weave.x=r*14.6;
     float a=wire(weave.x+weave.y,.0124);
     float b=wire(weave.x-weave.y,.0124);
     float cable=wire(weave.x/32.,.00112);
@@ -35,8 +41,9 @@ export function webnet(light){
     vec3 color=vec3(.388,.371,.351)*(.69+.37*max(0.,dot(n,sun)))+metal*.21;
     color=mix(color,vec3(.34,.244,.151)+vec3(.24,.173,.121)*metal,max(night,after));
     if(P.y<10.9){
-      color=mix(vec3(.49,.487,.458),vec3(.25,.193,.115),night);
-      opacity=.74;
+      color=mix(vec3(.49,.487,.458),vec3(.25,.193,.115),night)*col.r;
+      opacity=.74+col.b-1.; // 頂点の色が無い網は col=1 で元のまま。リングの日よけは赤で濃さ、青で透け方を変える
+
     }
     gl_FragColor=vec4(haze(color,P),opacity);
   }`})
@@ -51,7 +58,7 @@ export function incandescent(light,value=[1.,.822,.619],power=1.56,off=.69){
     uniform float captureFloor;
     void main(){
       if(P.y<captureFloor)discard;
-      vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+      vec3 n=cross(dFdx(P),dFdy(P));n*=inversesqrt(max(dot(n,n),1e-30)); // 細い灯が画素より小さいときの0割りを防ぐ
       float on=max(night,smoothstep(.022,.792,after));
       float l=.41+.59*abs(dot(normalize(cameraPosition-P),n));
       vec3 offColor=vec3(.74,.742,.716)*unlit*(.61+.63*sat(dot(sun,n))+.31*l);
@@ -194,6 +201,7 @@ function northTimberScreens(scene,light){
 
 export async function illumination(scene,light,mobile,ground,sky){
   northTimberScreens(scene,light)
+  ringScreens(scene,light)
   const [data,letters]=await Promise.all(['fixtures','letters'].map(f=>readModel('model/'+f+'.json')))
   const group=new T.Group(),metal=new T.Group()
   group.name='照明と入口';metal.name='天井灯・手すり灯の器具'
@@ -204,6 +212,7 @@ export async function illumination(scene,light,mobile,ground,sky){
   const emissive=incandescent(light)
   const torch=batch(metal,body,cylinder(8))
   const strut=batch(metal,body)
+  const round=batch(metal,body,cylinder(24)),glass=batch(metal,emissive,cylinder(24))
   const prism=batch(metal,emissive,cylinder(8))
   const slab=batch(metal,emissive)
   const sections=Array.from({length:16},()=>{
@@ -212,26 +221,48 @@ export async function illumination(scene,light,mobile,ground,sky){
     return {local,mount:batch(local,body),lamp:batch(local,body,cylinder(7)),disc:batch(local,emissive,cylinder(7))}
   })
   const bay=(x,z)=>sections[Math.floor((Math.atan2(z,x)+tau)%tau*16/tau)]
-  for(const [x,y,z] of data.ceiling){
-    const {mount,lamp,disc}=bay(x,z)
-    mount(x,y-.032,z,.207,.085,.227,shade)
-    lamp(x,y-.139,z,.16,.165,.16,bronze)
-    disc(x,y-.224,z,.133,.018,.133,0xfff8ee)
-    push(x,y-.239,z,.864,[1.972,1.737,1.53])
+  for(const at of ringSpots){
+    const [x,y,z]=at
+    spotBody(bay(x,z),at)
+    push(x,y-.02,z,.864,[1.972,1.737,1.53])
+  }
+  // 内周の足元の投光器。741-0・754-2・785-2 では約1.2mおき（柵の1枠に1台）、床のすぐ上に低く付き、黒い電線が台から台へたるんで渡る。
+  // 測量の器具は2.4mおきなので、間に灯体だけを足す。光の計算は元の器具のまま。
+  const lampGrey=0x6b6f73
+  let before
+  function railLamp(x,y,z,px,py,pz){
+    const floor=y-.52,now={x,y,z,px,pz},turn=(x,z)=>-Math.atan2(z,x)
+    const stand=(x,z,h)=>bay(x,z).mount(x,h+.05,z,.12,.10,.12,0x55595d,turn(x,z))
+    stand(x,z,floor)
+    if(before&&Math.hypot(before.x-x,before.z-z)<2.75&&Math.abs(before.y-y)<.3){
+      const q=before,mx=(x+q.x)/2,mz=(z+q.z)/2,k=Math.hypot(x,z)/Math.hypot(mx,mz),cx=mx*k,cz=mz*k,cy=(y+q.y)/2-.24
+      if(!overLiftLanding((px+q.px)/2,(pz+q.pz)/2)){
+        const r=Math.hypot(cx,cz),dx=cx/r,dz=cz/r,{mount,lamp,disc}=bay(cx,cz),A=V(cx+.109*dx,cy-.028,cz+.109*dz),B=V(cx+.24*dx,cy-.113,cz+.24*dz)
+        mount(cx,cy-.146,cz,.046,.333,.048,lampGrey,turn(cx,cz));mount(cx+.054*dx,cy+.016,cz+.054*dz,.16,.052,.129,lampGrey,turn(cx,cz))
+        lamp.bar(A,B,.115,lampGrey);disc.bar(B,V(cx+.247*dx,cy-.119,cz+.247*dz),.091,0xffecbc);stand(cx,cz,cy-.28)
+        for(const [a,b]of [[[q.x,q.y-.46,q.z],[cx,cy-.22,cz]],[[cx,cy-.22,cz],[x,y-.46,z]]]){
+          const p=[0,.3,.7,1].map(f=>V(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f-(f%1?.045:0),a[2]+(b[2]-a[2])*f))
+          for(let i=1;i<4;i++)mount.bar(p[i-1],p[i],.022,0x1d1e20)
+        }
+      }
+    }
+    before=now
   }
   for(const key of ['inner','outer']){
     const sign=key==='inner'?1:-1
     for(const [px,py,pz] of data[key]){
       if(key==='inner'&&overLiftLanding(px,pz))continue
-      const [x,y,z]=sky.anchor(px,py,pz,key==='inner')
+      let [x,y,z]=sky.anchor(px,py,pz,key==='inner')
+      if(key==='inner'){railLamp(x,y,z,px,py,pz);y-=.24}
       const u=Math.atan2(z,x),dx=Math.cos(u)*sign,dz=Math.sin(u)*sign
       const {mount,lamp,disc}=bay(x,z)
       const a=V(x+.109*dx,y-.028,z+.109*dz)
       const b=V(x+.24*dx,y-.113,z+.24*dz)
       const l=V(x+.247*dx,y-.119,z+.247*dz)
-      mount(x,y-.266,z,.046,.573,.048,steel,-u)
-      mount(x+.054*dx,y+.016,z+.054*dz,.16,.052,.129,shade,-u)
-      lamp.bar(a,b,.115,shade)
+      if(key==='inner')mount(x,y-.146,z,.046,.333,.048,lampGrey,-u)
+      else mount(x,y-.266,z,.046,.573,.048,steel,-u)
+      mount(x+.054*dx,y+.016,z+.054*dz,.16,.052,.129,key==='inner'?lampGrey:shade,-u)
+      lamp.bar(a,b,.115,key==='inner'?lampGrey:shade)
       disc.bar(b,l,.091,0xffecbc)
       light.rig.line([l.x,l.y-.024,l.z],[l.x+dx*.043,l.y-.026,l.z+dz*.043],[.638,.349,.164],3.47,.294,.812,[dx,-1.88,dz])
       push(l.x+.014*dx,l.y-.018,l.z+.014*dz,.853,[1.46,.926,.512])
@@ -259,11 +290,25 @@ export async function illumination(scene,light,mobile,ground,sky){
   // 実測で床のみが反射した20地点。形と発光を同時に除く。
   const emptyQuay=new Set([-191.2,-182.0,-172.8,-163.6,-154.4,-145.2,-136.0,-126.8,-117.6,-108.4,-7.2,2.0,11.2,20.4,29.6,38.8,48.0,66.4,75.6,84.8])
   const paths=data.path.filter(([x,h,z,type])=>!(type===2&&h===.825&&emptyQuay.has(x)&&Math.abs(z-.292*x-185)<.001)&&!(type===9&&x===-200.952&&z===137.12)&&!(type===2&&x===-16.4&&z===180.211&&h===.825))
-  for(const [x,h,z,type,a=0] of paths){
-    const foot=ground(x,z),top=foot+h,low=type===1||type===2
-    const d=low?.092:type===4?.209:type===6?.143:.177
+  // パソナ館の前の1本は、平たい灯具でなく丸い投光器2つ（協会の360度実写 935、936番）。通行の判定に使う一覧は変えない
+  const drawn=paths.map(q=>q[0]===-402.802&&q[2]===-146.353?[q[0],4.6,q[2],10,Math.PI/2]:lampRow(q))
+  for(const [x,h,z,type,a=0] of [...drawn,...armLamps,...extraTwin]){
+    if(type===1)continue // 静けさの森の足元灯は池の灯の一覧（pond.js）で1組だけ立てる。通行の判定に使う柱の一覧はそのまま
+    const foot=ground(x,z),top=foot+h,low=type===2
+    const d=low?.092:type===4?.209:type===6?.143:type===10?.1:SLIM[type]||.177
     const cap=low?.07:.11
     const dx=Math.cos(a),dz=Math.sin(a),dark=0x232628
+    const watt=h*h*.637,span=h*2.103
+    const shine=(u,y,v,power,ax,az,len,scale)=>{
+      light.rig.line([u-ax*len,y,v-az*len],[u+ax*len,y,v+az*len],
+          [power,.791*power,.551*power],span,.833,.978,[.192*ax,-1,.192*az])
+      push(u,y-.025,v,scale,[1.824,1.498,1.12])
+    }
+    if(type>10&&type<15){
+      twinPole(round,V,x,foot,z,h,d,type===14?SILVER:shade,steel)
+      twinLamp(type,x,top,z,a,{V,strut,torch,round,glass,shine,colors:{shade,dark,steel}})
+      continue
+    }
     torch(x,foot+(h-cap)*.5,z,d,h-cap,d,shade)
     torch(x,foot+.102,z,d*1.34,.201,d*1.34,dark)
     torch(x,foot+.031,z,d*1.94,.061,d*1.94,shade)
@@ -293,13 +338,24 @@ export async function illumination(scene,light,mobile,ground,sky){
       }
       continue
     }
-    const watt=h*h*.637,span=h*2.103
-    const shine=(u,y,v,power,ax,az,len,scale)=>{
-      light.rig.line([u-ax*len,y,v-az*len],[u+ax*len,y,v+az*len],
-          [power,.791*power,.551*power],span,.833,.978,[.192*ax,-1,.192*az])
-      push(u,y-.025,v,scale,[1.824,1.498,1.12])
-    }
-    if(type===8){
+    if(type===10){
+      // 横木は南北、長さ.62。北の灯は東へ約19度、南の灯は南南東へ約31度下を向く
+      torch(x,top-.035,z,.085,.09,.085,shade)
+      strut(x,top+.02,z,.62,.045,.075,dark,-a)
+      for(const [side,ux,uy,uz] of [[-1,.88,-.33,-.35],[1,.26,-.51,.82]]){
+        const e=V(ux,uy,uz).normalize(),o=V(x,top+.235,z+side*.25),at=k=>o.clone().addScaledVector(e,k)
+        round.bar(at(-.15),at(.1),.2,shade);round.bar(at(.1),at(.15),.215,dark);round.bar(at(-.165),at(-.15),.17,steel)
+        glass.bar(at(.15),at(.153),.19,0xfff0d8)
+        // 灯を挟むU字の金具
+        const m=Math.hypot(e.x,e.z),c=-e.z/m*.115,s=e.x/m*.115
+        torch(x,top+.05,z+side*.25,.05,.02,.05,steel)
+        torch.bar(V(x-c,top+.065,z+side*.25-s),V(x+c,top+.065,z+side*.25+s),.022,steel)
+        for(const k of [-1,1])torch.bar(V(x+k*c,top+.06,z+side*.25+k*s),V(x+k*c,top+.24,z+side*.25+k*s),.022,steel)
+        const f=at(.16);shine(f.x,f.y,f.z,8.28,e.x,e.z,.05,1.11)
+      }
+      // 柱の途中の小さなカメラ
+      strut(x+.09,3.81+foot,z,.1,.03,.03,dark);strut(x+.17,3.8+foot,z,.17,.07,.075,shade,0,0,-.12)
+    }else if(type===8){
       torch(x,top-.047,z,d,.091,d,dark)
       torch(x,foot+h*.604,z,d+.008,.048,d+.008,0xb03829)
       for(let i=0;i<4;i++){
@@ -332,17 +388,11 @@ export async function illumination(scene,light,mobile,ground,sky){
   }
   // Kaze-22/23、06OC95770A-197-390。円盤灯1本。屋外通路に収まるよう照射長と向きを調整。
   {
-    const x=-669.0981,z=-556.0877,y=ground(x,z),h=y+5.815
-    paths.push([x,6,z])
-    for(const [lo,hi,d] of [[0,.036,.326],[.036,2.68,.22],[2.68,4.37,.178],
-        [4.37,5.475,.143],[5.475,5.831,.076],[5.875,6,.615]]){
-      torch(x,y+(lo+hi)/2,z,d,hi-lo,d,0x232628)
-    }
-    prism(x,y+5.852,z,.55,.052,.55,0xd7d0bd)
-    light.rig.line([x-.156,h,z],[x+.156,h,z],[15.62,11.48,6.61],8,.841,.971,[-.9513,-.35,-.30825])
+    // 柱、笠、旗、灯りは ext-common-q-disc-lamp.js で描く。ここは通れる範囲の点だけを前のまま残す。
+    paths.push([-669.0981,6,-556.0877])
   }
   // 東西の門は、屋根の断面、文字、通路各列の部材を gates.js でまとめて作る。
-  torch.add();strut.add();prism.add();slab.add()
+  torch.add();strut.add();prism.add();slab.add();round.add();glass.add()
   eastLanternLight(push,ground)
   const dots=beacons(group,light,points)
   group.add(metal);scene.add(group)

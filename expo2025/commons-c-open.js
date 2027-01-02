@@ -1,3 +1,5 @@
+import {slateGLSL} from './ext-common-slate.js'
+import {record,sheet as inkSheet} from './ext-l-ink.js'
 // コモンズCの来場者側。VR Daichi-18、会期撮影の2913〜2921秒と夜690・692秒。
 // S01の既存両扉から左の二枚と右側の一枚を小窓、握りごと外へ回す。
 import * as T from './lib/three.module.min.js'
@@ -219,39 +221,24 @@ export function commonsCOpen(scene,light){
    for(const tri of tris)I.push(start+tri[0],start+tri[1],start+tri[2])
   }
   function rect(c,u,v,b,q,level=1){poly(c,[[u,v,u+b,v,u+b,v+q,u,v+q]],level)}
-  function mask(u,v,b,q,n,m,bits){
-   const tones=[0,0xbcbbb1,0x9c9d9d,0x666871],chars='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
-   for(let j=0;j<m;j++){
-    const tone=i=>{
-     const s=i+j*n
-     return chars.indexOf(bits[(s/3)|0])>>((2-s%3)*2)&3
-    }
-    for(let i=0,k;i<n;i=k){
-     const a=tone(i)
-     k=i+1
-     while(k<n&&tone(k)===a)k++
-     if(a)rect(tones[a],u+b*i/n,v+q*j/m,b*(k-i)/n,q/m)
-    }
-   }
-  }
   function glyph(t,u,v,b,q){
    const [l,h,loops]=exitLetters[t]
    for(const rings of loops)poly(0x242d3a,rings.map(line=>line.map((e,i)=>i%2?v+(h-e)*q/h:u+e*b/l)))
   }
   rect(0xd4d2c9,0,0,1000,1000,0)
-  if(side)return {mask}
+  if(side)return
   poly(0x294f73,[[43,55,81,99,113,196,126,300,103,425,55,497]])
   poly(0x20466e,[[895,40,943,40,941,319,912,266,895,171]])
   poly(0xb62038,[[773,948,792,848,825,780,870,724,932,675,931,948]])
-  return {glyph,mask,rect}
+  return {glyph,rect}
  }
  const exit=notice(33.725,1.842,-.017,.432,.307)
  exit.glyph('出',220,232,209,274);exit.glyph('口',545,223,202,282);exit.glyph('EXIT',374,653,235,104)
  const sheet=notice(18.058,1.463,-.017,.404,.326)
- for(const row of [[320,277,344,110,22,5,"000000000000000lllg000qGGFlg06G.GFll0"],[315,444,370,67,25,3,"00000000000000000lllllll0"],[125,609,675,67,42,3,"00000000000000k5llllllllllll0001g000004000"],[317,713,326,55,23,3,"000000005llllll01g00000"]])sheet.mask(...row)
+ // 紙2枚の文面は未確認。枠と白い紙だけにする。
  for(const y of [-65,974])sheet.rect(0xbabbb7,259,y,556,95)
  // 開いた右扉の内側。690秒で上半分を確認。下は手前の人に隠れる。
- notice(36.125,1.839,.8,.421,.30,true).mask(50,66,900,607,10,12,"g1lQ01p006w05FglulhjqkgShpdlBngk4Q01u00n")
+ notice(36.125,1.839,.8,.421,.30,true)
  // 夜690・692秒。ガラスの奥の青白い上帯と横長の照明。右の縦長面は既設の位置で色のみ調整。
  for(const [x,w,h,col] of [[24.12,3.72,.77,0x318ac1],[28.74,3.72,.68,0xc6dbe7],[33.54,3.72,.71,0x74acbf]]){
   box(x,2.872-h*.5,-5.304,w,h,.031,col,9)
@@ -259,7 +246,7 @@ export function commonsCOpen(scene,light){
  }
  box(35.74,2.47,-4.889,.717,.307,.018,0x9adbdc,9)
  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=72
- const ctx=canvas.getContext('2d')
+ const ctx=record(canvas)
  ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.textAlign='center'
  ctx.font='600 47px "Hiragino Sans",sans-serif'
  ctx.fillText('モンテネグロ',122,36,225)
@@ -370,17 +357,12 @@ export function commonsCOpen(scene,light){
   }
  `+end)
  // 既存の粒子テクスチャを流用。窯業系サイディングには金属のヘアラインを加えない。
+ m.fragmentShader=m.fragmentShader.replace('void main(){',()=>slateGLSL+'void main(){')
  m.fragmentShader=m.fragmentShader.replace('vec3 base=tint*col;',`vec3 base=tint*col;
   if(U.x>11.5&&U.x<12.5){
     vec2 q=vec2(U.y,P.y);
-    vec2 pitch=vec2(3.03,.455);
-    vec2 px=max(fwidth(q),vec2(.001));
-    vec2 seam=abs(fract((q-vec2(0.,.121))/pitch+.5)-.5)*pitch;
-    vec2 grooves=(1.-smoothstep(vec2(.001),vec2(.005)+px,seam))*min(vec2(1.),vec2(.013,.005)/px);
-    vec3 gritC=texture2D(grain,q*vec2(.348,.908)).rgb;
-    float fleckC=texture2D(grain,vec2(q.y+.079*q.x,-q.x+.126*q.y)*vec2(1.673,.849)+gritC.gb*vec2(.419,.351)).g;
-    float cloudC=clamp((gritC.g-.548)*.107+(gritC.b-.715)*.811+(fleckC-.548)*.47,-.211,.23);
-    base*=.983+cloudC*(1.-smoothstep(.076,.207,max(px.x,px.y)))-.243*max(grooves.x,grooves.y);
+    // 実写68では3m ごとの継ぎ目は無く、ほかのコモンズと同じ細い割石の柄。明るさと色は前のまま、柄だけ共通部品にそろえる。
+    base*=.983*dot(slateWall(q),vec3(.3333))/.40;
     base*=vec3(1.043,1.019,1.039);
    }`).replace('gloss=kind==10?.153:.077;','gloss=(U.x>11.5&&U.x<12.5)?.027:.153;')
     .replace('if((kind==9||kind==10)&&dist<31.)','if((U.x<11.5||U.x>15.5)&&dist<31.)')
@@ -388,4 +370,5 @@ export function commonsCOpen(scene,light){
  const aperture=new T.Mesh(g,m)
  aperture.name='添付11 正面の開口と見込み'
  group.add(aperture)
+ inkSheet(aperture,canvas,light,{uv:(u,v)=>u>=5.99&&u<=6.76?[(u-6)/.75,v]:null,tail:'result=vec3(1.91,1.39,.64);',name:'添付11 モンテネグロの館名の字'})
 }

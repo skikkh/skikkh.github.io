@@ -81,7 +81,7 @@ function ribbed(pieces,left,right,b,t,gaps){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  geo.computeVertexNormals()
- pieces(9,geo)(0,0,0,1,1,1,0x344455)
+ pieces(9,geo)(0,0,0,1,1,1,0x504c4f)
 }
 // 張出しの側面。下部は深さ約47cmの小口、上部は同じ曲面と確認できた部分。
 function hood(){
@@ -102,8 +102,8 @@ export function marketNorth({holes,box,metal,pieces,b}){
  }
  const gaps=bays.map(([a,r,y,Y])=>[a,r,y-ground((a+r)/2),Y-ground((a+r)/2)]).sort((p,q)=>p[2]-q[2])
  ribbed(pieces,left,right,b,top,gaps)
- for(const x of [left,right-.055])box(x,x+.055,b,top,face(x)-.014,.008,0x384453,metal)
- box(left+.055,right-.055,top-.035,top,face(left)-.016,.004,0x3e4a57,metal)
+ for(const x of [left,right-.055])box(x,x+.055,b,top,face(x)-.014,.008,0x504c4f,metal)
+ box(left+.055,right-.055,top-.035,top,face(left)-.016,.004,0x504c4f,metal)
  for(const [a,r,y,Y,z,color]of bays){
   const h=ground((a+r)/2),l=y-h,t=Y-h,m=(a+r)/2
   const w=z>.15?.059:.036

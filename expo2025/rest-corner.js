@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // 協会VR Chowa-07/08・06OC95991A。可動の椅子と傘はVR撮影時の並び。
 // 角度は＋Xから＋Z、幅は長辺方向。西側の表示には読めない文字を足さない。
 import * as T from './lib/three.module.min.js'
@@ -13,7 +14,6 @@ const foot=[134.74,112.25,37.5]
 const fence=[[132.74,105.096],[141.93,112.147],[143.33,108.66]]
 const west=[[132.74,105.096],[134.604,100.464]]
 const shelter=[136.815,101.688,21.83,4.19,5.96]
-const cabin=[140.953,106.15,37.5,5.89,2.37]
 const cafeShade=[138.052,112.62,37.5]
 const schoolShade=[124.005,101.045,21.87]
 function frame(x,z,angle){
@@ -34,7 +34,6 @@ outline([...foot,1.33,1.045],false,.22)
 for(const [x,z,a] of seats)outline([x,z,a,2.95,1.167],true)
 for(const [i,r]of runs.entries())outline([...r,i===0?.30:.107])
 outline(shelter)
-outline(cabin)
 outline([133.61,104.10,0,.21,.21])
 outline([...cafeShade,.754,.77])
 outline([...schoolShade,.46,.49])
@@ -203,7 +202,7 @@ function boundary({box,poly,tube},shadow){
  for(const h of [4.621,4.846])tube(up(h),up(h+.024),.106,0x858789,.106,12)
 }
 function service({poly,box,tube},shadow){
- const ivory=0x667892,cloth=0x788aa6
+ const ivory=0x7e7d7a,cloth=0x8d8c88
  const [x,z,a,w,d]=shelter,f=frame(...shelter),h=2.66
  // 12-0/1 から見える覆い。幕の裾、開けた正面、半円の妻と縦の折れを分ける。
  const arch=(s,t)=>f(w*.5*s,h+.691*Math.sqrt(Math.max(0,1-s*s)),t)
@@ -227,7 +226,7 @@ function service({poly,box,tube},shadow){
    const t=d*(j/60-.5),k=Math.sin(j*2.513)
    const a=Math.cos(j*2.513+.54)
    const cut=[f(s*(w/2+.027*k),.125+.023*a,t),f(s*(w/2+.036*k),1.46,t),f(s*(w/2+.049*a),2.38,t),f(s*w/2,h,t)]
-   if(prev)for(let i=0;i<3;i++)poly([prev[i],cut[i],cut[i+1],prev[i+1]],i===2?0x7e8eab:0x8494b2)
+   if(prev)for(let i=0;i<3;i++)poly([prev[i],cut[i],cut[i+1],prev[i+1]],i===2?0x92918d:0x9b9a96)
    prev=cut
   }
  }
@@ -239,17 +238,6 @@ function service({poly,box,tube},shadow){
  }
  box(f,0,h-.084,d*.5,w,.057,.046,0x898c92)
  shadow(x,z,w,d,.62,-a*rad,.004,.37)
- // 柵越しの白い仮設棟。外形と見える開口の範囲だけを推定。
- const [cx,cz,ang,b,l]=cabin,m=frame(...cabin)
- box(m,0,1.466,0,b,2.932,l,0x707d97)
- box(m,0,2.988,0,b+.077,.117,l+.075,0x788ba2)
- for(let i=0;i<=14;i++)box(m,-b/2+i*b/14,1.488,l/2+.012,.021,2.897,.03,0x74849e)
- for(const side of [-1,1])box(m,side*(b/2-.036),1.5305,0,.092,3.061,l+.104,0x9a9ca0)
- box(m,.146,1.969,l/2+.036,1.664,1.212,.055,0x202127)
- box(m,.146,1.96,l/2+.065,1.59,1.139,.012,0x11141a)
- box(m,.155,1.96,l/2+.082,.021,1.18,.032,0x3c3e44)
- box(m,-b/2-.009,1.837,0,.027,1.16,1.08,0x191e26)
- shadow(cx,cz,b,l,.65,-ang*rad,.006,.31)
 }
 
 // 売店の前。13-2の列を14-1/2/3の反対側とつなぐ。開閉と並びはVR撮影時。
@@ -283,7 +271,7 @@ for(const [x,z,a,w]of shortSides)outline([x,z,a,w,.066])
 function notices(group,light,data){
  const canvas=document.createElement('canvas')
  canvas.width=384;canvas.height=272
- const c=canvas.getContext('2d')
+ const c=record(canvas)
  c.fillStyle='#fff';c.fillRect(0,0,384,272)
  c.textAlign='center';c.font='bold 34px sans-serif'
  c.fillStyle='#293248';c.fillText('テイクアウト',192,44)
@@ -309,7 +297,7 @@ function notices(group,light,data){
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(indices);g.computeVertexNormals()
  // 掲示は吊った用紙。照明付きの表示面とは分け、周囲の明かりだけで読む。
- const m=new T.Mesh(g,light.material(10,map,[.965,.966,.996]))
+ const m=new T.Mesh(g,follow(light.material(10,map,[.965,.966,.996]),map))
  m.name='売店の列・案内の表'
  group.add(m)
 }

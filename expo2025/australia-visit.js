@@ -1,6 +1,7 @@
 // C15。外周は3-31-0、前庭(u,d)はaustralia-archと同じ向き。館内(q,r)は建物側壁に平行。
 // Stagekings施工写真、協会映像991、XOmGTT_tYDA。室間の距離は公開図面がなく推定。
 // 描画と通行は共通の折れ線を使い、一般客の動線から舞台・スロープ・植込みを除く。
+import {australiaParasols} from './ext-australia-shades.js'
 import {pen} from './outline-pen.js'
 import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
@@ -55,7 +56,8 @@ const lines=[
  [[29.95,4.01],[31,5.75],[32.07,7.6],[33.22,9.5]],
  [[33.75,8.38],[32.69,6.27],[31.85,4.91],[31.03,3.51],[32.13,2.83],[33.09,4.38],[33.89,5.82]]
 ]
-const shades=[[26.52,5.27],[28.83,5.26],[31.03,3.51],[32.13,2.83]]
+// 日傘は会期中に開いて並ぶ9張（ext-australia-shades.js）。点群の日の閉じた4張は置かない。ここでは通れない所だけに使う。
+const shades=australiaParasols.map(([x,z])=>[(x-X)*C-(z-Z)*S,(x-X)*S+(z-Z)*C])
 const benches=[[-.598,-.31,3.56],[0,.33,3.69],[.74,1.295,3.76],[1.53,2.09,3.76],[2.23,2.81,3.7]]
 // 前庭.npy（06OC95880B/C、10cm）の地際と低木の端。陰で欠けたエミュー側の奥は幹と列の間で補間。
 // 砂色の舗装の端と通行判定に同じ閉曲線を使う。座標は館の前庭(u,d)。
@@ -75,9 +77,9 @@ const kangarooBed=bedLine([
  [18.66,18.23],[18.48,17.74],[18.24,17.1],[18.03,16.7],[17.71,15.65]
 ])
 function obstacle(u,d){
- if(u>25&&u<34.4&&d>2.3&&d<13.8){
+ if(u>25&&u<39&&d>.4&&d<13.8){
   for(const path of lines)if(nearEdge(u,d,path,0,path.length-1,.204))return true
-  for(const [x,z]of shades)if(hypot(x-u,z-d)<.39)return true
+  for(const [x,z]of shades)if(hypot(x-u,z-d)<.4)return true
  }
  if(u>12.7&&u<21.8&&d>2.8&&d<10.2){
   const a=Math.atan2(d-5.5,u-17.2),r=hypot(u-17.2,d-5.5)
@@ -971,10 +973,11 @@ if(k.x<21.86&&h<3.38&&k.y< -3.39){
     // 指定写真の影の折れ点 (612,769) を路面に逆投影し、右手と庇側の縁を別々に取る。
     vec2 rim=f-vec2(9.69,2.64);
     float rimDist=min(rim.y-.208*rim.x,rim.x-.125*rim.y);
-    float noon=smoothstep(-.046,.045,rimDist)*smoothstep(.01,.56,sun.y);
+    float daylight=smoothstep(.2,.62,sun.y);
+    float noon=smoothstep(-.046,.045,rimDist)*daylight;
     float lit=1.-smoothstep(.0,.13,abs(rimDist));
     float resin=.48+.51*field(f*59.)+.15*field(f*145.);
-    vec3 ground=mix(c*vec3(1.23,1.32,1.45),vec3(.951,.835,.709)*(.899+.131*resin),.84*noon);
+    vec3 ground=mix(c*mix(vec3(.48,.46,.66),vec3(.66,.70,.80),daylight),vec3(.67,.65,.584)*(.899+.131*resin),.84*noon);
     ground*=.97+.035*resin-.006*lit;
     vec3 fill=mix(vec3(.61,.447,.303),vec3(.714,.167,.348),redPhase);
     c=mix(ground,.137*c+fill*(.399+.77*bounce)*(.865+.23*resin)+vec3(.092,.133,.167)*bounce,nightfall);
@@ -1607,10 +1610,13 @@ function stage(b){
 function figures(ring){
  const g=ring.find(m=>m.userData.group===208)?.geometry
  if(g?.index?.count!==3656*3)return
+ // 離れて見る形（ext-c-australia-animals.js）が先に元の面を預かっている。
+ const kept=g.userData.farAnimals
  const P=g.attributes.position,I=g.index.array
  const spans=[[1434,2078,27.66,28.81,9.74,11.98,0xe3178c],[2550,3524,23.75,25.54,13.92,17.37,0xe44322]]
  const saved=[]
  for(const [from,to,l,r,a,b]of spans){
+  if(kept){saved.push(kept.saved[saved.length]);continue}
   for(let j=3*from;j<3*to;j++){
    const i=I[j],x=P.getX(i)-X,z=P.getZ(i)-Z,u=C*x-S*z,d=S*x+C*z
    if(u<l||u>r||d<a||d>b||P.getY(i)>2.39)return
@@ -1618,6 +1624,7 @@ function figures(ring){
   saved.push(I.slice(from*3,to*3))
  }
  function toggle(show){
+  if(kept){kept.mesh.visible=!show;return}
   for(const [j,[from,to]]of spans.entries()){
    if(show)for(let i=from*3;i<to*3;i+=3)I[i+2]=I[i+1]
    else I.set(saved[j],from*3)
@@ -1666,7 +1673,7 @@ function outsideQueue(b){
  for(const path of lines){
   for(const [i,v]of path.entries()){
    const [x,d]=v
-   if(!(path===lines[1]&&i===0)&&!shades.some(p=>x===p[0]&&d===p[1])){
+   if(!(path===lines[1]&&i===0)){
     disc([x,.065,d],.162,0x928773,30,16)
     rod([x,.039,d],[x,.066,d],.17,.162,0x726854,30,12)
     rod([x,.065,d],[x,.982,d],.027,.025,0xb5b4a6,30,9)
@@ -1675,17 +1682,6 @@ function outsideQueue(b){
    }
    if(i)beam(path[i-1],v,.013,.924,.054,0x231f23,30)
   }
- }
- for(const [x,d]of shades){
-  beam([x-.296,d],[x+.296,d],.535,.033,.053,0x4c4744,30)
-  rod([x,.08,d],[x,2.68,d],.037,.032,0xbab4a5,30,10)
-  const pt=(i,r,h)=>[x+r*cos(i*tau/32),h,d+r*sin(i*tau/32)]
-  for(let i=0;i<32;i++){
-   const pleat=j=>pt(j,.28+(j%2)*.086,1.01+.035*sin(j*2.19))
-   face(i%2?0xeae8de:0xd2ccbf,[pleat(i),pleat(i+1),pt(i+1,.078,2.45),pt(i,.078,2.45)],30)
-   face(0xfffdf8,[pt(i,.132,2.41),pt(i+1,.132,2.41),[x,2.64,d]],30)
-  }
-  disc([x,2.684,d],.041,0xd4d0c7,30,12)
  }
  // a8160の既存脚と上面を残す。Buchanの上空とES Globalの逆側から木の短冊の向きを照合。
  for(const [a,z,r]of benches){
@@ -1698,12 +1694,13 @@ function outsideQueue(b){
  }
 }
 function court(b){
+ // 砂色の明るさは、手前の灰色の道とほぼ同じ。360度実写526・528と空中写真の両方で確かめた（根拠と、離れて見る床は ext-c-sand-court.js）。
  // 前庭と舞台周囲。09–13秒の入口手前の黒い床は別仕上げ。
- const paving=[[.05,.14],[3,.14],[4.95,-4.3],[7,-6.02],[18.28,-5],[23.72,-2.35],[25.58,0],[33.51,0],[33,12.29],[25.5,21.83],[16,25.11],[9.7,24.38],[3.94,13.98]]
+ const paving=[[.05,.14],[3,.14],[4.95,-4.3],[7,-6.02],[18.28,-5],[23.72,-2.35],[25.58,0],[33.51,0],[33,12.29],[24.14,19.43],[15.62,24.37],[9.7,24.38],[3.94,13.98]]
  const beds=[emuBed,kangarooBed],vertices=[paving,...beds].flat()
  const loop=line=>line.map(([u,d])=>new T.Vector2(u,d))
  for(const tri of T.ShapeUtils.triangulateShape(loop(paving),beds.map(loop))){
-  b.face(0xe0c39c,tri.map(i=>point(vertices[i],.032)),19)
+  b.face(0xab997f,tri.map(i=>point(vertices[i],.032)),19)
  }
  // 既存舗装の小口を閉じる。共通の植樹床が実測の縁まで届かない区間だけ、表土を同じ縁までつなぐ。
  for(const bed of beds)for(let i=0;i<bed.length;i++)b.wall(bed[i],bed[(i+1)%bed.length],0,.032,0x33281e,61)

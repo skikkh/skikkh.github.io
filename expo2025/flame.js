@@ -1,8 +1,10 @@
+import * as T from './lib/three.module.min.js'
 import {incandescent} from './fixtures.js'
 import {V,forward,parts,sheet,brushed,axis,studs,meshBatch} from './join.js'
 import {ornament} from './ornament.js'
+import {gasName} from './ext-l-gas-name.js'
 
-const steel=0x96999f,deep=0x2a2b35,rail=0x41434a,white=0xebeae3,half=Math.PI/2
+const steel=0x96999f,deep=0x2a2b35,post0=0x62676d,rail=0x41434a,white=0xebeae3,half=Math.PI/2
 const front=.521
 const walk=(z)=>front+Math.max(0,24.91-z)*.0062
 const sat=v=>Math.max(0,Math.min(1,v))
@@ -15,7 +17,7 @@ export function flameGround(x,z){
   if(v<24.91)return walk(v)
   if(u< -6.94)return front*sat((26.212-v)/1.302)
   if(v<=24.98)return front
-  if(v<=27.86&&u> -3.26)return front*sat((u+3.26)/13.481)
+  if(v<=27.86&&v>=25.16&&u> -3.26)return front*sat((u+3.26)/13.481)
   return 0
 }
 
@@ -59,9 +61,53 @@ function satin(S){
   `,5)
   return m
 }
+// 入口の「OBAKE WONDERLAND」。公式VR 525（方位111.5度）から字ごとの位置、傾き、太さを読み、丸い線の字を立体の面で作る。画像は使わない。
+// 右端の「E」「RLAND」は飾りの布に隠れるため、見える字と同じ太さで並べた（未確認）。
+const strokes={O:'M.5 .06Q.06 .06 .06 .5T.5 .94T.94 .5T.5 .06',B:'M.1 .04V.96M.1 .08H.5Q.9 .1 .86 .3Q.8 .48 .3 .49Q.94 .5 .92 .74Q.9 .94 .1 .93',A:'M.04 .96L.42 .04H.58L.96 .96M.24 .66H.76',K:'M.1 .04V.96M.9 .06L.2 .52L.92 .95',
+    E:'M.92 .06H.1V.94H.92M.1 .5H.76',W:'M.02 .02L.26 .95L.5 .3L.72 .95L.98 .06',N:'M.08 .96V.06L.92 .94V.04',D:'M.1 .06V.94H.4Q.92 .9 .92 .5T.4 .06H.1',R:'M.1 .96V.06H.5Q.92 .1 .88 .32Q.84 .54 .14 .54M.44 .54L.94 .95',L:'M.1 .04V.94H.92'}
+// [字,左,上,幅,高さ,傾き,線の太さ]。単位は写真の画素。
+const logo=[['O',378,186,92,94,-.03,33],['B',502,184,64,98,.02,31],['A',588,182,68,98,.02,29],['K',676,186,62,96,.03,31],['E',762,190,58,94,.05,31],
+    ['W',274,296,108,98,.05,31],['O',402,328,48,56,.02,23],['N',474,326,44,58,.03,21],['D',540,328,42,56,.01,21],['E',602,328,38,56,.01,21],['R',660,327,42,57,-.01,21],['L',722,326,36,56,-.02,21],['A',776,322,46,58,-.03,21],['N',842,318,46,58,-.05,21],['D',910,312,48,60,-.06,21]]
+function strokePoints(d){
+  const lines=[];let buf=[],p=[0,0],line=null,c=null,last=null
+  for(const m of d.matchAll(/([MLHVQTCZ])|(-?\d*\.?\d+)/g)){
+    if(m[1]){c=m[1];last=c==='T'||c==='Q'?last:null;buf=[];continue}
+    buf.push(+m[2])
+    const need={M:2,L:2,H:1,V:1,Q:4,T:2,C:6}[c];if(buf.length<need)continue
+    const v=buf;buf=[]
+    if(c==='M'){p=v;line=[p];lines.push(line);c='L';last=null;continue}
+    if(c==='H'||c==='V'||c==='L'){p=c==='H'?[v[0],p[1]]:c==='V'?[p[0],v[0]]:v;line.push(p);last=null;continue}
+    const a=p,ctrl=c==='Q'?[v[0],v[1]]:c==='T'?(last?[2*p[0]-last[0],2*p[1]-last[1]]:p):[v[0],v[1]],e=v.slice(-2)
+    for(let i=1;i<=9;i++){const t=i/9,u=1-t
+      line.push(c==='C'?[0,1].map(k=>u*u*u*a[k]+3*u*u*t*v[k]+3*u*t*t*v[k+2]+t*t*t*v[k+4]):[0,1].map(k=>u*u*a[k]+2*u*t*ctrl[k]+t*t*e[k]))}
+    p=e;last=c==='C'?null:ctrl
+  }
+  return lines
+}
+function obakeLogo(S,at,scale){
+  const mat=S.light.material(10,null,[1,1,1],true);mat.side=T.DoubleSide
+  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))','result=max(result,base*.72*max(night,smoothstep(.022,.792,after)));if(any(isnan(result))')
+  // 角と端だけを丸で埋める。
+  const o=ornament(S,'ガスパビリオン・OBAKE WONDERLAND',mat),stops=[[0,0xa6d3f2],[.32,0x62aeea],[.62,0x79bcec],[1,0xd3e8f4]]
+  const shade=t=>{t=sat(t);let i=0;while(i<2&&t>stops[i+1][0])i++;const [a,p]=stops[i],[b,q]=stops[i+1],k=(t-a)/(b-a);return [16,8,0].reduce((s,h)=>s|Math.round((p>>h&255)*(1-k)+(q>>h&255)*k)<<h,0)}
+  const draw=(points,width,depth,tint)=>{
+    const r=width/2,put=(x,y)=>at((x-606)*scale,(345-y)*scale,depth)
+    points.forEach(([x,y],i)=>{
+      const q0=points[i-1],q1=points[i+1],a0=q0&&q1?Math.atan2(y-q0[1],x-q0[0])-Math.atan2(q1[1]-y,q1[0]-x):9
+      if(Math.cos(a0)<.985||!q0||!q1)o.grid(14,1,(t,l)=>put(x+l*r*Math.cos(t*2*Math.PI),y+l*r*Math.sin(t*2*Math.PI)),(t,l)=>tint(y+l*r*Math.sin(t*2*Math.PI)),true)
+      if(!i)return
+      const [u,v]=points[i-1],q=Math.hypot(x-u,y-v)||1,nx=-(y-v)/q*r,ny=(x-u)/q*r
+      o.grid(2,1,(t,l)=>put(u+(x-u)*l+nx*(2*t-1),v+(y-v)*l+ny*(2*t-1)),(t,l)=>tint(v+(y-v)*l+ny*(2*t-1)))
+    })
+  }
+  const flick=strokePoints('M243 291Q262 284 280 300')[0]
+  const list=logo.map(([k,x,y,w,h,turn,t],i)=>[strokePoints(strokes[k]).map(line=>line.map(([a,b])=>{const u=(a-.5)*w,v=(b-.5)*h,c=Math.cos(turn),s=Math.sin(turn);return [x+w/2+u*c-v*s,y+h/2+u*s+v*c]})),t,i<5?[168,300]:[282,408]])
+  for(const [lines,t,[a,b]]of list)for(const l of lines){draw(l,t+22,0,()=>0x10161f);draw(l,t,a===168?.012:.018,y=>shade((y-a)/(b-a)))}
+  draw(flick,34,0,()=>0x10161f);draw(flick,13,.018,y=>shade((y-282)/126))
+  o.end()
+}
 function frames(S,block,cloth){
   const {box,metal,pipe,beam,lens,print}=S
-  const aqua=incandescent(S.light,[.54,.892,1.],2.77,1.136)
   const brilliant=incandescent(S.light,[.771,.867,1.],3.1,1.24)
   const gleam=meshBatch(S,brilliant)
   // PLATEAUに無かった東の奥行き。傾きの違う左右の膜を入口中央で切り、下端に収める。
@@ -116,10 +162,13 @@ function frames(S,block,cloth){
     if(rank!==2){
       const scale=rank===1?.37:1,r1=rank?.188:.305
       const hollow=S.light.material(5,null,[.045,.083,.178])
-      for(const [word,l,y,w,t]of [['WONDERLAND',0,r1,3.86,.476],['OBAKE',0,r1+.443,2.53,.521],['ガスパビリオン',0,r1+1.052,1.198,.153],['おばけワンダーランド',0,r1-.19,1.861,.153]]){
-        const x=center+l*scale,py=y1+y*scale
-        print(word,V(x,py-.015*scale,z+.072),forward,(w+.065)*scale,(t+.027)*scale,.093,hollow)
-        print(word,V(x,py,z+.175),forward,w*scale,t*scale,.036,t<.16?brilliant:aqua)
+      // 上下の小さな字は白、縁は黒。中央の題字は線の太い絵文字なので、字ごとの面で作る。
+      const k=.0056*scale,mid=y1+(r1+.29)*scale
+      obakeLogo(S,(x,y,d)=>V(center+x,mid+y,z+.12+d),k)
+      for(const [word,y,w,t]of [['ガスパビリオン',1.18,1.198,.153],['おばけワンダーランド',-.476,1.861,.153]]){
+        const py=mid+y*scale
+        print(word,V(center,py-.015*scale,z+.072),forward,(w+.065)*scale,(t+.027)*scale,.093,hollow)
+        print(word,V(center,py,z+.175),forward,w*scale,t*scale,.036,brilliant)
       }
       for(let t of [-1,1]){
         const x=center+t*1.738*scale
@@ -149,19 +198,31 @@ function frames(S,block,cloth){
 // 帯が並ぶ各列は点群の支点を結んだもの。支点の高さ、ねじれの経過と明暗は動画をもとに近似。
 function ribbons(S,block){
   const {metal,pipe,lens,beam}=S
-  const h1=[-13.117,21.588,4.932],h2=[-9.63,21.703,5.047],h3=[-6.14,24.409,4.178]
-  const left=[[-13.117,24.764,4.372],[-10.61,24.754,5.123],[-6.987,27.607,3.89]]
-  const out=[...left,[-2.611,28.135,4.835],[.38,28.135,3.953],[1.412,28.135,3.953],[5.32,28.135,5.231],[6.414,28.135,5.231],[10.371,28.135,3.964],[12.881,28.135,3.964]]
-  const inner=[h1,h2,h3,[-1.485,24.456,4.787],[.056,24.456,4.787],[3.025,24.456,3.947],[4.069,24.456,3.947],[7.579,24.456,5.089],[9.05,24.456,5.089],[13.989,24.489,4.451]]
+  // 柱の頂の高さは、360度実写523・525・667の3地点で立ち位置を解き直して測った（同じ柱の差は0.1〜0.2m）。
+  // 頂が木の梁に隠れて測れない -10.61 の1本だけは、見える所（4.0m）より上を隣と同じ高さにした。
+  const top=a=>a.map(([x,z,h])=>[x,z,h-.31])
+  const out=top([[-13.117,24.764,2.66],[-10.61,24.754,4.65],[-6.987,27.607,4.63],[-2.611,28.135,3.08],[.38,28.135,4.69],[1.412,28.135,3.2],[5.32,28.135,2.66],[6.414,28.135,4.14],[10.371,28.135,3.5],[12.881,28.135,4.62]])
+  const inner=top([[-13.117,21.588,2.8],[-9.63,21.703,4.64],[-6.14,24.409,2.7],[-1.485,24.456,4.08],[.056,24.456,3.74],[3.025,24.456,4.48],[4.069,24.456,3.78],[7.579,24.456,4.7],[9.05,24.456,3.45],[13.989,24.489,4.14]])
+  // 斜めの支え棒の向き（柱の足から見て、棒の足がある側）。0は写真で見えない柱で、棒を置かない。
+  const lean=[[0,0,-1,1,-1,1,-1,1,-1,1],[0,0,1,-1,1,-1,1,-1,1,1]]
   const ribbons=ornament(S,'前庭のねじれ帯',brushed(S,[1,1,1],'','result+=atmosphere(reflect(-view,n))*(.092+.244*pow(1.-sat(abs(dot(n,view))),2.))*(1.-power*.81);',10,true))
+  const post=(x,z,h,side)=>{
+    if(!side)return
+    const g=(a,b)=>flameGround(S.world(a,0,b)[0],S.world(a,0,b)[2])||0,w=x+side*1.02
+    metal.bar(V(w,g(w,z)+.01,z+.13),V(x-side*.09,h+.62,z+.13),.052,post0)
+    pipe(w,g(w,z)+.03,z+.13,.15,.05,.15,rail)
+  }
+  out.forEach(([x,z,h],i)=>post(x,z,h,lean[0][i]));inner.forEach(([x,z,h],i)=>post(x,z,h,lean[1][i]))
+  // 奥の細い柱（523と525の交点。頂は約3.3m）
+  pipe(-.33,1.93,15.61,.12,2.74,.12,rail);post(-.33,15.61,2.99,-1);block(-.33,15.61,-.33,15.61,.16)
   for(const [x,z,h]of [...out,...inner]){
     const y=flameGround(S.world(x,0,z)[0],S.world(x,0,z)[2])||0
-    pipe(x,(y+h)*.5+.106,z,.133,h-y+.212,.133,rail)
-    pipe(x,h+.235,z,.146,.071,.146,deep)
+    pipe(x,(y+h)*.5+.106,z,.205,h-y+.212,.205,post0)
+    pipe(x,h+.235,z,.212,.071,.212,deep)
     pipe(x,h+.281,z,.074,.063,.074,steel)
     pipe(x,y+.077,z,.213,.154,.213,rail)
     for(const k of [.045,.107])pipe(x,y+k,z,.218,.017,.218,steel)
-    block(x,z,x,z,.231)
+    block(x,z,x,z,.28)
     metal(x,h-.569,z,.195,.082,.177,deep)
     metal(x,h-.6,z-.21,.089,.066,.327,rail)
     metal(x,h-.598,z-.349,.322,.046,.213,rail,0,-.551)
@@ -170,8 +231,9 @@ function ribbons(S,block){
   }
   for(let i=0;i<out.length;i++){
     const [u,v,h]=inner[i],[x,z,k]=out[i]
-    pipe.bar(V(x,k,z),V(u,h,v),.078,rail)
-    const side=e=>[x+(u-x)*e,z+(v-z)*e,k+(h-k)*e]
+    // 帯の端を留める綱。柱と柱の間で垂れる（360度実写523で、中央が弦より約0.6m低い）。
+    const slack=Math.min(.6,.45*Math.abs(h-k)),side=e=>[x+(u-x)*e,z+(v-z)*e,k+(h-k)*e-slack*4*e*(1-e)],rope=e=>{const a=side(e);return V(a[0],a[2],a[1])}
+    for(let j=0;j<10;j++)pipe.bar(rope(j/10),rope((j+1)/10),.03,0xb9bdc0)
     if(i===0)continue
     const width=Math.hypot(out[i-1][0]-x,out[i-1][1]-z)
     if(width<1.97)continue
@@ -182,7 +244,7 @@ function ribbons(S,block){
       const [x1,z1,y1]=side(g)
       const x0=r+(a-r)*f,z0=s+(b-s)*f,y0=l+(c-l)*f
       const dx=x1-x0,dz=z1-z0,length=Math.hypot(dx,dz)
-      const sag=Math.min(y1-2.771,y0-2.688,1.261,.214*length+.138+.288*Math.sin(Math.PI*f))
+      const sag=Math.min(Math.max(.05,Math.min(y1,y0)-2.24),1.261,.214*length+.138+.288*Math.sin(Math.PI*f))
       const point=(t,d)=>{
         const theta=Math.PI*t*(i%2===0?1:-1)+.041*j
         const h=.088*(d-.5)
@@ -198,7 +260,7 @@ function ribbons(S,block){
 }
 function podium(S,block){
   const {box,metal,pipe,beam}=S
-  const deck=brushed(S,[.716,.694,.641],`
+  const deck=brushed(S,[.610,.650,.700],`
     vec2 pGas=localP.xz/vec2(.581,.862);
     vec2 pxGas=max(fwidth(pGas),vec2(.0002));
     vec2 edgeGas=abs(fract(pGas)-.5);
@@ -224,37 +286,61 @@ function podium(S,block){
     for(const s of [.681,.896])pipe.bar(V(x,y+s,z),V(u,h+s,v),.045,0xd3d6d7)
     block(x,z,u,v,.185)
   }
-  for(const x of [-14.041,-6.961]){
+  for(const x of [-6.961]){
     around(x,24.36,walk(24.36),x,24.913,front)
     around(x,24.91,front,x,26.212,.01)
     around(x,26.214,.01,x,26.59,.01)
   }
   for(const x of [-12.12,-8.915])studs(S,x,24.12,walk(24.12)+.002,8,1)
   // 隅角の蛇籠。水平と縦の溶接金網の奥に割栗石。
-  box(-5.2,.687,25.223,3.211,1.374,.609,0x5c5957)
-  block(-6.866,25.52,-3.464,25.52,.196)
-  block(-3.518,24.917,-3.518,25.53)
   const pebble=ornament(S,'蛇籠と基壇の砕石',S.light.material(5,null,[1,1,1],true))
   let state=41719
   const r=()=>((state=Math.imul(1664525,state)+1013904223)>>>0)/4294967296
   const grey=[0x69645d,0x857a6d,0x726d66,0x47443e,0x6f6764,0x898484,0x585453]
-  for(let j=0;j<9;j++)for(let i=0;i<19;i++){
-    const x=-6.69+i*.164+.054*r(),y=.074+j*.151+.052*r()
-    for(let v of [24.919,25.528])pebble.bead(x,y,v,.093,.061+r()*.066,.094,grey[Math.floor(7*r())],r(),5,r())
+  // 石積みのかご。中の石は見える面だけに置く。hide は、その高さより下が床に隠れる側 [負の側, 正の側]。
+  const gabion=(x,z,u,v,H,W,hide,fence)=>{
+    const G=axis(S,x,z,u,v),n=Math.floor(G.len/.164),rows=Math.round(H/.145),up=(H-.06)/rows
+    G.box(G.len/2,H/2-.03,0,G.len-.12,H-.1,W*2-.12,0x4c4a48)
+    block(x,z,u,v,W*2+.02)
+    const stone=(u,y,v,wide)=>{const p=G.p(u,0,v);pebble.bead(p.x,y,p.z,wide?.094:.07,.058+r()*.05,wide?.07:.094,grey[Math.floor(7*r())],r(),5,r())}
+    for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+      const u=.08+i*.164+.05*r(),y=.075+j*up+.04*r()
+      for(const e of [0,1])if(y>hide[e])stone(u,y,e?W-.05:.05-W,false)
+      if(j<3)stone(u,H-.06+.03*r(),-.17+.17*j,true)
+    }
+    for(let j=0;j<rows;j++)for(let i=0;i<4;i++)for(const u of [.03,G.len-.03])stone(u,.075+j*up,-.21+.14*i,true)
+    for(const v of [-W-.02,W+.02]){
+      for(let j=0;j<=14;j++)G.metal(G.len/2,.02+j*(H-.02)/14,v,G.len,.007,.007,rail)
+      for(let j=0;j<=G.len/.1014;j++)G.metal(j*.1014,H/2,v,.007,H,.007,rail)
+    }
+    for(const u of [0,G.len]){
+      for(let j=0;j<=14;j++)G.metal(u,.02+j*(H-.02)/14,0,.007,.007,W*2,rail)
+      for(let j=0;j<=6;j++)G.metal(u,H/2,-W+j*W/3,.007,H,.007,rail)
+    }
+    // 上の金網の柵
+    const lines=Math.round(fence/.075)
+    for(let j=0;j<=lines;j++)G.metal(G.len/2,H+.02+j*(fence-.02)/lines,-.05,G.len,.008,.008,0x8c9094)
+    for(let j=0;j<=G.len/.151;j++)G.metal(j*.151,H+fence/2,-.05,.008,fence,.008,0x8c9094)
   }
-  for(let v of [24.809,25.633]){
-    for(let j=0;j<=14;j++)metal(-5.209,.023+j*.097,v,3.282,.012,.012,rail)
-    for(let j=0;j<=33;j++)metal(-6.812+.098*j,.698,v,.011,1.37,.014,rail)
+  // 階段の西（360度実写525と526）、階段の東から正面全体（523と525）、東の縁（523と667）。高さは3本とも約1.45m。
+  gabion(-14.75,28.3,-14.75,21.2,1.45,.30,[-1,.45],.24)
+  gabion(-6.62,24.91,10,24.91,1.45,.26,[.55,-1],.23)
+  gabion(14.72,14.7,14.72,28.05,1.45,.26,[-1,.45],.43)
+  // 階段の東の足元の低いかごと、石の天板
+  box(-6.75,.24,26.62,.54,.48,.54,0x4c4a48)
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(const e of [-1,1]){
+    pebble.bead(-6.95+i*.135,.07+j*.115,26.62+e*.26,.07,.055+r()*.03,.05,grey[Math.floor(7*r())],r(),5,r())
+    pebble.bead(-6.75+e*.26,.07+j*.115,26.42+i*.135,.05,.055+r()*.03,.07,grey[Math.floor(7*r())],r(),5,r())
   }
+  box(-6.75,.505,26.62,.74,.05,.72,0xa9adb0)
+  block(-7.02,26.62,-6.48,26.62,.54)
   const x0=-3.26,x1=10.221
-  sheet(S,[[x0,.004,24.955],[x1,front,24.955],[x1,front,27.864],[x0,.004,27.864]],deck,.136,'前庭へ上る横断スロープ')
+  sheet(S,[[x0,.004,25.18],[x1,front,25.18],[x1,front,27.864],[x0,.004,27.864]],deck,.136,'前庭へ上る横断スロープ')
   sheet(S,rect(x1,24.91,4.19,2.965,front,front),deck,front+.01)
-  for(const v of [24.978,27.823]){
+  for(const v of [25.24,27.823]){
     around(x0,v,0,x1,v,front,10)
     if(v>27)around(x1,v,front,14.387,v,front,3)
   }
-  around(14.393,27.82,front,14.393,14.62,walk(14.62),11)
-  around(-14.037,24.371,walk(24.371),-14.037,14.69,walk(14.69),7)
   // 簡易列整理用のチェーンと支柱。行き止まりを作らず両端を開ける。
   for(let j=0;j<3;j++){
     const v=19.767+j*1.986,x0=-4.953+j*.291
@@ -271,19 +357,28 @@ function podium(S,block){
     block(x0,v,x0+11.118,v,.139)
   }
   // 現地で斜めに並ぶ異径パイプ。管口の暗色は穴の内側に下げる。
-  const A=axis(S,-4.305,27.613,11.856,29.19)
+  // 管の列と館名の字の位置は、360度実写523と667の足元と両端から読んだ（管は長さ約8m、館名の字は高さ約0.8mで管の上）。
+  const A=axis(S,3.5,29.4,11.55,30.2)
+  // 植え床の土。手前の縁は石の列。階段の東の小さい床と、斜路の前の長い床の2つ。
+  const front2=u=>30.15+.09*(u-3.5),soil=brushed(S,[.170,.135,.105],'base*=.62+.76*sampleGrit.g;')
+  sheet(S,[[-2.9,.05,28.02],[14.4,.05,28.02],[14.4,.05,front2(14.4)],[-2.9,.05,front2(-2.9)]],soil,.09,'植え込みの土')
+  sheet(S,[[-6.35,.05,25.22],[-4.5,.05,25.22],[-4.3,.05,27.7],[-6.2,.05,27.9]],soil,.09,'植え込みの土')
   const cap=incandescent(S.light,[.991,.969,.913],2.385,1.062)
-  A.print('GAS PAVILION',A.len*.5,.96,.018,12.164,1.086,.151,cap)
+  // 字の下端は管の上。高さは360度実写523の仰角と距離から求めた。
+  const name=gasName(cap,S.light.material(5,null,[.394,.401,.395]))
+  name.position.copy(A.p(A.len*.5-.11,.66,.1));name.rotation.y=Math.atan2(A.face.x,A.face.z);S.g.add(name)
   const pipeRing=ornament(S,'亜鉛めっき管の小口')
-  const shrubs=ornament(S,'基壇周囲の低木',S.light.material(5,null,[1,1,1],true))
-  const y=1.016
-  for(let i=0;i<71;i++){
-    const s=(i+.5)*A.len/71
+  // 植え込み。株の位置と丈は360度実写523・525・667の交点（株の形は草木の担当Sの部品へ差し替えられる）。
+  // 低木は担当Sの ext-common-s-gas-bed.js が描く。ここは後の小石の並びを変えないため、乱数だけを進める。
+  for(let i=0;i<30;i++)r()
+  for(const [a,b,f]of [[-2.9,14.4,front2],[-6.2,-4.3,()=>27.85]])for(let u=a;u<b;u+=.17)for(let j=0;j<4;j++)pebble.bead(u+.1*r(),.06+.05*r(),f(u)-.08-.17*j+.06*r(),.075+.06*r(),.055+.05*r(),.075+.05*r(),grey[Math.floor(7*r())],r(),6,r())
+  const y=.51
+  for(let i=0;i<52;i++){
+    const s=(i+.5)*A.len/52
     for(let j=0;j<3;j++){
-      const point=A.p(s+(j%2===1?.096:0),0,.087+.198*j)
-      const x=point.x,z=point.z,d=.094+.041*r()
-      let h=j===0?.86+.113*r():.267+(.712-.136*j)*r()
-      h=Math.min(h,.93)
+      const point=A.p(s+(j%2===1?.096:0),0,.33-.165*j)
+      const x=point.x,z=point.z,d=.078+.026*r()
+      const h=j===0?.46+.16*r():.54+.11*r()
       pipe(x,(h-.066)*.5,z,d*2,h-.054,d*2,[0x727378,0x50535a,0x99999e][Math.floor(3*r())])
       S.disk(x,h-.054,z,d*1.86,.01,d*1.86,deep)
       pipeRing.grid(11,3,(u,v)=>{
@@ -291,23 +386,15 @@ function podium(S,block){
         return [x+Math.cos(t)*d*o,h-(v===0?.076:v===1?.063:0),z+Math.sin(t)*d*o]
       },0x9c9da3,true)
     }
-    if(i%3===1)A.metal(s,.539,-.046,.027,.983,.037,steel)
-    const p=A.p(s,0,.711)
-    pebble.bead(p.x,.076,p.z,.137,.075+.061*r(),.141,grey[Math.floor(7*r())],r(),6)
-    if((i>=4&&i<19)||(i>24&&i<33)||(i>50&&i<62))for(let n=0;n<9;n++){
-      const t=n*.694+r()*.031,h=.112+r()*.424
-      const col=[0x2a4b22,0x677438,0x426422,0x4e8035][n%4]
-      shrubs.bead(p.x+.117*Math.sin(t),h*.54,p.z+.113*Math.cos(t),.069,h*.539,.052,col,.753*(r()-.5),5,.883*(r()-.5))
-    }
+    if(i%3===1)A.metal(s,.27,-.12,.027,.5,.037,steel)
   }
   for(let i=0;i<4;i++){
     const t=(i+.5)*A.len/4
     A.beam(t,y,.349,3.414,[1.148,1.036,.825],3.611,.825,[0,-.779,.588])
   }
-  block(-4.326,28.377,11.75,29.994,.317)
-  block(-4.408,27.688,-4.336,28.377,.223)
-  block(11.856,29.189,11.761,29.997,.231)
-  pebble.end();pipeRing.end();shrubs.end()
+  block(3.5,29.4,11.55,30.2,.8)
+  block(-2.9,28.6,14.4,28.6,.5)
+  pebble.end();pipeRing.end()
 }
 const rearGable=[[2.71,-.011,-18.31],[-11.88,-.011,-18.21],[-11.88,2.75,-18.21],[-11.22,3.96,-18.21],[-6.2,15.87,-18.23],[-6.17,15.93,-18.23],[1.77,4.38,-18.3],[2.71,3.27,-18.31]]
 export function flame(S,block){

@@ -1,4 +1,3 @@
-import {西の告知,西の図} from './bus-print-lines.js'
 // 標柱と液晶の印刷原稿。現地写真 20250531_06/07、DSC07005/07138/07045。
 // 運行間隔、現在位置と空席数は当日の可変情報。実在しない便や車両を表示しない。
 export const names=['西ゲート北ターミナル','西ゲート南停留所','リング東停留所','東ゲート南停留所','東ゲート北停留所','リング西ターミナル']
@@ -90,16 +89,6 @@ export function monitor(c,n){
  word('始発 First 〜 11:30　　　 11:30 〜 最終 Last',300,933,14,420,white)
 }
 
-// 原寸を斜め補正して抽出した印字のエッジ。判読できない字をフォントで置き換えない。
-export function traces(c,src,x,y,w,h,color){
- const [u,v,mask]=src,bits=atob(mask)
- c.fillStyle=color
- for(let i=0;i<u*v;i++){
-  if(!(bits.charCodeAt(i>>3)&(128>>(i&7))))continue
-  const a=i%u,b=Math.floor(i/u)
-  c.fillRect(x+a*w/u,y+b*h/v,w/u+.14,h/v+.14)
- }
-}
 // DSC07045（⑥の側面）、DSC08142（中央の運行区分の正面）。
 export function sideNotices(c){
  const {word,rect,disk}=tools(c)
@@ -107,7 +96,7 @@ export function sideNotices(c){
  rect(0,0,400,1600,'#d7d9dd')
  rect(35,12,342,447,white)
  for(const y of [64,365])rect(76,y,247,40,'#eabb4a')
- traces(c,西の告知,35,12,342,447,'#633337')
+ // 上の告知の文面は未確認。黄色い見出しの帯と紙だけを残す。
  rect(3,486,394,526,'#f5f4ee')
  rect(22,505,356,32,blue,15)
  word('ご案内　Information',200,522,16,331,white)
@@ -133,6 +122,6 @@ export function sideNotices(c){
  rect(3,1034,394,546,'#eceef4')
  rect(5,1037,390,43,'#ba3443')
  rect(5,1497,390,79,blue)
- traces(c,西の図,5,1037,390,540,'#193d74')
+ // 下の路線図の駅名と線は未確認。
  word('e Mover',88,1134,19,105,blue)
 }

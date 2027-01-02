@@ -1,5 +1,5 @@
 import * as T from './lib/three.module.min.js'
-import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
+import {sunned,benchRows,benchShade} from './ext-common-p-bench.js'
 import {contacts} from './contacts.js'
 
 // 調和の広場のトイレ1前。協会 Chowa-25 の植樹縁を2方向から照合した撮影時の並び。
@@ -23,15 +23,14 @@ export function chowaBlocked(x,z){
  }
  return false
 }
-export function chowaSeats(scene,light,wood){
+export function chowaSeats(scene,light){
  const group=new T.Group()
  group.name='調和・植樹縁の木製ベンチと白い日傘'
  scene.add(group)
  const shadow=contacts(group)
- const timber=new T.InstancedMesh(new RoundedBoxGeometry(1.74,.087,.128,1,.003),wood,row.length*3)
- const black=new T.InstancedMesh(new T.BoxGeometry(),light.material(5,null,[.112,.113,.13]),row.length*8+white.length*26)
+ const black=new T.InstancedMesh(new T.BoxGeometry(),light.material(5,null,[.112,.113,.13]),white.length*26)
  const o=new T.Object3D(),pt=(...args)=>new T.Vector3(...args),axis=pt(0,1,0)
- let it=0,ib=0
+ let ib=0
  function box(x,y,z,a,w,h,d){
    o.rotation.set(0,-a,0);o.position.set(x,y,z)
    o.scale.set(w,h,d);o.updateMatrix();black.setMatrixAt(ib++,o.matrix)
@@ -43,21 +42,9 @@ export function chowaSeats(scene,light,wood){
    o.quaternion.setFromUnitVectors(axis,n.normalize())
    o.updateMatrix();black.setMatrixAt(ib++,o.matrix)
  }
- for(const [x,z,a] of row){
-   const c=Math.cos(a),s=Math.sin(a)
-   for(let j=-1;j<=1;j++){
-     o.rotation.set(0,-a,0);o.scale.set(1,1,1)
-     o.position.set(x-s*j*.136,.3625,z+c*j*.136)
-     o.updateMatrix();timber.setMatrixAt(it++,o.matrix)
-   }
-   for(const u of [-.79,.79]){
-     const X=x+u*c,Z=z+u*s
-     for(const y of [.006,.313])box(X,y,Z,a,.043,.012,.36)
-     for(const v of [-.174,.174])box(X-v*s,.1595,Z+v*c,a,.043,.295,.012)
-     shadow(X,Z,.043,.36,.5,-a,.002,.075)
-   }
-   shadow(x,z,1.66,.40,.19,-a,.001,.32)
- }
+ // 長椅子は会場の共通の型C（角材3本、角の立った枠の脚）。協会の360度実写 29-1で確認。
+ for(const [x,z,a] of row)benchShade(shadow,x,z,a)
+ const near=benchRows(group,light,row.map(([x,z,a])=>[x,z,a,'C',sunned,0]),{name:'調和の広場・木の長椅子',open:true})
  // Chowa-25 は白布の片持ち型。根元の分割と裏の骨組は Chowa-27 の近接像も参考。
  const fabric=[]
  for(const [x,z,a,dir,w,offset,h] of white){
@@ -92,12 +79,13 @@ export function chowaSeats(scene,light,wood){
  sheet.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(fabric.length*2/3),2))
  sheet.computeVertexNormals()
  const cloth=new T.Mesh(sheet,light.material(5,null,[.939,.938,.957]))
- timber.name='長手の座板';black.name='角脚・台座・片持ち骨組';cloth.name='白い膜'
- group.add(timber,black,cloth)
+ black.name='台座・片持ち骨組';cloth.name='白い膜'
+ group.add(black,cloth)
  const contact=shadow.add()
  return p=>{
    const d=(p.x-151)**2+(p.z-162)**2+p.y*p.y
    group.visible=d<156**2
    contact.visible=d<89**2
+   if(group.visible)near(d<25**2)
  }
 }

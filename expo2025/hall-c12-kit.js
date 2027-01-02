@@ -13,6 +13,8 @@ export function noise(seed){
 const paint=new Map()
 export const rgb=c=>{
  if(Array.isArray(c))return c
+ // 再訪時の描画準備で作る関数は区画の配列を参照する。共通の色表には数値だけを残す。
+ if(typeof c!=='number')return new T.Color(c).toArray()
  if(!paint.has(c))paint.set(c,new T.Color(c).toArray())
  return paint.get(c)
 }
@@ -145,6 +147,13 @@ function glassMaterial(light){
   float glint=smoothstep(.86,1.,sin(9.*r.x+5.*r.z+3.*r.y));
   vec3 tone=mix(col*lit*(.55+.5*edge)+lit*glint*.35,sheen+col*.05,shell);
   float a=mix(U.y+.46*edge+.10*glint,mix(.075+.32*edge,mix(.60,.20,dark)+.34*edge,outside),shell);
+  // 北の妻のガラスを外から見た時。昼は濃いガラスに前庭とリングが映り、夜は木の内装が暖かく透ける（HETGALLERY 昼2・3・5枚目と夜7・8枚目、会期散策 230秒、487番）。
+  if(shell>.5&&c.y>61.72&&q.y>61.5){
+   vec3 seen=mix(vec3(.110,.104,.096),mix(vec3(.125,.088,.062),atmosphere(r)*.46,smoothstep(.14,.24,r.y)),smoothstep(-.05,.0,r.y));
+   float slat=.78+.40*hash1(vec2(floor(q.x/.74),5.));
+   vec3 warm=vec3(1.02,.66,.31)*slat*(.60+.40*smoothstep(0.,5.,P.y));
+   tone=mix(seen,warm,dark);a=mix(.80,.60,dark)+.14*edge;
+  }
   gl_FragColor=vec4(haze(tone,P),min(.94,a));
  }`})
  m.forceSinglePass=true

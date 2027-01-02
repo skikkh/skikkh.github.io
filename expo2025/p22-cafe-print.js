@@ -1,4 +1,6 @@
 // 4階カフェの印刷面。写真で読めた文字だけを入れる。読めない行は空けておき、絵のハイジは描かない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 export const sheetSize=[1024,1024]
 // [左, 上, 幅, 高さ]
@@ -10,7 +12,7 @@ export const cells={
 const japanese='"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif',latin='"Helvetica Neue",Arial,sans-serif'
 export function cafeSheet(){
   const canvas=document.createElement('canvas');[canvas.width,canvas.height]=sheetSize
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   const cell=(name,draw)=>{const [x,y,w,h]=cells[name];c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);draw(w,h);c.restore()}
   const line=(s,x,y,font,color,align='left',width)=>{c.font=font;c.fillStyle=color;c.textAlign=align;c.fillText(s,x,y,width)}
   // 白い帯に文字を抜いた札。行ごとに帯の長さが違う。
@@ -40,7 +42,12 @@ export function cafeSheet(){
   })
   cell('flag',(w,h)=>{c.fillStyle='#d5141f';c.fillRect(0,0,w,h);c.fillStyle='#fff';c.fillRect(w*.4,h*.19,w*.2,h*.62);c.fillRect(w*.19,h*.4,w*.62,h*.2)})
   cell('banner',(w,h)=>{
-    const g=c.createLinearGradient(0,0,0,h);[[0,'#b79ad4'],[.34,'#a9b6e2'],[.52,'#9cc3e6'],[1,'#8fb6cf']].forEach(s=>g.addColorStop(...s));c.fillStyle=g;c.fillRect(0,0,w,h)
+    const g=c.createLinearGradient(0,0,0,h)
+    // 下の3割は草地の緑から土の色。写真（瑞訪05）の幕を高さごとに読んだ色で、絵の形は入れない。
+    ;[[0,'#b79ad4'],[.34,'#a9b6e2'],[.50,'#9cc3e6'],[.575,'#a0b5b5'],[.675,'#8e9376'],[.775,'#7a7e4e'],[.875,'#5e6548'],[1,'#5d5c43']].forEach(s=>g.addColorStop(...s));c.fillStyle=g;c.fillRect(0,0,w,h)
+    // 上半分は左が紫、右が水色へ寄り、裾の右は緑が濃い（同じ写真の幕を左・中・右に分けて読んだ差）。
+    const side=(y0,y1,...l)=>{const q=c.createLinearGradient(0,0,w,0);l.forEach(s=>q.addColorStop(...s));c.fillStyle=q;c.fillRect(0,y0*h,w,(y1-y0)*h)}
+    side(0,.56,[0,'rgba(214,120,190,.22)'],[.5,'rgba(214,120,190,0)'],[.501,'rgba(40,180,230,0)'],[1,'rgba(40,180,230,.20)']);side(.72,1,[.4,'rgba(112,150,48,0)'],[1,'rgba(112,150,48,.30)'])
     line('EXPO',84,62,`700 28px ${latin}`,'#c4122e');line('2025',84,88,`700 28px ${latin}`,'#1f56a5')
     line('スイス館',174,64,`600 17px ${japanese}`,'#fff');line('SWISS PAVILION',160,84,`600 11px ${latin}`,'#fff')
     line('大阪・関西万博',22,142,`700 26px ${japanese}`,'#fff');line('スイスパビリオン',22,176,`700 26px ${japanese}`,'#fff')

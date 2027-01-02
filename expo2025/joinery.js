@@ -4,6 +4,7 @@ import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {channel} from './fixtures.js'
+import {commonsGray} from './ext-d-commons-f.js'
 const V=(...p)=>new T.Vector3(...p)
 const pi=Math.PI,white=0xf3efe6,silver=0xaab1b6,iron=0x3c4149
 export function wallKit(parent,light,origin,n,name,material=5){
@@ -57,37 +58,39 @@ function restriction(kit,light,letters,x,z){
 }
 // コモンズ-F ／ 外部通路の見付け 39.785 m
 export function commons(kit,light,letters){
+  // D36 紺寄りの灰色を、写真の黒に近い灰色へ
+  const iron=commonsGray(0x3c4149)
   const {box,panel,pipe,bolt}=kit
   const width=39.7848,height=7.585
-  const sheet=0x535967,base=0x636775,mid=width*.5
-  panel(mid,height*.5,.0,width,height,.032,0x252b34)
+  const sheet=commonsGray(0x535967),base=commonsGray(0x636775),mid=width*.5
+  panel(mid,height*.5,.0,width,height,.032,commonsGray(0x252b34))
   const pitch=width/64
   for(let i=0;i<64;i++){
     const x=(i+.5)*pitch
-    const paint=[0x505762,0x535a65,0x555b65,0x555c67][(i*139%7)%4]
-    panel(x,.245,.025,pitch-.003,.49,.025,0x474e59)
+    const paint=[commonsGray(0x505762),commonsGray(0x535a65),commonsGray(0x555b65),commonsGray(0x555c67)][(i*139%7)%4]
+    panel(x,.245,.025,pitch-.003,.49,.025,commonsGray(0x474e59))
     panel(x,2.138,.018,pitch-.007,3.284,.018,paint)
     panel(x,5.687,.018,pitch-.007,3.786,.018,paint)
     panel(x+pitch*.5-.008,4.044,.025,.011,7.088,.008,sheet)
-    for(let y of [.559,3.72,3.86,7.48])bolt(x+pitch*.42,y,.021,.014,.006,.014,0x71737a,0,pi/2)
+    for(let y of [.559,3.72,3.86,7.48])bolt(x+pitch*.42,y,.021,.014,.006,.014,commonsGray(0x71737a),0,pi/2)
   }
   for(let y of [.49,3.787,7.566])panel(mid,y,.043,width,.025,.027,base)
   panel(mid,7.552,.15,width,.063,.15,iron)
-  panel(mid,7.582,.155,width,.014,.14,0x717382)
+  panel(mid,7.582,.155,width,.014,.14,commonsGray(0x717382))
   for(const [u,w,count] of [[.9,2.19,0],[4.86,3.04,0],[9.25,3.17,0],[14,3.2,0],[18.4,1.82,1],[20.82,1.8,1],[23.75,4.32,0],[29.3,4.25,0],[34.94,4.05,3]]){
     const x=u+w*.5
     panel(x,6.6,.05,w,.77,.032,iron)
-    panel(x,6.6,.055,w-.094,.674,.005,count?0x161b25:sheet)
+    panel(x,6.6,.055,w-.094,.674,.005,count?commonsGray(0x161b25):sheet)
     if(count)for(let j=1;j<=count;j++){
       const l=u+w-j*(w-.04)/count
       panel(l,6.6,.092,.03,.74,.046,base)
-      for(let k=0;k<9;k++)panel(l+w*.5/count,6.308+k*.0725,.121,w/count-.067,.02,.083,0x787b82,.41)
+      for(let k=0;k<9;k++)panel(l+w*.5/count,6.308+k*.0725,.121,w/count-.067,.02,.083,commonsGray(0x787b82),.41)
     }
     for(const y of [6.223,6.976])panel(x,y,.105,w,.029,.06,base)
   }
   // 角の縦樋。取付け金具は樋の裏面から外装材に向けて渡す。
   const down=38.998
-  pipe(down,3.766,.213,.20,7.532,.20,0x484f5b)
+  pipe(down,3.766,.213,.20,7.532,.20,commonsGray(0x484f5b))
   for(const y of [.25,1.62,3.0,4.35,5.75,7.06]){
     pipe(down,y,.213,.219,.028,.219,0x8a9097)
     panel(down,y,.105,.063,.085,.087,silver)
@@ -96,7 +99,7 @@ export function commons(kit,light,letters){
       bolt(down+side*.13,y,.226,.017,.009,.017,0x868993,0,pi/2)
     }
   }
-  pipe(down,.103,.213,.237,.206,.237,0x272d33)
+  pipe(down,.103,.213,.237,.206,.237,commonsGray(0x272d33))
   pipe(down,7.479,.213,.231,.087,.231,iron)
   box(down,7.56,.185,.247,.086,.307,sheet)
   restriction(kit,light,letters,37.777,.436)
@@ -122,12 +125,12 @@ export function commons(kit,light,letters){
     for(let j=0;j<=Math.floor(w/1.8);j++){
       let u=x-w*.5+.05+(w-.1)*j/Math.floor(w/1.8)
       box(u,.32,.993,.072,.60,.072,iron)
-      panel(u,.012,1.094,.193,.024,.202,0x484c50)
+      panel(u,.012,1.094,.193,.024,.202,commonsGray(0x484c50))
       for(let i of [-1,1])bolt(u+.069*i,.032,.993,.017,.016,.017,silver)
     }
   }
-  panel(1.08,1.485,.132,1.99,2.97,.114,0x343841)
-  panel(1.03,2.93,.862,2.06,.114,.84,0x373e47)
+  panel(1.08,1.485,.132,1.99,2.97,.114,commonsGray(0x343841))
+  panel(1.03,2.93,.862,2.06,.114,.84,commonsGray(0x373e47))
   kit.finish()
 }
 

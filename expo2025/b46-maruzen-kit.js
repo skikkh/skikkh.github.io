@@ -4,12 +4,20 @@ import {varying,air} from './light.js'
 import {A,O,L,R,front,back,leave,side,glazed,lightY,stands} from './b46-maruzen-plan.js'
 import {kit,geometry,sheet,paint,K as stock,lightVert,surface,oval,limb,melt} from './daimaru-gate-kit.js'
 export {kit,geometry,sheet,paint,surface,oval,limb,melt}
-// 壁の画面だけ、この店で足した材（10）。正面からは黒く、斜めからは店内が映る。
-export const K={...stock,screen:10}
+// 壁の画面（10）。正面からは黒く、斜めからは店内が映る。
+export const K={...stock,screen:10,wallWhite:11,tillBase:12,deskBase:13,tillTop:14,deskTop:15}
 const n=v=>v.toFixed(4)
 // 床に映る什器。[u0,u1,v0,v1] と、映って見える高さ。
 const tall=s=>/塔/.test(s)?1.1:/^白い棚/.test(s)?1.6:/正面左/.test(s)?1.95:/島/.test(s)?.95:0
 const mirrored=stands.filter(s=>tall(s[0])).map(s=>`c=pick(c,slab(q,r,vec4(${s.slice(1).map(n)}),${n(tall(s[0]))}));`).join('')
+// 奥側の白い棚だけ。既存の反射用矩形から床の接地影を求め、重なる影は濃い方だけを使う。
+const shelfFeet=stands.filter(([name,x0,x1,z0,z1])=>/^白い棚/.test(name)&&z0+z1<front+back)
+const shelfShade=shelfFeet.length?`
+    if(dist<7. && q.z<${n(Math.max(...shelfFeet.map(s=>s[4]))+.10)}){
+      float gap2=.01;vec2 delta;
+      ${shelfFeet.map(([,a,b,c,d])=>` delta=q.xz-clamp(q.xz,vec2(${n(a)},${n(c)}),vec2(${n(b)},${n(d)}));gap2=min(gap2,dot(delta,delta));`).join('\n      ')}
+      base*=1.-.13*(1.-smoothstep(0.,.095,sqrt(gap2)))*(1.-smoothstep(4.,7.,dist));
+    }`:''
 // 天井の直管は2.36mごとにu方向へ並ぶ。白い床からの照り返しと、硝子から入る昼の空を足す。
 export const roomLight=`
 uniform float captureFloor;
@@ -98,6 +106,7 @@ void main(){
     // 白い樹脂の床。淡い斑と、磨いた面のにじんだ映り込み。
     float big=soft2(q.xz*.55),mid=soft2(q.xz*3.1+3.),small=soft2(q.xz*17.);
     base*=.955+.045*big+.030*(mid-.5)+.022*(small-.5)*fine;
+    ${shelfShade}
     vec4 low=goodsSeen(q,ray);
     extra=(mix(shopMirror(q,ray,.62),low.rgb*.62,low.a)-.30)*(.085+.55*edge);
   }else if(kind==3.){
@@ -125,6 +134,21 @@ void main(){
   }else if(kind==10.){
     // 消えた画面。斜めほど強く映る（反射率 .012 から1へ。画面の値に合わせて 1/2.2 乗）。
     extra=shopMirror(q,ray,.3)*pow(.012+.988*edge,.4545);
+  }else if(kind==11.){
+    // 白い無地面。印刷面には掛けず、足元と入隅で照り返しを弱める。
+    float corner=max(q.x-(${n(L)}),q.z-(${n(back)}));
+    base*=1.-.09*(1.-smoothstep(.09,.36,q.y))-.06*(1.-smoothstep(.01,.24,corner));
+    base*=1.+.018*fine*(soft2(vec2(q.x+q.z,q.y)*12.)-.5);
+  }else if(kind>=12. && kind<=15. && abs(m.y)<.5){
+    // DNP 会期レポート09。既存の白い天板の小口と、その直下の影。
+    float nearView=1.-smoothstep(3.,7.,dist);
+    if(kind<14.){
+      float drop=(kind==12. ? .92 : .66)-q.y;
+      base*=1.-nearView*(.21*(1.-smoothstep(0.,.065,drop))+.09*(1.-smoothstep(0.,.10,q.y)));
+    }else{
+      float drop=(kind==14. ? .95 : .69)-q.y;
+      base*=1.+nearView*(.075*(1.-smoothstep(0.,.005,drop))-.12*smoothstep(.022,.030,drop));
+    }
   }
   vec3 result;
   if(kind==2.)result=base*mix(mark.y*2.2,mark.y*2.4,lampOn());

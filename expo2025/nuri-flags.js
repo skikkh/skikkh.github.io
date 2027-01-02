@@ -1,78 +1,24 @@
+import {record,within} from './ext-l-ink.js'
 // 014 C09「夜の地球」。短辺22枚と角を回った長辺9枚。写真の複写を使わず二色の大漁旗を作図する。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
+import {tairyo} from './ext-d-tairyo.js'
 
 import {air,smooth,attachHangingFlags,windResponse,clothNormals} from './flag-weave.js'
 const stock=new WeakMap()
 function pattern(){
  const c=document.createElement('canvas')
- c.width=1024;c.height=768
- const g=c.getContext('2d')
- // 公式360° 907-0、907-1と9月1日の外観。元の横長の絵を右へ90度回して上辺を吊る。
- const path=(d,color,ink,w=2)=>{
-   const p=new Path2D(d)
-   if(ink){g.strokeStyle=ink;g.lineWidth=w;g.stroke(p)}
-   if(color){g.fillStyle=color;g.fill(p)}
- }
- const type=(text,x,y,font,w,ink,border,size)=>{
-   g.font='900 '+font+'px serif'
-   g.lineWidth=size;g.strokeStyle=border;g.strokeText(text,x,y,w)
-   g.fillStyle=ink;g.fillText(text,x,y,w)
- }
- g.scale(2,2)
+ c.width=1536;c.height=1152
+ const g=record(c)
+ // 横長の絵を右へ90度回して、短い辺を上にして吊る。絵は ext-d-tairyo.js。
+ g.lineJoin='round';g.lineCap='round'
  for(let fish=0;fish<2;fish++){
-   g.save();g.translate((fish+1)*256,0);g.rotate(Math.PI/2)
-   g.beginPath();g.rect(0,0,384,256);g.clip()
-   g.lineJoin='round';g.lineCap='round';g.textAlign='center';g.textBaseline='middle'
-   g.fillStyle=fish?'#fff6e9':'#d74a86';g.fillRect(0,0,384,256)
-   if(fish){
-     g.fillStyle='#f2b553'
-     for(let i=0;i<19;i++){
-       const a=i*Math.PI*2/19
-       g.beginPath();g.moveTo(202,120);g.arc(202,120,340,a,a+.16);g.fill()
-     }
-     path('M13 -2L77 57L105 0M95 0L145 14L123 40Z','#ca3d72','#fff2e0')
-     const body='M187 47Q209 64 207 88L249 87L226 113L258 130L246 144L295 207L226 202Q159 178 159 115Q158 74 187 47'
-     path(body,'#d63d44','#fff2de',5)
-     g.save();g.clip(new Path2D(body));g.strokeStyle='#ffe4df';g.lineWidth=1.8
-     for(let j=0;j<12;j++)for(let i=0;i<9;i++){
-       g.beginPath();g.arc(161+i*11+(j%2)*5,127+j*7,6,.31,2.87);g.stroke()
-     }
-     g.restore()
-     path('M161 104Q186 144 208 90M206 83L189 87M199 112Q201 128 229 132L210 111Z',null,'#fff6f0',3)
-     g.beginPath();g.arc(184,84,7,0,2*Math.PI);g.stroke()
-     g.beginPath();g.arc(184,84,3,0,2*Math.PI);g.fillStyle='#49273c';g.fill()
-   }else{
-     // 桃地、大字の間の船首と帆、右上の霞。
-     path('M95 98Q190 161 287 86L242 223H128Z','#c98c49','#efd68f',4)
-     path('M142 45Q121 105 153 159L221 164Q195 96 217 54Z','#e0b762','#ffe0a3',3)
-     path('M152 73L209 71L207 124L148 115Z','#cc4239','#ecbe83')
-     path('M296 -7H398V73H270Q253 64 270 56H339Q355 49 339 41H246Q231 31 246 23H315Q329 15 296 -7','#458ac4','#fff5ee',4)
-     type('宝',179,98,36,39,'#34253d','#fff5ec',3)
-   }
-   for(let i=0;i<2;i++){
-     g.save()
-     if(i){g.translate(384,0);g.scale(-1,1)}
-     path('M-5 146Q23 120 44 154Q33 148 27 153Q62 190 94 187Q127 199 211 259H-5Z',i?'#357fbc':'#344486','#f9f1ea',6)
-     path('M-5 197Q50 171 88 210Q68 188 42 211Q120 203 210 246L219 262H-6Z','#384783','#fff5ef',4)
-     for(let j=0;j<4;j++)path('M-4 '+(214+j*12)+'Q46 '+(185+j*8)+' 150 '+(248+j*7),null,'#ffefeb',2)
-     g.restore()
-   }
-   const fill=fish?'#eb824c':'#ffe551',line=fish?'#683543':'#72273e'
-   for(const [v,x,y] of [['大',92,99],['漁',265,130]]){
-     type(v,x,y,117,120,fill,'#fff5e7',13)
-     type(v,x,y,117,120,fill,line,7)
-   }
-   if(fish)type('歓　迎',249,37,31,100,'#34253d','#fff3ee',3)
-   else{
-     path('M340 14Q357 79 334 150L371 155Q392 83 376 9Z','#d74b48','#fff5ed',3)
-     type('歓',360,40,25,28,'#352136','#ffefe5',2)
-     type('迎',354,129,25,28,'#352136','#ffefe5',2)
-   }
-   type('石川県漁協輪島支所',192,224,29,266,'#302843','#fff3ed',4)
+   g.save();g.translate((fish+1)*768,0);g.rotate(Math.PI/2);g.scale(1.2,1.2)
+   g.beginPath();g.rect(0,0,960,640);g.clip()
+   tairyo(g,fish)
    g.restore()
  }
- const t=new T.CanvasTexture(c);t.anisotropy=4
+ const t=new T.CanvasTexture(c);t.anisotropy=8
  return t
 }
 const check='if(any(isnan(result))'
@@ -365,6 +311,7 @@ function build(light,ground){
   float foldLight=.73+.27*abs(dot(n,normalize(vec3(.42,.48,-.77))));
   result=mix(result,ink*foldLight*(.71+.27*power)*nuriFrame,.68+.32*power);
   `+check)
+ within(paint,'tex',paint.uniforms.tex.value.image)
  const flags=new T.Mesh(g,paint)
  hangingMotion(light,root,flags,list)
  flags.name='夜の地球・大漁旗31枚'
@@ -396,11 +343,16 @@ function build(light,ground){
  wash(root,light,ground)
  return root
 }
+// 離れて見る形でも旗と看板の灯りが見えるよう、最初から会場に置く。
+export function nuriFlagsFar(scene,light,ground){
+ if(!stock.has(light))stock.set(light,build(light,ground))
+ scene.add(stock.get(light))
+}
 export function nuriFlags(meshes,light,ground){
  const m=meshes.find(q=>q.userData.label==='3-6-0')
  if(!m)return
  if(!stock.has(light))stock.set(light,build(light,ground))
- m.add(stock.get(light))
+ if(!stock.get(light).parent)m.add(stock.get(light))
  // 既存の看板に上からの白色の配光を重ねる。外壁全体や隣の別棟へ回り込ませない。
  const mat=m.material
  if(!mat.fragmentShader.includes('nuriFrame')){

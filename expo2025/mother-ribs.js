@@ -219,7 +219,8 @@ export function motherRibs(meshes,light){
   P.length=U.length=J.length=0
  }
  add('E05 表架構',false,`
-   vec3 steel=vec3(.472,.485,.505)*(.68+.42*max(0.,dot(sun,n)));
+   // East-061、062。外皮を支える縦横の材は木。
+   vec3 steel=vec3(.69,.575,.49)*(.68+.42*max(0.,dot(sun,n)));
    vec3 col=mix(steel,vec3(.114,.095,.078),dark);
    if(U.x==1.)col=mix(vec3(.84,.854,.87),vec3(.91,.94,.967),dark);
    if(U.x==2.)col*=.54;
@@ -291,7 +292,8 @@ export function motherRibs(meshes,light){
    vec3 col=mix(day,vec3(1.17,.942,.646)*glow*(1.+detail*.125*(reflection-.65)),dark);
    float fresnel=pow(max(0.,1.-abs(dot(normalize(cameraPosition-P),n))),4.);
    col+=vec3(.12,.154,.19)*fresnel*(1.-.85*dark);
-   gl_FragColor=vec4(haze(col,P),mix(.40,.57,dark)+.07*detail*(1.-reflection)+fresnel*.087);
+   // 昼の透け方。公式VR 154番（曇りの夕方）と設計者の写真（Dezeen（ディジーン）、2025年3月、晴れ）は、どちらも骨がにじみ、中の物は見分けられない。
+   gl_FragColor=vec4(haze(col,P),mix(.66,.57,dark)+.07*detail*(1.-reflection)+fresnel*.087);
  `)
  for(const t of old)I[t*3+1]=I[t*3+2]=I[t*3]
  base.geometry.index.needsUpdate=true

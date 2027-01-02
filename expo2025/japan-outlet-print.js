@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // 日本館 屋外公式ショップ。2棟の発色、各札の版、日英中の順は6月の来場記に合わせる。
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
@@ -300,7 +301,7 @@ function prices(c,n){
 export function outletArt(scale){
  const canvas=document.createElement('canvas')
  canvas.width=W*scale;canvas.height=H*scale
- const c=canvas.getContext('2d'),{text,fill}=gfx(c)
+ const c=record(canvas),{text,fill}=gfx(c)
  c.scale(scale,scale)
  for(const [i,[x,y,w,h]]of slots.entries()){
   c.save();c.translate(x,y)
@@ -363,6 +364,7 @@ export function japanOutletPrint(light,orders){
  const compact=innerWidth<800||navigator.maxTouchPoints>1
  const face=new T.Mesh(g,m)
  face.name='E10 公式ショップの三言語と四つの価格表'
+ follow(m,tex)
  m.addEventListener('dispose',()=>tex.dispose())
  face.userData.group=46
  let state=0

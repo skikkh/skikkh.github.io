@@ -20,14 +20,17 @@ export function goods(k){
   const {rows,arm}=kinds[name],at=rows.map(([a,b])=>[a,y-b*long])
   for(let i=1;i<at.length;i++){
    const [a,p]=at[i-1],[b,q]=at[i],e=t*.22
+   const pleated=full&&!mobile
+   // ひだの左右端を脇の面でも共有し、斜めから見える隙間をなくす。
+   const depth=(u,j,s)=>pleated?e+(t*.5-e)*(1-u*u)+t*.13*(j/(at.length-1))*Math.cos(u*9.5+s):t*.4
    for(const s of [-1,1]){
-    if(full&&!mobile){
+    if(pleated){
      // 幅を6つに割り、裾へ向かって浅いひだを深くする
-     const f=(u,j)=>{const r=j/(at.length-1),h=[a,b][j-i+1];return [u*h,[p,q][j-i+1],s*(e+(t*.5-e)*(1-u*u)+t*.13*r*Math.cos(u*9.5+s))]},c=6
+     const f=(u,j)=>[u*at[j][0],at[j][1],s*depth(u,j,s)],c=6
      for(let n=0;n<c;n++){const l=n/c*2-1,o=(n+1)/c*2-1;quad(f(l,i),f(o,i),f(o,i-1),f(l,i-1),shade(tone,n%2?.97:1),kind)}
     }else quad([-b,q,s*t*.4],[b,q,s*t*.4],[a,p,s*t*.4],[-a,p,s*t*.4],s<0?tone:shade(tone,.94),kind)
-    const g=full&&!mobile?e:t*.4
-    quad([s*b,q,-g],[s*b,q,g],[s*a,p,g],[s*a,p,-g],shade(tone,.9),kind)
+    const edge=(j,z)=>[s*at[j][0],at[j][1],z*depth(s,j,z)]
+    quad(edge(i,-1),edge(i,1),edge(i-1,1),edge(i-1,-1),shade(tone,.9),kind)
    }
   }
   if(arm)for(const s of [-1,1]){
@@ -42,8 +45,20 @@ export function goods(k){
   if(cell){const [n,w,h,down,side=-1]=cell,z=side*(full&&!mobile?t*.62+.005:t*.4+.004);quad([-side*-w/2,y-down-h,z],[side*-w/2,y-down-h,z],[side*-w/2,y-down,z],[-side*-w/2,y-down,z],0xffffff,2,n)}
  }
  function hanger(y,tone=wood,w=.19){
-  for(const s of [-1,1])quad([0,y+.022,0],[s*w,y-.038,0],[s*w,y-.016,0],[0,y+.05,0],tone)
-  if(!mobile)tube([0,y+.045,0],[0,y+.125,.012],.0035,0xb9bcbc,1,3,false)
+  if(mobile){
+   for(const s of [-1,1])quad([0,y+.022,0],[s*w,y-.038,0],[s*w,y-.016,0],[0,y+.05,0],tone)
+   return
+  }
+  // 平らな頭と左右の肩。
+  const a=w*.14,b=w*.21
+  quad([-b,y+.015,0],[b,y+.015,0],[a,y+.05,0],[-a,y+.05,0],tone)
+  for(const s of [-1,1]){
+   quad([0,y+.015,0],[s*w,y-.038,0],[s*w,y-.016,0],[s*b,y+.015,0],tone)
+  }
+  // 竿を回り込む金具。列の横からも見えるよう帯を斜めにする。
+  const hook=[[0,.05],[0,.089],[-.016,.105],[-.012,.123],[.01,.125],[.017,.106]]
+  const edge=(i,s)=>[s*.0016,y+hook[i][1],hook[i][0]+s*.0016]
+  for(let i=1;i<hook.length;i++)quad(edge(i-1,-1),edge(i-1,1),edge(i,1),edge(i,-1),0xb9bcbc,1)
  }
  // 掛け竿の一列。list=[[種類,色,...]] を端から順に、w の間へ均等に掛ける。
  function row(x0,x1,y,d,list,{t=.07,turn=Math.PI/2,every=mobile?2:1}={}){
@@ -124,7 +139,19 @@ export function goods(k){
   for(const s of [-1,1]){
    const x=s*w/2
    for(const z of [-.045,.045])box(x-.021,x+.021,.05,h,z-.016,z+.016,wood,6,'tb')
-   for(const [a,b] of plates)box(x-.03,x+.03,a,b,-.068,.068,tone,8)
+   for(const [a,b] of plates){
+    if(mobile){box(x-.03,x+.03,a,b,-.068,.068,tone,8);continue}
+    // 外側の継手面だけを分割し、二本の柱の間を暗くする。
+    box(x-.03,x+.03,a,b,-.068,.068,tone,8,'lr')
+    const panel=(side,l,r,c)=>{
+     const u=x+side*.03,p=side*l,q=side*r
+     quad([u,a,p],[u,b,p],[u,b,q],[u,a,q],c,8)
+    }
+    panel(-s,-.068,.068,tone)
+    panel(s,-.068,-.029,tone)
+    panel(s,-.029,.029,shade(tone,.82))
+    panel(s,.029,.068,tone)
+   }
    for(const z of [-.028,.028])box(x+z-.017,x+z+.017,.032,.072,-foot/2,foot/2,wood,6,'b')
   }
   box(-w/2-.02,w/2+.02,h,h+.045,-.045,.045,wood,6);tube([-w/2,rail,0],[w/2,rail,0],.0125,steel,1,round,false)

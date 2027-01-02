@@ -1,5 +1,7 @@
 // C10 3階ワインバーの図版。会期写真で読めた文と、形の分かる図だけを描き起こす。
 // 額の写真に写る人物と、読めない小さな文字は描かない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 
 const SANS='"Montserrat","Avenir Next","Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
@@ -35,39 +37,44 @@ function floorSign(g){
  g.fillStyle=red;g.beginPath();g.moveTo(440,486);g.lineTo(466,486);g.lineTo(453,503);g.closePath();g.fill();g.fillRect(451.6,500,2.8,18);g.fillRect(445,517,16,3)
  for(const [x,up] of [[444,0],[461,1]]){g.beginPath();g.arc(x,547,3.6,0,7);g.fill();g.beginPath();if(up){g.moveTo(x-1.5,553);g.lineTo(x+1.5,553);g.lineTo(x+7,574);g.lineTo(x-7,574)}else{g.moveTo(x-7,553);g.lineTo(x+7,553);g.lineTo(x+1.5,574);g.lineTo(x-1.5,574)}g.closePath();g.fill()}
 }
+// 額2枚の境と濃さは、写真05の額の面へ当てて決めた。描く物の種類は増やしていない。
+const grey=v=>`rgb(${Math.max(0,v-6)},${v},${Math.min(255,v+6)})`,along=(a,m,b,t)=>a*(1-t)**2+2*m*t*(1-t)+b*t*t
 function caves(g){
  // 酒蔵の入口。アーチの銘「ENTRÉE DES CAVES」、右の切石、手前の卓と杯。人物は描かない。
- const [x,y,w,h]=cells.caves
- g.save();g.translate(x,y);g.fillStyle='#ecebe6';g.fillRect(0,0,w,h);g.beginPath();g.rect(26,26,w-52,h-52);g.clip()
- g.fillStyle='#8d8d8b';g.fillRect(0,0,w,h)
- for(let i=0;i<9;i++)for(let j=0;j<3;j++){g.fillStyle=['#7a7a78','#868684','#717170'][(i*2+j)%3];g.fillRect(228+j*34+(i%2)*9,30+i*40,32,38)}
- g.fillStyle='#2b2b2b';g.beginPath();g.moveTo(52,h);g.lineTo(52,150);g.quadraticCurveTo(140,78,218,118);g.lineTo(218,h);g.fill()
- g.fillStyle='#4a4a49';g.fillRect(78,168,96,170);g.strokeStyle='#1c1c1c';g.lineWidth=3;for(let i=1;i<5;i++){g.beginPath();g.moveTo(78+i*19,168);g.lineTo(78+i*19,338);g.stroke()}
- g.fillStyle='#d2d1cb';g.beginPath();g.moveTo(36,112);g.quadraticCurveTo(140,44,262,70);g.lineTo(262,104);g.quadraticCurveTo(140,80,46,146);g.closePath();g.fill();g.strokeStyle='#5b5b59';g.lineWidth=2;g.stroke()
+ const [x,y,w,h]=cells.caves,sign=t=>[22+277*t,along(106,37,123,t)]
+ g.save();g.translate(x,y);g.fillStyle='#e9ecf4';g.fillRect(0,0,w,h);g.beginPath();g.rect(26,26,w-52,h-52);g.clip()
+ g.fillStyle=grey(210);g.fillRect(0,0,w,h)
+ for(let i=0;i<9;i++)for(let j=0;j<3;j++){g.fillStyle=grey([119,68,164][(i*2+j)%3]);g.fillRect(264+j*24-(i%2)*7,34+i*40,22,38)}
+ // 明るい抱きの内側に、暗い奥と格子。
+ g.fillStyle=grey(164);g.beginPath();g.moveTo(16,h);g.lineTo(16,187);g.quadraticCurveTo(120,2,224,187);g.lineTo(224,h);g.fill()
+ g.fillStyle=grey(72);g.fillRect(224,167,40,170)
+ g.fillStyle=grey(45);g.fillRect(73,94,86,204);g.strokeStyle=grey(20);g.lineWidth=3;for(let i=1;i<5;i++){g.beginPath();g.moveTo(73+i*17.2,94);g.lineTo(73+i*17.2,298);g.stroke()}
+ g.fillStyle=grey(216);g.beginPath();for(let i=0;i<=16;i++){const [u,v]=sign(i/16);i?g.lineTo(u,v-26):g.moveTo(u,v-26)}for(let i=16;i>=0;i--){const [u,v]=sign(i/16);g.lineTo(u,v+26)}g.closePath();g.fill();g.strokeStyle='#5b5b59';g.lineWidth=2;g.stroke()
  g.fillStyle='#1b1b1b';g.textAlign='center';g.textBaseline='middle'
- const s='ENTRÉE DES CAVES';for(let i=0;i<s.length;i++){const t=i/(s.length-1),u=54+t*196,v=121-86*t*(1-t)*1.05-33*t,a=-.46+.62*t;g.save();g.translate(u,v);g.rotate(a);g.font=`800 ${i>6&&i<11?13:19}px ${SANS}`;g.fillText(s[i],0,0);g.restore()}
- g.fillStyle='#565654';g.fillRect(0,h-96,w,96)
- g.fillStyle='#e6e5df';g.beginPath();g.moveTo(40,316);g.lineTo(222,300);g.lineTo(244,330);g.lineTo(52,350);g.fill();g.fillStyle='#c9c8c2';g.fillRect(52,344,190,10)
- g.strokeStyle='#1f1f1f';g.lineWidth=5;for(const a of [66,120,190,234]){g.beginPath();g.moveTo(a,350);g.lineTo(a+2,h-38);g.stroke()}
- g.lineWidth=1.6;for(let i=0;i<7;i++){const a=96+i*15,b=304-i*1.2+(i%2)*9;g.fillStyle=i%2?'#262626':'#a5a5a2';g.beginPath();g.arc(a,b-9,4.4,0,7);g.fill();g.beginPath();g.moveTo(a,b-5);g.lineTo(a,b+6);g.stroke()}
+ const s='ENTRÉE DES CAVES';for(let i=0;i<s.length;i++){const t=.12+.7*i/(s.length-1),[u,v]=sign(t);g.save();g.translate(u,v);g.rotate(Math.atan((-69+155*t)*2/277));g.font=`800 ${i>6&&i<11?13:19}px ${SANS}`;g.fillText(s[i],0,0);g.restore()}
+ g.fillStyle=grey(66);g.fillRect(0,324,w,h-324)
+ g.fillStyle=grey(250);g.fillRect(17,308,212,34);g.fillStyle=grey(226);g.fillRect(17,342,212,8)
+ g.strokeStyle=grey(26);g.lineWidth=5;for(const a of [40,98,172,216]){g.beginPath();g.moveTo(a,350);g.lineTo(a+2,h-38);g.stroke()}
+ g.lineWidth=1.6;for(let i=0;i<7;i++){const a=84+i*15,b=316+(i%2)*9;g.fillStyle=grey(i%2?38:165);g.beginPath();g.arc(a,b-9,4.4,0,7);g.fill();g.beginPath();g.moveTo(a,b-5);g.lineTo(a,b+6);g.stroke()}
  g.restore()
 }
 function vault(g){
  // 酒蔵の通路。奥のアーチの扉と、右に続く瓶の棚。
  const [x,y,w,h]=cells.vault
- g.save();g.translate(x,y);g.fillStyle='#ecebe6';g.fillRect(0,0,w,h);g.beginPath();g.rect(24,24,w-48,h-48);g.clip()
- const sky=g.createLinearGradient(0,20,0,150);sky.addColorStop(0,'#9b9c9c');sky.addColorStop(1,'#6b6c6d');g.fillStyle=sky;g.fillRect(0,0,w,h)
- g.fillStyle='#8a8b8b';g.beginPath();g.moveTo(24,h);g.lineTo(98,212);g.lineTo(168,212);g.lineTo(330,h);g.fill()
- g.fillStyle='#3a3b3c';g.beginPath();g.moveTo(24,40);g.lineTo(62,96);g.lineTo(62,232);g.lineTo(24,300);g.fill()
- g.fillStyle='#5f6061';g.fillRect(62,92,120,122);g.fillStyle='#1d1e1f';g.beginPath();g.moveTo(94,212);g.lineTo(94,136);g.quadraticCurveTo(118,112,142,136);g.lineTo(142,212);g.fill()
- g.strokeStyle='#77797a';g.lineWidth=2;for(let i=0;i<6;i++){g.beginPath();g.moveTo(98+i*8,130);g.lineTo(98+i*8,210);g.stroke()}
- g.strokeStyle='#2a2b2c';g.lineWidth=7;g.beginPath();g.moveTo(62,110);g.quadraticCurveTo(120,74,186,108);g.stroke()
+ g.save();g.translate(x,y);g.fillStyle='#e9ecf4';g.fillRect(0,0,w,h);g.beginPath();g.rect(24,24,w-48,h-48);g.clip()
+ const sky=g.createLinearGradient(0,40,0,150);sky.addColorStop(0,grey(146));sky.addColorStop(1,grey(204));g.fillStyle=sky;g.fillRect(0,0,w,h)
+ g.fillStyle=grey(87);g.fillRect(0,211,w,h-211)
+ g.fillStyle=grey(139);g.beginPath();g.moveTo(48,h);g.lineTo(79,211);g.lineTo(216,211);g.lineTo(436,h);g.fill()
+ g.fillStyle=grey(212);g.fillRect(63,52,153,159);g.fillStyle=grey(52);g.beginPath();g.moveTo(81,211);g.lineTo(81,172);g.quadraticCurveTo(128,146,176,172);g.lineTo(176,211);g.fill()
+ g.strokeStyle=grey(96);g.lineWidth=2;for(let i=0;i<9;i++){g.beginPath();g.moveTo(90+i*10,170);g.lineTo(90+i*10,210);g.stroke()}
+ g.fillStyle=grey(23);g.fillRect(0,24,45,196)
+ g.strokeStyle=grey(43);g.lineWidth=5;g.beginPath();g.moveTo(63,74);g.quadraticCurveTo(139,34,216,74);g.stroke()
  // 奥から手前へ広がる棚と、並ぶ瓶の底。
- const top=t=>112-t*t*86,low=t=>214+t*t*104,at=t=>186+t*254
- g.fillStyle='#222324';g.beginPath();g.moveTo(at(0),top(0));for(let i=0;i<=20;i++)g.lineTo(at(i/20),top(i/20));for(let i=20;i>=0;i--)g.lineTo(at(i/20),low(i/20));g.fill()
- for(let i=0;i<46;i++){const t=(i/46)**.72,r=.9+t*2.7,n=Math.round(9+t*4);for(let j=0;j<n;j++){const v=(j+.5)/n;if(Math.abs(v-.52)<.035)continue;g.fillStyle=(i*7+j*5)%4?'#66686a':'#8b8d8f';g.beginPath();g.arc(at(t),top(t)+(low(t)-top(t))*v,r,0,7);g.fill()}}
- g.strokeStyle='#8f9192';for(const t of [.2,.44,.72,.99]){g.lineWidth=2+t*4;g.beginPath();g.moveTo(at(t),top(t));g.lineTo(at(t),low(t));g.stroke()}
- g.fillStyle='#d8d8d4';for(const [t,v] of [[.5,.33],[.86,.28],[.8,.72]])g.fillRect(at(t),top(t)+(low(t)-top(t))*v,9,11)
+ const top=t=>along(142,139,38,t),low=t=>along(254,274,334,t),at=t=>185+t*251
+ const deep=g.createLinearGradient(at(0),0,at(.62),0);deep.addColorStop(0,grey(92));deep.addColorStop(.6,grey(48));deep.addColorStop(1,grey(24));g.fillStyle=deep;g.beginPath();g.moveTo(at(0),top(0));for(let i=0;i<=20;i++)g.lineTo(at(i/20),top(i/20));for(let i=20;i>=0;i--)g.lineTo(at(i/20),low(i/20));g.fill()
+ for(let i=0;i<46;i++){const t=(i/46)**.72,r=.9+t*2.7,n=Math.round(9+t*4);for(let j=0;j<n;j++){const v=(j+.5)/n;if(Math.abs(v-.52)<.035)continue;g.fillStyle=grey((i*7+j*5)%4?56:84);g.beginPath();g.arc(at(t),top(t)+(low(t)-top(t))*v,r,0,7);g.fill()}}
+ g.strokeStyle=grey(92);for(const t of [.2,.44,.72,.99]){g.lineWidth=1.5+t*2.5;g.beginPath();g.moveTo(at(t),top(t));g.lineTo(at(t),low(t));g.stroke()}
+ g.fillStyle=grey(212);for(const [t,v] of [[.5,.33],[.86,.28],[.8,.72]])g.fillRect(at(t),top(t)+(low(t)-top(t))*v,9,11)
  g.restore()
 }
 function cover(g){
@@ -96,7 +103,7 @@ function colour(g){
 export function prints(mobile){
  const canvas=document.createElement('canvas'),size=mobile?512:1024
  canvas.width=canvas.height=size
- const g=canvas.getContext('2d');g.scale(size/1024,size/1024);g.fillStyle='#fff';g.fillRect(0,0,1024,1024)
+ const g=pen(canvas.getContext('2d'),letters);g.scale(size/1024,size/1024);g.fillStyle='#fff';g.fillRect(0,0,1024,1024)
  for(const draw of [floorSign,caves,vault,cover,exit,colour])draw(g)
  const t=new T.CanvasTexture(canvas)
  t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=mobile?4:8

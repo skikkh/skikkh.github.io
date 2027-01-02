@@ -18,7 +18,7 @@ const column=(c,t,x,y,size,k,gap=1.06,weight=700)=>[...t].forEach((ch,i)=>{
  else text(c,ch,x,y+i*size*gap,size,k,{weight})
 })
 // 読めない文の並び。字は作らず、行の長さと濃さだけを示す。
-function rows(c,x,y,w,n,gap,k,rnd,thick=.34){c.fillStyle=k;for(let i=0;i<n;i++)c.fillRect(x,y+i*gap,w*(.72+.28*rnd()),gap*thick)}
+function rows(c,x,y,w,n,gap,k,rnd,thick=.34){c.fillStyle=k;for(let i=0;i<n;i++)rnd()/* 読めない行。文字に見せかけないため描かない（未確認） */}
 function gradient(c,w,h,stops){const g=c.createLinearGradient(0,0,w,0);for(const [t,k]of stops)g.addColorStop(t,k);fill(c,0,0,w,h,g)}
 // 料理。器の形と、具の色・粒で描き分ける。
 const food={
@@ -71,6 +71,8 @@ function eatIn(c,x,y,s,k){trio(c,x-s*1.0,y-s*1.1,s*.52);text(c,'EAT IN',x-s*.55,
 const label=(c,jp,en,x,y,s,k,{align='center',width,edge}={})=>{text(c,jp,x,y,s,k,{align,width,edge});text(c,en,x,y+s*1.0,s*.82,k,{font:NARROW,align,width,edge})}
 
 // ---- 品書き ----
+// 黄色い灯り板の品。上下2段、左から。会期中の写真で読めた文。
+const INDIA=[[['ビリヤニ壺','BIRYANI POT'],['チキンカレーセット(ライス)','CHICKEN CURRY SET (RICE)'],['チキンカレーセット(ナン)','CHICKEN CURRY SET (NAN)'],['豆カレーセット(ライス)','DAL CURRY SET (RICE)'],['豆カレーセット(ナン)','DAL CURRY SET (NAN)'],['チキンキーマカレーセット(ライス)','CHICKEN KEEMA CURRY SET (RICE)'],['チキンキーマカレーセット(ナン)','CHICKEN KEEMA CURRY SET (NAN)'],['ポテトフライ','POTATO FRY']],[['チキンビリヤニ','CHICKEN BIRYANI'],['野菜カレーセット(ライス)','VEGETABLE CURRY SET (RICE)'],['野菜カレーセット(ナン)','VEGETABLE CURRY SET (NAN)'],['バターチキンカレーセット(ライス)','BUTTER CHICKEN CURRY SET (RICE)'],['バターチキンカレーセット(ナン)','BUTTER CHICKEN CURRY SET (NAN)'],['ジャンボタンドリーチキンカレーセット','JUMBO TANDOORI CHICKEN CURRY SET'],['タンドリーチキン','TANDOORI CHICKEN'],['サモサ','SAMOSA']]]
 export const art={
  italian:[920,258,(c,w,h)=>{
   const r=seeded(31);fill(c,0,0,w,h,'#3f9bb4');gradientDown(c,w,h,'rgba(255,255,255,.07)','rgba(0,20,40,.10)')
@@ -100,7 +102,7 @@ export const art={
  }],
  // 左の台の奥寄り。黄から橙へ変わる地に、皿が並ぶところまでが写る。
  orange:[430,176,(c,w,h)=>{const r=seeded(61);gradient(c,w,h,[[0,'#f8d51e'],[.55,'#f5a52a'],[1,'#e65a28']]);const k=['bowl','tray','stew','rice'];for(let j=0;j<2;j++)for(let i=0;i<4;i++)dish(c,w*(.17+.225*i),h*(.29+.44*j),h*.165,k[(i+j)%4],r,.8)}],
- yellow:[800,168,(c,w,h)=>{const r=seeded(71);gradient(c,w,h,[[0,'#f7e01b'],[1,'#f4c51f']]);bag(c,w*.055,h*.32,h*.24);halal(c,w*.055,h*.75,h*.13);const k=['rice','bowl','curry','salad','meat','tray','stew'];for(let j=0;j<2;j++)for(let i=0;i<8;i++){const x=w*(.155+.112*i),y=h*(.27+.46*j);dish(c,x,y,h*.165,k[(i*3+j*2)%7],r,.72);rows(c,x-w*.038,y+h*.165,w*.076,2,h*.045,'rgba(70,40,10,.75)',r)}}],
+ yellow:[800,168,(c,w,h)=>{const r=seeded(71);gradient(c,w,h,[[0,'#f7e01b'],[1,'#f4c51f']]);bag(c,w*.055,h*.32,h*.24);halal(c,w*.055,h*.75,h*.13);const k=['rice','bowl','curry','salad','meat','tray','stew'];for(let j=0;j<2;j++)for(let i=0;i<8;i++){const x=w*(.155+.112*i),y=h*(.27+.46*j);dish(c,x,y,h*.165,k[(i*3+j*2)%7],r,.72);rows(c,x-w*.038,y+h*.165,w*.076,2,h*.045,'rgba(70,40,10,.75)',r);const q=INDIA[j][i];text(c,q[0],x,y+h*.170,h*.045,'#3a2412',{width:w*.104});text(c,q[1],x,y+h*.215,h*.038,'#3a2412',{font:NARROW,width:w*.104})}}],
  bangla:[1010,214,(c,w,h)=>{
   const r=seeded(83);fill(c,0,0,w,h,'#14804a');poly(c,[[0,0],[w*.30,0],[w*.27,h*.48],[0,h*.62]],'#cf2f22')
   column(c,'バングラデシュ料理メニュー',w*.020,h*.085,h*.063,'#fff',1.06)
@@ -126,7 +128,7 @@ export const art={
  // ---- 柱の巻き ----
  meat:[168,753,(c,w,h)=>{const r=seeded(131);wrapBase(c,w,h,r);rawPack(c,w*.5,h*.085,w*.30);text(c,'DELICIOUS',w*.5,h*.185,w*.145,'#2a3340',{font:LATIN,width:w*.86});text(c,'MEAT',w*.5,h*.228,w*.27,'#c23a35',{font:LATIN,width:w*.8});dish(c,w*.5,h*.345,w*.27,'wings',r,.95);rawPack(c,w*.5,h*.415,w*.17);text(c,'おいしい肉',w*.5,h*.485,w*.17,'#222',{width:w*.86});chops(c,w*.5,h*.575,w*.32,r);skewer(c,w*.5,h*.70,w*.62,-.5,r);dish(c,w*.5,h*.83,w*.30,'stew',r,.9)}],
  chili:[168,753,(c,w,h)=>{const r=seeded(137);wrapBase(c,w,h,r);for(const [x,y,s,a]of [[.45,.05,.30,.3],[.62,.10,.26,1.4],[.36,.155,.20,-.5]])chili(c,w*x,h*y,w*s,a);dish(c,w*.55,h*.34,w*.22,'meat',r,1.1);dish(c,w*.5,h*.56,w*.24,'curry',r,1.05);dish(c,w*.58,h*.78,w*.22,'biryani',r,1.2);chili(c,w*.3,h*.68,w*.16,.9)}],
- takeout:[168,753,(c,w,h)=>{const r=seeded(139);wrapBase(c,w,h,r);bag(c,w*.5,h*.095,w*.62);for(let i=0;i<3;i++)fill(c,w*(.24+.03*(i%2)),h*(.225+.030*i),w*(.52-.06*(i%2)),h*.012,'rgba(96,106,128,.62)');dish(c,w*.5,h*.38,w*.32,'salad',r,.78);dish(c,w*.5,h*.53,w*.28,'rice',r,.82);dish(c,w*.5,h*.68,w*.30,'biryani',r,.78);dish(c,w*.5,h*.84,w*.28,'curry',r,.80)}],
+ takeout:[168,753,(c,w,h)=>{const r=seeded(139);wrapBase(c,w,h,r);bag(c,w*.5,h*.095,w*.62);/* 読めない行。文字に見せかけないため描かない（未確認） */dish(c,w*.5,h*.38,w*.32,'salad',r,.78);dish(c,w*.5,h*.53,w*.28,'rice',r,.82);dish(c,w*.5,h*.68,w*.30,'biryani',r,.78);dish(c,w*.5,h*.84,w*.28,'curry',r,.80)}],
  bowls:[168,753,(c,w,h)=>{const r=seeded(149);wrapBase(c,w,h,r);fill(c,w*.14,h*.02,w*.72,h*.20,'#cf2030');bag(c,w*.5,h*.115,w*.40,'#b81626');for(const [i,k]of ['stew','bowl','curry','salad'].entries())dish(c,w*.5,h*(.31+.155*i),w*.36,k,r,.96)}],
  biryani:[168,753,(c,w,h)=>{const r=seeded(151);wrapBase(c,w,h,r);column(c,'ビリヤニ壺',w*.5,h*.038,w*.245,'#c0282c',1.02,900);fill(c,w*.10,h*.288,w*.80,h*.038,'#c0282c');rows(c,w*.2,h*.300,w*.6,1,h*.02,'rgba(255,255,255,.85)',r,.6);poly(c,[[w*.16,h*.362],[w*.5,h*.340],[w*.84,h*.362],[w*.80,h*.438],[w*.5,h*.464],[w*.20,h*.438]],'#7d838b');pot(c,w*.5,h*.575,w*.32,r);dish(c,w*.5,h*.72,w*.34,'biryani',r,.8);dish(c,w*.5,h*.87,w*.32,'biryani',r,.8)}],
  // ---- 看板と入口 ----
@@ -140,7 +142,7 @@ export const art={
   oval(c,w*.958,h*.105,h*.055,h*.055,'#b81f2c');oval(c,w*.948,h*.125,h*.030,h*.026,'#f3efe8')
  }],
  window:[300,660,(c,w,h)=>{const r=seeded(157);fill(c,0,0,w,h,'#eef1f2');halal(c,w*.25,h*.105,w*.19);rawPack(c,w*.76,h*.11,w*.20);dish(c,w*.24,h*.285,w*.15,'wings',r,1);rawPack(c,w*.24,h*.375,w*.13);text(c,'DELICIOUS',w*.70,h*.245,w*.115,'#2a3340',{font:LATIN,width:w*.5});text(c,'MEAT',w*.70,h*.30,w*.20,'#c23a35',{font:LATIN,width:w*.46});text(c,'おいしい肉',w*.70,h*.375,w*.12,'#222',{width:w*.52});chops(c,w*.25,h*.52,w*.20,r);skewer(c,w*.74,h*.52,w*.40,-1.1,r);dish(c,w*.25,h*.70,w*.21,'stew',r,1);wrap(c,w*.74,h*.70,w*.22,r);dish(c,w*.25,h*.88,w*.20,'wings',r,.95);dish(c,w*.74,h*.89,w*.21,'curry',r,1)}],
- samurai:[260,430,(c,w,h)=>{const r=seeded(163);fill(c,0,0,w,h,'#f4f5f6');arc(c,'サムライカレー',w*.56,h*.30,w*.37,-PI*.92,-PI*.12,w*.085,'#23306a');dish(c,w*.56,h*.285,w*.265,'rice',r,1);text(c,'SAMURAI CURRY',w*.56,h*.475,w*.075,'#b3262c',{font:LATIN,width:w*.60});dish(c,w*.33,h*.585,w*.075,'curry',r,.9);oval(c,w*.47,h*.565,w*.07,w*.05,'#f1ead6');c.strokeStyle='#8a909a';c.lineWidth=1.5;c.strokeRect(w*.05,h*.655,w*.90,h*.315);rows(c,w*.09,h*.675,w*.82,9,h*.0325,'rgba(70,74,84,.62)',r,.40)}],
+ samurai:[260,430,(c,w,h)=>{const r=seeded(163);fill(c,0,0,w,h,'#f4f5f6');arc(c,'サムライカレー',w*.56,h*.30,w*.37,-PI*.92,-PI*.12,w*.085,'#23306a');dish(c,w*.56,h*.285,w*.265,'rice',r,1);text(c,'SAMURAI CURRY',w*.56,h*.475,w*.075,'#b3262c',{font:LATIN,width:w*.60});dish(c,w*.33,h*.585,w*.075,'curry',r,.9);oval(c,w*.47,h*.565,w*.07,w*.05,'#f1ead6');text(c,'サムライカレー',w*.71,h*.565,w*.050,'#23306a',{width:w*.34});text(c,'1490',w*.71,h*.605,w*.060,'#b3262c',{font:LATIN});c.strokeStyle='#8a909a';c.lineWidth=1.5;c.strokeRect(w*.05,h*.655,w*.90,h*.315);rows(c,w*.09,h*.675,w*.82,9,h*.0325,'rgba(70,74,84,.62)',r,.40)}],
  board:[150,210,(c,w,h)=>{const r=seeded(167);fill(c,0,0,w,h,'#191a1d');fill(c,w*.10,h*.06,w*.80,h*.14,'#c3282c');dish(c,w*.5,h*.42,w*.32,'curry',r,.7);dish(c,w*.5,h*.72,w*.32,'salad',r,.7)}],
  hours:[230,138,(c,w,h)=>{fill(c,0,0,w,h,'#dfeceb');text(c,'OPEN　AM',w*.33,h*.25,h*.15,'#26343a',{font:LATIN,width:w*.46});text(c,'CLOSE　PM 9 : 30',w*.49,h*.56,h*.15,'#26343a',{font:LATIN,width:w*.78});text(c,'LAST ORDER　PM8:45',w*.49,h*.79,h*.115,'#26343a',{font:LATIN,width:w*.74});c.strokeStyle='#26343a';c.lineWidth=1.2;c.beginPath();c.moveTo(w*.10,h*.345);c.lineTo(w*.56,h*.345);c.moveTo(w*.10,h*.655);c.lineTo(w*.89,h*.655);c.stroke()}],
  bring:[110,196,(c,w,h)=>{const r=seeded(173);fill(c,0,0,w,h,'#e6efee');nope(c,w*.5,h*.29,w*.36,()=>{c.strokeStyle='#39424a';c.lineWidth=3;c.strokeRect(w*.36,h*.25,w*.26,h*.10);c.beginPath();c.moveTo(w*.42,h*.25);c.lineTo(w*.40,h*.17);c.stroke()});text(c,'外からの飲食物の',w*.5,h*.62,w*.10,'#26343a',{width:w*.86});fill(c,w*.08,h*.685,w*.20,h*.03,'rgba(60,70,80,.6)');text(c,'はご遠慮ください',w*.62,h*.70,w*.10,'#26343a',{width:w*.64});rows(c,w*.12,h*.77,w*.76,4,h*.045,'rgba(60,70,80,.45)',r,.34)}],

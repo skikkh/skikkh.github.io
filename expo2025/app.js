@@ -140,7 +140,8 @@ function spot(s){
   $('#walk').setAttribute('aria-pressed',String(walking))
   $('#air').setAttribute('aria-pressed',String(s.mode==='air'))
   if(show?.active)return
-  if(walking&&s.code==='P11'&&s.p?.[0]>207)hint('キューブの下を直進。左に舞台、右にレストラン。展示の入口は舞台左の国章の下です')
+  if(walking&&s.communityRide)hint('正面の扉が開いたら奥まで進むと3階に上がります。降りて左手がワークショップ会場です。')
+  else if(walking&&s.code==='P11'&&s.p?.[0]>207)hint('キューブの下を直進。左に舞台、右にレストラン。展示の入口は舞台左の国章の下です')
   else if(walking&&(s.code==='UAEDINE'||s.code==='P18'&&s.p===diningDoor[1]))hint('UAE館レストランは白い庇の下、左の引戸から。'+diningHours(clock?.hour))
   else if(walking&&s.code==='P18'&&s.p===diningFront[1])hint('カナダ館との間を直進。右手の白い庇がレストラン入口です')
   else if(walking&&(s.code==='HEIDICAFE'||s.code==='P22'&&s.p===observed['p22-cafe-lane'][1]))hint('細道の奥の扉から赤いホールへ。昇降機に乗ると4階へ上がります')
@@ -205,12 +206,17 @@ Object.assign(observed,{
 })
 observed['dining-door-ae']=diningDoor
 // S16-1 ハンガリー館2階のミシュカ。「館内へ」から直接着く所と、地上の入口。
-addedHalls['S16-1']={title:'ミシュカ キッチン&バーを歩く',intro:'地上の専用口から階段か昇降機で2階へ上がります。緑の戸の先が店内です。会計の後は同じ戸から待合へ戻り、階段か昇降機で外へ出ます。',groups:[
+addedHalls['S16-1']={title:'ハンガリー館の食事と催事',intro:'地上の専用口から階段か昇降機で2階へ上がります。緑の戸の先が店内です。会計の後は同じ戸から待合へ戻り、階段か昇降機で外へ出ます。3階はワークショップ開催時の再現です。通路の形と席の位置は推定を含みます。',groups:[
   ['入口と階段',[['s16-1-entry','入口の外'],['s16-1-stair','階段の上り口'],['s16-1-turn','折返しの踊り場']]],
   ['2階の待合',[['s16-1-lift','2階の昇降機の前'],['s16-1-wait','緑の戸の前で待つ所']]],
-  ['店内',[['s16-1-register','会計台'],['s16-1-window','窓際の高い席'],['s16-1-art','緑の壁の絵'],['s16-1-dolls','人形の仕切り'],['s16-1-kitchen','料理を出す台'],['s16-1-rear','奥の席'],['s16-1-back','出口の方を見る']]]
+  ['店内',[['s16-1-register','会計台'],['s16-1-window','窓際の高い席'],['s16-1-art','緑の壁の絵'],['s16-1-dolls','人形の仕切り'],['s16-1-kitchen','料理を出す台'],['s16-1-rear','奥の席'],['s16-1-back','出口の方を見る']]],
+  ['3階のワークショップ開催時',[['s16-1-third-ride','1階から3階へ昇降機で上がる'],['s16-1-third-room','制作卓と窓側の席'],['s16-1-third-deck','待ち時間のテラス'],['s16-1-third-back','1階へ戻る昇降機の前']]]
 ]}
 Object.assign(observed,{
+  's16-1-third-ride':["S16-1",[-136.07463,2.855,14.39239],[-136.24357,2.54,16.66613],70],
+  's16-1-third-room':["S16-1",[-141.71592,12.855,15.2668],[-141.39263,12.44,20.56532],70],
+  's16-1-third-deck':["S16-1",[-135.53537,12.855,-3.4868],[-135.8682,12.32,-7.09137],66],
+  's16-1-third-back':["S16-1",[-136.07463,12.855,14.39239],[-136.24357,12.49,16.66613],70],
   's16-1-entry':['S16-1',[-141.653,2.649,16.916],[-139.013,2.935,14.455],66],
   's16-1-stair':['S16-1',[-136.345,2.855,14.302],[-135.597,3.535,8.291],72],
   's16-1-turn':['S16-1',[-137.556,5.855,13.059],[-136.43,5.535,8.029],74],
@@ -223,6 +229,21 @@ Object.assign(observed,{
   's16-1-kitchen':['S16-1',[-139.78,8.855,-0.192],[-138.053,8.685,-2.521],72],
   's16-1-rear':['S16-1',[-138.758,8.855,-5.18],[-140.685,8.535,-8.933],72],
   's16-1-back':['S16-1',[-140.059,8.855,8.962],[-139.689,8.635,14.104],68]
+})
+// 交通56　東ゲート北側の車載基地局。駅からの通路と待機列の側から見るだけで、柵の中と車体へは入れない。
+addedHalls.EASTCARRIERS={title:'東ゲート北側の車載基地局',intro:'夢洲駅から東ゲートへ向かう通路の脇に、駅の側から楽天モバイル、KDDI・au、ソフトバンク、NTTドコモの車載基地局が並びます。2025年7月12日から26日の写真をもとにした姿です。',groups:[
+  ['4社の並び',[['carrier-row','広場から見た4社の列'],['carrier-station','駅の側から見た列'],['carrier-flags','国旗の側から見た列']]],
+  ['車ごと',[['carrier-rakuten','楽天モバイルの箱車'],['carrier-kddi','KDDI・auの2台'],['carrier-softbank','ソフトバンクの網の中'],['carrier-docomo','ドコモの固定箱と箱車'],['carrier-docomo-end','固定箱の端と蓋付きの箱']]]
+]}
+Object.assign(observed,{
+  'carrier-row':['EASTCARRIERS',[619.779,1.67,-272.635],[637.593,4,-293.594],63,96],
+  'carrier-station':['EASTCARRIERS',[605.347,1.67,-311.95],[629.368,3.2,-300.281],58,76],
+  'carrier-flags':['EASTCARRIERS',[660.329,1.67,-265.443],[646.438,3.2,-286.402],58,76],
+  'carrier-rakuten':['EASTCARRIERS',[612.756,1.67,-302.833],[619.529,3.6,-308.152],68,88],
+  'carrier-kddi':['EASTCARRIERS',[624.908,1.67,-293.21],[630.159,4.2,-299.51],76,100],
+  'carrier-softbank':['EASTCARRIERS',[637.052,1.67,-284.368],[641.797,2,-290.047],62,92],
+  'carrier-docomo':['EASTCARRIERS',[646.246,1.67,-275.862],[652.66,4,-281.215],72,100],
+  'carrier-docomo-end':['EASTCARRIERS',[641.941,1.67,-282.455],[648.33,1.5,-284.607],54,78]
 })
 // C11-1 トルコ館脇の2台。館へ入らず、広場から寄って広場へ戻る。
 addedHalls['C11-1']={title:'トルコ館脇のフードトラック',intro:'館の扉の左に軽食の車、右にアイスの車があります。どちらも広場から窓へ寄り、受け取ったら広場へ戻れます。',groups:[
@@ -366,7 +387,7 @@ function enterView(s,key){
     }
     const hallEntry=Object.hasOwn(addedHalls,s.code)
     const roomFloor=hallEntry||s.code==='E10'?p[1]-1.67:(key.endsWith('-az')||key.endsWith('-sa')||key.endsWith('-np')||["C16","E07","S09","S11","S13","E08","P35","P34"].includes(s.code))&&p[1]>4?p[1]-1.67:0
-    go({...s,mode:'walk',p,t,street:[p,t],rise:0,fov,hallEntry,roomFloor,italiaReceipt:key==='table-it'||key==='terrace-it'})
+    go({...s,mode:'walk',p,t,street:[p,t],rise:0,fov,hallEntry,roomFloor,...(key.startsWith('s16-1-third-')?{name:'ハンガリー館 3階の催事',communityRide:key.endsWith('-ride')}:{}),italiaReceipt:key==='table-it'||key==='terrace-it'})
   }else go(s)
 }
 
@@ -715,7 +736,7 @@ function events(){
   for(const button of document.querySelectorAll('[data-act]')){
     button.onclick=()=>{
       const id=button.dataset.act
-      if(failed){music.open(acts[id].video,acts[id].by);return}
+      if(failed){if(acts[id].video)music.open(acts[id].video,acts[id].by);return}
       if(loading){message('会場の読み込み後にショーを開始します。');pending=id;return}
       ride.startShow(id)
     }
@@ -1024,7 +1045,7 @@ function drawFrame(t,initial=false){
     $('#loading').value=v
     startup?.progress?.(v,label)
   }:null
-  const ready=metro?world.chuo.render():world.render(elapsed,mainClock,initial,initial?null:fitScene,reportInitial)
+  const ready=metro?world.chuo.render(false,()=>world.render(elapsed,mainClock,false)):world.render(elapsed,mainClock,initial,initial?null:fitScene,reportInitial)
   if(arrivalHold>0)arrivalHold--
   // 初めての端末で降り立つ準備に時間がかかる間は、前の画面のまま待つことを知らせる。
   const hint=world.waitingEntrance?(document.documentElement.lang==='en'?'Preparing the next view…':'次の景色を準備しています'):

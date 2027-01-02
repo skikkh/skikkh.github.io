@@ -6,12 +6,15 @@ export function belgiumEdge(meshes,light){
  const base=meshes.find(m=>m.userData.label==='3-40-0')
  if(!base||base.geometry.index.count!==16289*3||meshes.some(m=>m.name==='S08 屋上球体'))return
  const index=base.geometry.index.array,p=base.geometry.attributes.position
- const pos=[],faces=[],mapped=new Map()
+ const pos=[],faces=[],mapped=new Map(),gore=[]
+ // 縫い目の軸。連結した2球は2球を結ぶ向き、1つの球は縦。軸に直交する2方向と、端の丸い当て布を数えるための軸方向の値を頂点に持たせる。
+ const pairs={15553:[[-264.83,15.65,-103.47],[-265.79,15.65,-99.52]],5195:[[-251.87,15.65,-104.95],[-253.45,15.65,-102.11]]}
  function vertex(x,y,z){
   const key=x+','+y+','+z
-  if(!mapped.has(key)){mapped.set(key,pos.length/3);pos.push(x,y,z)}
+  if(!mapped.has(key)){mapped.set(key,pos.length/3);pos.push(x,y,z);gore.push(...frame(x,y,z))}
   return mapped.get(key)
  }
+ let frame
  const parts=[[15553,736],[5195,736],[7831,224],[13341,224],[10877,224],[4323,224],[10105,224],[8967,224]]
  for(const [id,n]of parts){
   const list=index.subarray(id*3,(id+n)*3)
@@ -23,6 +26,11 @@ export function belgiumEdge(meshes,light){
   }
   const cx=(p.getX(lo)+p.getX(hi))*.5,cy=(p.getY(lo)+p.getY(hi))*.5,cz=(p.getZ(lo)+p.getZ(hi))*.5
   const radius=(p.getY(hi)-p.getY(lo))*.5
+  const two=pairs[id]
+  if(two){
+   const [a,b]=two,l=Math.hypot(b[0]-a[0],b[2]-a[2]),s=(b[0]-a[0])/l,t=(b[2]-a[2])/l
+   frame=(x,y,z)=>[(x-a[0])*t-(z-a[2])*s,y-a[1],((x-a[0])*s+(z-a[2])*t-l*.5)/l*2]
+  }else frame=(x,y,z)=>[x-cx,z-cz,(y-cy)/radius*1.4]
   const point=i=>vertex(p.getX(i),p.getY(i),p.getZ(i))
   function mid(i,j){
    const x=(p.getX(i)+p.getX(j))*.5-cx,y=(p.getY(i)+p.getY(j))*.5-cy,z=(p.getZ(i)+p.getZ(j))*.5-cz
@@ -38,16 +46,27 @@ export function belgiumEdge(meshes,light){
  }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(faces);geo.computeVertexNormals()
- const mat=new T.ShaderMaterial({vertexShader:vert,uniforms:{...light.uniforms},fragmentShader:varying+air+`
+ geo.setAttribute('gore',new T.Float32BufferAttribute(gore,3))
+ const mat=new T.ShaderMaterial({vertexShader:vert.replace('void main(){','attribute vec3 gore;\nvarying vec3 seamAt;\nvoid main(){\n seamAt=gore;'),uniforms:{...light.uniforms},fragmentShader:varying+air+`
  uniform float captureFloor;
+ varying vec3 seamAt;
  void main(){
   if(P.y<captureFloor)discard;
-  vec3 n=normalize(toolNormal);
+  vec3 n=normalize(toolNormal),v=normalize(cameraPosition-P);
   float lightSide=sat(.5+.5*dot(sun,n));
-  float edge=1.-sat(dot(normalize(cameraPosition-P),n));
-  vec3 day=vec3(.77,.798,.82)*(.69+.12*n.y+.25*lightSide);
+  float edge=1.-sat(dot(v,n));
+  // 空気で張った白いつやのある膜。16枚の布の縫い目と、端の丸い当て布。
+  float around=length(seamAt.xy),turn=atan(seamAt.y,seamAt.x)*2.5464791,wide=length(fwidth(P))*.6;
+  float gap=(.5-abs(fract(turn)-.5))*.3926991*around;
+  float line=(1.-smoothstep(.005,.005+wide,gap))*step(.36,around);
+  line=max(line,(1.-smoothstep(.007,.007+wide,abs(around-.37)))*step(1.,abs(seamAt.z)));
+  line*=min(1.,.012/(.006+wide));
+  vec3 day=vec3(.955,.965,.955)*(.66+.10*n.y+.27*lightSide);
+  vec3 ray=reflect(-v,n);
+  day=mix(day,atmosphere(vec3(ray.x,abs(ray.y)+.02,ray.z)),.03+.30*edge*edge*edge);
+  day+=vec3(1.,.97,.90)*.42*pow(sat(dot(ray,sun)),90.)*(1.-max(night,dusk));
   vec3 white=vec3(.881,.935,.969)*(.99-.088*edge*edge+.023*n.y);
-  gl_FragColor=vec4(haze(mix(day,white,max(night,after)),P),1.);
+  gl_FragColor=vec4(haze(mix(day,white,max(night,after))*(1.-.24*line),P),1.);
  }`})
  for(const [id,n]of parts)for(let k=id*3;k<(id+n)*3;k+=3)index[k+1]=index[k+2]=index[k]
  base.geometry.index.needsUpdate=true

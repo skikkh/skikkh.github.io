@@ -1,6 +1,6 @@
 // 共用階段と2階2店の印刷面。店Pの1枚の残りに、横長の1区画としてまとめて入れる。
 // 文字は写真で読めたものだけ。読めない説明文は濃淡の線に留め、映像の計測値や時刻は書かない。
-import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=171a'
+import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=0dacb4685f'
 import {dice} from './b84-dining-kit.js?v=230a'
 const W=2040,H=262
 const sheet={
@@ -8,7 +8,7 @@ const sheet={
  logo:[0,154,330,108],kindai:[334,154,470,108],intro:[808,154,90,108],plate:[902,154,216,50],rescue:[902,208,120,54],board:[1660,66,150,196],title:[1356,110,300,52],terminal:[1122,154,100,70]
 }
 const clear=(c,w,h)=>{c.clearRect(0,0,w,h);fill(c,0,0,w,h,'rgba(255,255,255,.012)')}
-const lines=(c,x,y,w,h,n,color)=>{for(let i=0;i<n;i++)fill(c,x,y+h*i/n,w*(i%3===2?.7:1),h/n*.4,color)}
+const lines=(c,x,y,w,h,n,color)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
 function sky(c,x,y,w,h,top,low){const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,top);g.addColorStop(1,low);c.fillStyle=g;c.fillRect(x,y,w,h)}
 // 雪を残した稜線
 function peaks(c,w,base,tall,r,step,rock,snow){

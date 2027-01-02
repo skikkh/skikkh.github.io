@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // 会期の記録 RU-in13,02,73,65,57,46,35,20 と回廊外縁の点群。
 // 写真番号、会場の角度目盛（19600で一周）、半径m。手すりの切れ目を基準に既存の通路へ位置合わせ。
 // 南の RU-in73 は原点群で 4214.35、既存の横断路が約3.6m手前。北の3号機前には置かない。
@@ -14,7 +15,7 @@ function lettering(light){
   // 表・側面の小印と階段の図。細字を推定で補わず、赤帯と窓は別の部材にする。
   const page=document.createElement('canvas')
   page.width=512;page.height=256
-  const c=page.getContext('2d')
+  const c=record(page)
   c.fillStyle='#f5f6f4';c.fillRect(0,0,512,256)
   c.fillStyle='#b12d3a';c.fillRect(0,0,256,256)
   c.textAlign='center';c.fillStyle='#fffdfa';c.font='bold 95px sans-serif'
@@ -32,7 +33,7 @@ function lettering(light){
   c.stroke(new Path2D('M386 79 L412 59 L429 64 L451 90 L472 90 M417 65 L405 109 L381 104 L381 133 M405 106 L439 122 L439 160'))
   const tex=new T.CanvasTexture(page)
   tex.anisotropy=4
-  return light.material(10,tex,[1,1,1])
+  return follow(light.material(10,tex,[1,1,1]),tex)
 }
 function marks(group,material){
   const points=[],uv=[],faces=[]
@@ -136,53 +137,12 @@ function gates(scene,light,sky,batch,finish,cube){
   return panels
 }
 
-// 柵のないように見えていた植栽側。開口ごとに内側の回廊から見た方位角と長さを指定。
-// 既設の降り口、内縁網、昇降機の返しはそのまま残す。
-function lowRails(scene,sky,batch,finish,cube){
-  const edges=[
-    [184,1,314.56,8.4],[17794,-1,314.55,16.8],
-    [9420.7,-1,314.645,18],[9444.7,1,314.65,12],
-    [12020.7,-1,314.645,15.2],[12044.9,1,314.65,11],
-    [14349.6,-1,314.64,13.2],[14376.3,1,314.64,12],
-    [4185.65,-1,314.69,16.8],[4215.95,1,314.69,8.65],
-    [7386.4,-1,314.69,15.6],[7416.7,1,314.69,5.6]
-  ]
-  const out=[]
-  for(const [tick,side,r,length] of edges){
-    const group=new T.Group()
-    group.name='内周の分岐の横桟 '+tick
-    const segments=Math.round(length/1.2)
-    const put=batch(group,finish,cube)
-    let previous
-    for(let j=0;j<=segments;j++){
-      const a=tick*pi/9800+j*side*length/(segments*r)
-      const x=Math.cos(a)*r,z=Math.sin(a)*r,h=sky.slab(x,z)
-      if(h===undefined)throw Error('桟の床を再照合 '+tick)
-      const pos=new T.Vector3(x,h,z)
-      put(x,h+.404,z,.045,.805,.045,0x979ba0,-a)
-      put(x,h+.017,z,.108,.034,.106,0x696b69,-a)
-      if(j===0)put.bar(pos.clone().setY(h+.797),new T.Vector3(x*314.92/r,h+.797,z*314.92/r),.036,0x9a9fa1)
-      if(previous)for(const [y,w,tint] of [[.796,.045,0xb4b8bb],[.445,.022,0xa3a5a5],[.163,.028,0x7b8186]]){
-        const high=p=>new T.Vector3(p.x,p.y+y,p.z)
-        put.bar(high(previous),high(pos),w,tint)
-      }
-      previous=pos
-    }
-    const frame=put.add()
-    frame.name='植栽前の三段の横桟'
-    group.visible=false
-    scene.add(group)
-    const mid=tick*pi/9800+side*length*.5/r
-    out.push({group,mid,r,half:length*.5,x:r*Math.cos(mid),z:r*Math.sin(mid)})
-  }
-  return out
-}
-
+// 植栽側の低い手すりは ext-r-rails.js が全周で受け持つ。
 export function deckPosts(scene,light,sky,batch){
   const finish=light.material(5,null,[1,1,1]),ink=lettering(light)
   const cube=new T.BoxGeometry(),items=[]
   const doors=gates(scene,light,sky,batch,finish,cube)
-  const lines=lowRails(scene,sky,batch,finish,cube)
+  const lines=[]
   function one(name,x,z,theta,y,box){
     const group=new T.Group()
     group.name=name
@@ -209,9 +169,11 @@ export function deckPosts(scene,light,sky,batch){
   }
   for(const b of eastSites){
     if(b.id>2)continue
-    const points=b.rails[b.id-1], [a,d]=points.at(-1),[lo,back]=points.at(-2)
+    // 737、744の実写では、どちらも外へ向かって左の手すりにある。
+    const points=b.rails[b.id], [a,d]=points.at(-1),[lo,back]=points.at(-2)
     const s=Math.sin(b.a),c=Math.cos(b.a)
-    const v=d-1.41,u=a+(lo-a)*1.41/(d-back)-.10
+    // 内周の縁から約1.4m奥。線は途中で終わるので、延長して求める。
+    const v=17.5,u=a+(lo-a)*(d-v)/(d-back)-.10
     const y=b.h-b.drop*Math.min(1,(v-b.join)/14.66)
     one('内周の階段標識 '+b.id,b.x-u*s-v*c,b.z+u*c-v*s,b.a,y,false)
   }

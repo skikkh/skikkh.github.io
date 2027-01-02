@@ -39,19 +39,19 @@ export function groundAtlas(c){
  // 稲わら一段。上は密で、下へ向かって束ごとに長さを変えて細くほどける
  const hue=['#b98a55','#caa06a','#a67845','#d6b17c','#94693d','#b28250','#c4955c','#8f6a45','#ad8f6b','#cda771','#83603b','#a28462']
  const straw=(k,count,solid,thin)=>into(k,null,(w,h)=>{
-  if(solid){c.fillStyle='#86633d';c.fillRect(-6,-6,w+12,h*solid)}
-  const m=Math.round(w/26),reach=Array.from({length:m},(_,i)=>.76+.2*noise(i*3.3+w)),lean=Array.from({length:m},(_,i)=>(noise(i*5.7+w)-.5)*46)
+  if(solid){c.fillStyle='#9a7850';c.fillRect(-6,-6,w+12,h*solid)}
+  const m=Math.round(w/11),reach=Array.from({length:m},(_,i)=>.88+.07*noise(i*3.3+w)+.05*noise(Math.floor(i/7)*2.1+w)),lean=Array.from({length:m},(_,i)=>(noise(i*5.7+w)-.5)*18+(noise(Math.floor(i/9)*4.3+w)-.5)*22)
   for(let i=0;i<count;i++){
-   const x=r()*w,j=Math.floor(x/w*m)%m,late=i/count,e=h*Math.min(.985,reach[j]-.34*r()*r()+.08*r()),top=solid?-20+h*r()*.62:h*(.05+.5*r()),d=lean[j]*(.6+.8*r())+(r()-.5)*(thin?70:26)
+   const x=r()*w,j=Math.floor(x/w*m)%m,late=i/count,e=h*Math.min(.985,reach[j]-.46*r()*r()+.05*r()),top=solid?-20+h*r()*.62:h*(.05+.5*r()),d=lean[j]*(.6+.8*r())+(r()-.5)*(thin?70:26)
    if(e<top+50)continue
-   const f=pick(hue),b=(.8+r()*1.5)*(thin?.9:1)
+   const f=pick(hue),b=(.7+r()*1.1)*(thin?.9:1)
    for(const o of [0,w,-w]){if(x+o<-90||x+o>w+90)continue
-    if(!thin&&r()>.72){c.strokeStyle='rgba(96,70,42,.3)';c.lineWidth=b+1.4;c.beginPath();c.moveTo(x+o+1.6,top);c.quadraticCurveTo(x+o+d*.25+1.6,(top+e)/2,x+o+d+1.6,e-14);c.stroke()}
+    if(!thin&&r()>.72){c.strokeStyle='rgba(96,70,42,.22)';c.lineWidth=b+1.4;c.beginPath();c.moveTo(x+o+1.6,top);c.quadraticCurveTo(x+o+d*.25+1.6,(top+e)/2,x+o+d+1.6,e-14);c.stroke()}
     c.strokeStyle=f;c.lineWidth=b*1.25;c.beginPath();c.moveTo(x+o,top);c.quadraticCurveTo(x+o+d*.25,(top+e)/2,x+o+d*.8,mix(top,e,.86));c.stroke()
     c.lineWidth=b*.8;c.beginPath();c.moveTo(x+o+d*.72,mix(top,e,.8));c.lineTo(x+o+d*(1+.12*late),e);c.stroke()}
   }
  })
- straw('straw',5600,.6,false);straw('wisp',520,0,true)
+ straw('straw',9200,.5,false);straw('wisp',900,0,true)
 }
 const inside=(p,u,v)=>{let yes=false;for(let a=p.at(-1),i=0;i<p.length;i++){const b=p[i];if((a[1]>v)!==(b[1]>v)&&u<a[0]+(v-a[1])*(b[0]-a[0])/(b[1]-a[1]))yes=!yes;a=b}return yes}
 const gap=(p,u,v)=>{let m=1e9;for(let a=p.at(-1),i=0;i<p.length;i++){const b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.min(1,Math.max(0,((u-a[0])*dx+(v-a[1])*dz)/(dx*dx+dz*dz||1)));m=Math.min(m,Math.hypot(u-a[0]-t*dx,v-a[1]-t*dz));a=b}return m}
@@ -87,9 +87,9 @@ function straw(B,w,l,r,holes,top,bottom,seed){
  }
  for(let k=0;k<=rows;k++){
   const Y=k?top-(k-1)*pitch-.02:top+.02,len=Math.min(k?drop:drop*.62,Y-bottom);if(len<.2)continue
-  for(const [tex,wide,push,over]of [['straw',.86,.085,false],['wisp',.7,.115,true]]){
+  for(const [tex,wide,push,over]of [['straw',.86,.052,false],['wisp',.7,.074,true]]){
    const from=l-noise(seed+k*7.7+(over?3:0))*wide
-   for(let i=0;from+i*wide<r;i++)strip(tex,Y+(k?(noise(seed*1.7+i*9.1+k*3.3)-.5)*(over?.5:.34):0),Math.min(len*(over?.8:1),Y-bottom+.02),from+i*wide,wide,push*(.7+.5*noise(seed*3+i*5.7+k)),.92+.13*noise(seed+k*5+i*3),over)
+   for(let i=0;from+i*wide<r;i++)strip(tex,Y+(k?(noise(seed*1.7+i*9.1+k*3.3)-.5)*(over?.26:.10):0),Math.min(len*(over?.8:1),Y-bottom+.02),from+i*wide,wide,push*(.7+.5*noise(seed*3+i*5.7+k)),.96+.06*noise(seed+k*5+i*3),over)
   }
  }
 }
@@ -155,9 +155,11 @@ export function satelliteGround(H,light,{deck,yard,gravel,rooms,walls,feet,lids}
   vec2 q=P.xz-vec2(${f(H[0])},${f(H[1])});
   vec2 loc=vec2(dot(q,vec2(${f(H[2])},${f(H[3])})),dot(q,vec2(${f(-H[3])},${f(H[2])})));
   float far=length(loc),roofed=1.-smoothstep(8.8,10.6,far),bay=smoothstep(.2,2.,loc.x)*smoothstep(.2,2.,-loc.y)*(1.-smoothstep(7.5,11.5,far));
-  result+=base*(vec3(.33,.32,.30)*roofed+vec3(.10,.108,.12)*bay)*(1.-after)*(1.-power)*(1.-vis*.6);
+  result+=base*(vec3(.33,.32,.30)*roofed*(1.-.75*hayOn)+vec3(.10,.108,.12)*bay)*(1.-after)*(1.-power)*(1.-vis*.6);
   result+=base*vec3(.86,.56,.29)*power*.62*bay;
   }`,[.84,.97],true)
+ // わらと木片だけ。黄色みを抑え、軒下の照り返しを弱くする。扉との比を、協会の360度実写46（夕方の日陰）と来場者の写真（2025年8月の夜）の2つで取った
+ if(mat.fragmentShader)mat.fragmentShader='float hayOn=0.;\n'+mat.fragmentShader.replace(')),base,0.840)*0.970;',')),base,0.840)*0.970;\n      hayOn=smoothstep(.04,.16,base.r-base.b);base*=mix(vec3(1.),mix(vec3(.75,.79,.99),vec3(.75,.83,.96),smoothstep(.5,.9,n.y)),hayOn);')
  const mesh=B.mesh('サテライトスタジオ東・苫と敷材',mat);printWood([mesh],groundAtlas)
  return {mesh,flakes,count:B.count()}
 }

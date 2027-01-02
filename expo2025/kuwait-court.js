@@ -2,7 +2,6 @@ import {entryMark27} from './kuwait-name.js'
 // sbp 35/41、LAVA 0349、6月公開の散策105～126秒。敷地内の既存の階段状の天端を使用。
 import {parts27,turn} from './kuwait-parts.js'
 import {west27,east27} from './kuwait-path.js'
-import {cafeEdge27} from './kuwait-level.js'
 import {glass27} from './kuwait-service.js'
 const cream=[.92,.9,.87],alloy=[.66,.686,.7,1],lightLine=[1,.88,.69,2]
 const outside=`
@@ -12,19 +11,7 @@ const outside=`
  if(k>.5&&k<1.5)rgb+=vec3(.21*glint+.33*spec27)*(1.-late*.8);
  if(k>1.5&&k<2.5)rgb=mix(col*(z<4.?1.31:.82),col*1.94,late);
  if(k>2.5)rgb*=.85+.15*grain27(floor(vec2(x+z*.72,y-z*.42)*57.));
- if(k>3.5){
-  float shadow27=smoothstep(45.,54.,z);
-  float edge27=exp(-abs(z-62.7)*3.5)*exp(-abs(x-2.4)*.193);
-  rgb=col*mix(.711,.918,shadow27)*mix(vec3(1.),vec3(.34,.314,.36),late)+vec3(.829,.614,.307)*late*edge27;
-  if(x>11.&&z>56.){
-   vec2 a27=abs(vec2(x-13.427,z-57.379))-vec2(.22,1.379);
-   vec2 b27=abs(vec2(x-13.118,z-56.358))-vec2(.24,.389);
-   vec2 c27=abs(vec2(x-12.721,z-56.012))-vec2(.184,.207);
-   float foot27=min(length(max(a27,vec2(0.))),min(length(max(b27,vec2(0.))),length(max(c27,vec2(0.)))));
-   rgb+=vec3(.46,.287,.13)*late*exp(-9.*foot27);
-  }
-  rgb+=vec3(.044*grain27(floor(vec2(x,z)*167.)));
- }
+
 `
 export function court27(meshes,light,base){
  const {beam,box,face,grid,ball,finish}=parts27(meshes,light,base)
@@ -98,40 +85,27 @@ export function court27(meshes,light,base){
  bed([[-13.05,.02,6.1,1.17],[-13.05,.02,12.8,1.17],[-13.05,.02,19,1.17],[-13.05,.02,25,1.17],[-13.05,.02,31,1.17],[-13.05,.02,36,.786]],61)
  for(let j=0;j<48;j++)foliage(.37+rand()*1.18,.72,61.03+rand()*.89,.29)
  // 植え枡と腰壁の間。折返しの線は実写で確認できる列に限定する。
- const road=[.887,.809,.714,4]
+ // 砂色の床は ext-g-kuwait-bed.js の一枚の床にまとめた。ここでは折返しの線だけを置く。
  function boundary(row,d){
   const i=row.findIndex(p=>p[0]>=d)
   if(i<=0)return row[i===0?0:row.length-1][1]
   const [z,b]=row[i-1],[r,c]=row[i]
   return b+(c-b)*(d-z)/(r-z)
  }
- // 205の左の基壇と砂色の床の境。折れ点は基壇の内側。
- const westEdge=[[20,-11.89],[21,-12.36],[22,-12.32],[24,-11.95],[26,-11.84],[34,-11.84],
-  [36,-12.14],[38,-12.61],[40,-12.93],[41,-12.96],[42,-12.87],[43,-12.66],[44,-12.31],[45,-11.94],
-  [46,-11.83],[47,-12.05],[50,-13.32],[51,-13.736],[52,-13.73],[53,-13.26],[54,-12.81],[55,-12.33],[56,-11.59]]
  const line=[[2.94,-8.92,-3.46],[4.8,-11.87,-3.43],[6,-11.89,-4.4]]
  for(let d=7;d<=55;d++)line.push([d,Math.min(-11.84,boundary(west27,d)-.47),d<43?boundary(east27,d)+1.23:boundary(east27,d)+.91])
  line.push([56,-11.59,-4.69])
  for(let j=1;j<line.length;j++){
   const [d,a,b]=line[j-1],[z,s,t]=line[j]
-  const u=d<20?a:Math.min(a,boundary(westEdge,d))
-  const v=z<20?s:Math.min(s,boundary(westEdge,z))
-  // RH3219_0098 と sbp 35。中央の壁、舞台の両側からカフェまで同じ仕上げ。
-  const right=(x,y)=>y>=41?boundary(cafeEdge27,y)-.737:x
-  face(road,[u,.024,d],[right(b,d),.024,d],[right(t,z),.024,z],[v,.024,z])
   if(z>6){
    const center=(x,y)=>.37*x+.63*y
    beam([.484,.374,.311],[center(a,b),.024,d],[center(s,t),.024,z],.016,4)
   }
  }
- // 敷地端は10-3のポールの列より手前の歩道に出さない。
- face(road,[-11.59,.024,56],[13.65,.024,56],[13.65,.024,64.06],[-11.38,.024,64.73])
  for(const [x,d,h,r]of [[-12.05,24.74,.16,.092],[-12.43,32,.14,.082],[-12.01,16.3,.18,.094]]){
   beam(alloy,[x,.04,d],[x,h,d],.035)
   ball([.284,.281,.24],x,h,d,r,.042,r)
  }
- // RH3219_0002。白壁の段の下にも前庭と連続する砂色の床がある。
- face(road,[13.135,.024,34.79],[13.54,.024,34.79],[13.65,.024,56],[13.135,.024,56])
  // 右手、カフェを挟む植え込み。内側は52の天端、外側は205の斜めの天端。
  bed([[5.43,2.93,34.2,.724],[5.35,3.12,36.4,.775],[5.02,3.427,38.6,.774],[5.13,3.633,40.8,1.18],[6.149,3.445,43,1.095],[7.094,2.944,45.2,1.129],[7.738,2.39,47.4,1.034],[8.244,1.731,49.6,1.107],[8.81,1.112,51.8,.805]],42)
  bed([[4.455,3.203,34.2,.506],[4.137,3.536,36.4,.48],[4.051,3.861,38.6,.482],[4.159,4.132,40.8,.477],[4.837,3.941,43,.556],[5.36,3.632,45.2,.774],[5.364,3.207,47.4,.495]],29)

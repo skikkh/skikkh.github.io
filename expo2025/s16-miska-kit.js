@@ -1,4 +1,6 @@
 // S16-1 ミシュカ キッチン&バー。形・印刷面・明るさを同じ座標で組み立てる部品。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -21,6 +23,13 @@ export const chandelier=[-5.15,-5.9,1.15,.42]
 // 頂点ごとの明るさ。x 店の灯（電球色）、y 階段室の灯、z 厨房とバーの白い灯、w 昼光。
 export function lightAt(x,y,z,n){
  const [nx,ny,nz]=n
+ // 3階の外光は二面の窓までの距離で補う。
+ if(y>11.10){
+  if(z<.374)return [0,.072,.025,Math.min(1,.64+.27*Math.max(0,ny)+.08*Math.max(0,nx))]
+  const room=z>14.13&&x< -1.8
+  const w=room?.09+.56*Math.exp(-.48*Math.max(0,Math.min(x+7.23-(z-15.1)*.132,21.39-(x+1.24)*.132-z))):.1+.28*Math.exp(-.79*Math.max(0,z-.38))
+  return [room?.087:.048,(room?.25:.30)+.13*Math.max(0,ny),room?.106:.064,w*(1+.18*Math.max(0,ny))]
+ }
  let warm=0,disc=0,cool=0,day=0
  const out=x<-.60&&z<16.6&&z>12&&y<F2-.95||y<F2-.9&&x<-2.1
  if(out){
@@ -246,7 +255,7 @@ export function kit(mobile){
  function tilted(a,b,c,d,r,s=20,k=0xffffff){const o=P.length/3;face(a,b,c,d,k,s,[[0,0],[1,0],[1,1],[0,1]]);marks.push([o,4,r])}
  function pack(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size*scale
-  const ctx=canvas.getContext('2d');ctx.scale(scale,scale)
+  const ctx=pen(canvas.getContext('2d'),letters);ctx.scale(scale,scale)
   // 上端の輪郭を覚えて、最も低く置ける所から詰める。並べる順を幾つか試し、最も低く収まる並びを使う。
   const box=prints.map(r=>({r,w:ceil(r.w*r.k)+4,h:ceil(r.h*r.k)+4}))
   const lay=order=>{

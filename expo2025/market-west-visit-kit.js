@@ -1,5 +1,7 @@
 // リングサイドマーケットプレイス西の館内。面・材質・版面。座標は market-west-visit-plan.js の [s,y,t]。
 // 実写真は使わない。木目・波板・布・床は計算の模様、文字と図は描き直し。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {world} from './market-west-visit-plan.js'
@@ -65,8 +67,8 @@ export function builder(local=false){
     const C=Math.cos(r),S=Math.sin(r),at=(i,j)=>{const u=i/n*tau,v=(j/m-.5)*Math.PI,x=Math.cos(u)*Math.cos(v),z=Math.sin(u)*Math.cos(v),h=Math.sin(v);return [[s+x*a*C-z*c*S,y+h*b,t+x*a*S+z*c*C],[x*C-z*S,h,x*S+z*C]]}
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){const q=[at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)];quad(...q.map(v=>v[0]),col,k,p,q.map(v=>v[1]))}
   }
-  // 折板の壁。a→b は外から見て左→右。pitch .172m・山 .013m は既設の外壁と同じ。
-  function folded(a,b,l,h,col=0x404049,pitch=.172,rise=.013,k=0){
+  // 折板の壁。a→b は外から見て左→右。pitch .125m・山 .013m・灰茶は既設の外壁（event-walls.js、ext-ring-markets.js）と同じ。
+  function folded(a,b,l,h,col=0x5c5350,pitch=.125,rise=.013,k=0){
     const m=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(m/pitch)),d=[(b[0]-a[0])/m,(b[1]-a[1])/m],o=[d[1],-d[0]]
     const at=(u,v)=>[a[0]+d[0]*u+o[0]*v,a[1]+d[1]*u+o[1]*v]
     for(let i=0;i<n;i++){const x=at(m*i/n,0),y=at(m*(i+.5)/n,rise),z=at(m*(i+1)/n,0);quad([x[0],l,x[1]],[y[0],l,y[1]],[y[0],h,y[1]],[x[0],h,x[1]],col,k);quad([y[0],l,y[1]],[z[0],l,z[1]],[z[0],h,z[1]],[y[0],h,y[1]],col,k)}
@@ -271,7 +273,7 @@ export function shadows(){
 export function press(size,mobile){
   const canvas=document.createElement('canvas'),W=mobile?size/2:size,k=W/size
   canvas.width=canvas.height=W
-  const g=canvas.getContext('2d');g.scale(k,k)
+  const g=pen(canvas.getContext('2d'),letters);g.scale(k,k)
   let x=4,y=4,row=0
   let P=[],N=[],C=[],U=[],J=[]
   function sheet(w,h,draw){

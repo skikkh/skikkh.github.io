@@ -11,6 +11,7 @@ import {westBusSection,westStopApron} from './yumeshima-road.js'
 import {wirePanel} from './vertiport-edge.js'
 import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
+import {northOffset,northCuts,northGate} from './ext-i-north-gate.js'
 // 9月の東→西外周歩道。実測座標、会期中の記録との対応は統合.mdを参照。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -257,12 +258,15 @@ function southStopGates(section,light){
   S.near.add(wirePanel(light,xyz,attr,'西ゲート南②の低柵の金網'))
  })
 }
-function addFence(S,start,end,offset,last){
+function addFence(S,start,end,offset,last,cuts={bends:[],gate:[]}){
  const {bar,post,wire,stop}=S
  const point=(s,y,dx=0)=>at(s)(offset(s)+dx,y,true)
- const seq=along(start,end)
+ // 北の門の幅（ext-i-north-gate.js）は網を張らない。折れの位置で区切る。
+ const [g0=1,g1=0]=cuts.gate,inGate=d=>d>g0&&d<g1
+ const seq=[...along(start,end),...cuts.bends,...cuts.gate].filter(d=>d>=start&&d<=end).sort((a,b)=>a-b).filter((d,i,q)=>!i||d-q[i-1]>.004)
  for(let i=1;i<seq.length;i++){
    const a=seq[i-1],b=seq[i],p=point(a,0),q=point(b,0)
+   if(inGate((a+b)/2))continue
    stop(p,q,.058)
    for(const y of [.11,1.25,2.435])bar.bar(point(a,y),point(b,y),.033,iron)
    for(const y of [2.554,2.683,2.812])wire.bar(point(a,y,(2.44-y)*.52),point(b,y,(2.44-y)*.52),.008,iron)
@@ -279,6 +283,7 @@ function addFence(S,start,end,offset,last){
  }
  const pins=span(start,end,2)
  for(const d of last?pins:pins.slice(0,-1)){
+   if(inGate(d))continue
    const a=point(d,0)
    post(a.x,1.231,a.z,.065,2.462,.065,iron)
    post.bar(point(d,2.439),point(d,2.89,-.233),.049,iron)
@@ -426,6 +431,329 @@ function portable(S,a,b){
    S.stop(p(x,0),p(z,0),.047)
  }
 }
+// 第1・第2の連絡歩道。座標は terminal-edges の西門軸。外周歩道の既設三段柵はさらに車線を隔てた反対側。
+// 黒い丸管を歩道端に、別の銀網を発電所の敷地に置く。テント前、進入車線側と発電所側は別線。
+// 4月末の両方向と9月3日の横断方向。柱割・高さは写真と正射からの推定。乗降列へは延ばさない。
+const westLinks230=[
+ ['西連絡・第1北端',[[66.6,254.54],[-196.72,254.54],[-200.02,256.76],[-202.52,260.1]],3],
+ ['西連絡・太陽光側',[[-202.52,260.1],[-202.52,430.32]],3],
+ ['西連絡・テント前',[[-202.52,430.32],[-197.63,430.32],[-23.8,430.32]],3],
+ ['西連絡・進入車線側',[[-208.96,255.62],[-208.96,430.32]],2]
+]
+const westField230=[
+ ['西連絡・発電所南の網',[[59,265],[-181,265],[-193,281]]],
+ ['西連絡・発電所東の網',[[-193,281],[-193,414],[-183,424]]],
+ ['西連絡・発電所北の網',[[-183,424],[-24,424]]]
+]
+function westLinkFittings230(section,light){
+ const unit=.83236**2+.55424**2
+ const point=(u,v,h)=>V(-589.42+(-.83236*u+.55424*v)/unit,h,-286.1+(-.55424*u-.83236*v)/unit)
+ const at=(a,b,t,h)=>point(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,h)
+ function line(name,path,spacing,mesh,start){
+   section(name,S=>{
+     const xyz=[],attr=[]
+     for(let i=1;i<path.length;i++){
+       const a=path[i-1],b=path[i],p=(t,y)=>at(a,b,t,y)
+       const len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(len/spacing))
+       const yaw=-Math.atan2(p(1,0).z-p(0,0).z,p(1,0).x-p(0,0).x)
+       // 170〜260mの1本の管は、遠くから見ると奥行きの計算が乱れ、手前の壁に点線で出る。約12mずつに分けて同じ線に並べる。
+       const cuts=Math.max(1,Math.ceil(len/12)),run=(put,h,w,c)=>{for(let k=0;k<cuts;k++)put.bar(p(k/cuts,h),p((k+1)/cuts,h),w,c)}
+       for(let j=i===1&&start?0:1;j<=n;j++){
+         const {x,z}=p(j/n,0)
+         if(mesh){
+           S.post(x,.934,z,.049,1.836,.049,silver)
+           S.post(x,1.849,z,.053,.018,.053,greyCap)
+         }else{
+           S.post(x,.534,z,.067,.934,.067,bronze)
+           S.post(x,.989,z,.084,.035,.084,bronze)
+           S.bar(x,.113,z,.175,.045,.167,0x858681,yaw)
+           S.contact(x,z,.193,.191,.33,yaw,.016,.134)
+         }
+       }
+       if(mesh){
+         // 上部に露出した支柱と細い三線。既存の金網材に斜めの実長を渡し、菱形を保つ。
+         for(const h of [.111,1.521])run(S.post,h,.031,silver)
+         for(const h of [1.617,1.72,1.823])run(S.wire,h,.005,silver)
+         for(const [t,y]of [[0,.111],[1,.111],[1,1.521],[0,.111],[1,1.521],[0,1.521]]){
+           const q=p(t,y),d=t*len,r=Math.SQRT1_2
+           xyz.push(q.x,y,q.z)
+           attr.push((d+y)*r,.164+(d-y)*r*(20/6.69),0)
+         }
+       }else{
+         // 低い縁の上の三段。長辺は通し材とし、柱だけを区分ごとに配置。
+         run(S.bar,.059,.11,0xbdbdb5)
+         for(const [h,w]of [[.322,.036],[.613,.036],[.968,.054]])run(S.post,h,w,bronze)
+       }
+       S.stop(p(0,0),p(1,0),mesh?.025:.055)
+     }
+     if(mesh)S.near.add(wirePanel(light,xyz,attr,name+'・菱網'))
+   })
+ }
+ const greyCap=0xb0b2b5
+ for(const [i,[name,path,step]]of westLinks230.entries())line(name,path,step,false,i===0||i===3)
+ for(const [i,[name,path]]of westField230.entries())line(name,path,2,true,i===0)
+}
+// 風の広場。曲壁の先から南西へ、06OC95770A・Bと06OC95674Bの地表から1.2mの反射列。
+// 屋外軸 a,b。b=89〜94 の支柱裏への折れを直線で短絡しない。端部の開口は延ばさない。
+const windEdge230=[
+ [31.658,87.63],[31.662,88.72],[31.084,90.57],[31.105,92.91],[31.69,94.11],
+ [31.764,136.11],[31.898,137.43]
+]
+function lowFence230(S,light,points,label){
+   const xyz=[],attr=[],ink=0x29272a
+   const low=.077,high=1.157
+   let span=0
+   for(let i=1;i<points.length;i++){
+     const p=points[i-1],q=points[i]
+     const length=p.distanceTo(q),yaw=-Math.atan2(q.z-p.z,q.x-p.x)
+     const m=p.clone().lerp(q,.5)
+     for(const y of [low,high])S.bar(m.x,y,m.z,length,.026,.024,ink,yaw)
+     const n=Math.max(1,Math.round(length/2))
+     for(let j=0;j<n+(i===points.length-1?1:0);j++){
+       const a=p.clone().lerp(q,j/n)
+       S.bar(a.x,.6,a.z,.048,1.2,.044,ink,yaw)
+       S.bar(a.x,.038,a.z,.119,.076,.12,0x8f908c,yaw)
+       S.contact(a.x,a.z,.176,.176,.37,yaw,.017,.112)
+     }
+     for(const [s,t]of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+       const a=s?q:p,h=t?high:low
+       xyz.push(a.x,h,a.z);attr.push(span+s*length,h,0)
+     }
+     S.stop(p,q,.035)
+     span+=length
+   }
+   // vbI2PSUJ34s 48秒、353秒。上の縁を両側に折った黒い縦長の溶接網。端で通路を横断しない。
+   S.near.add(wirePanel(light,xyz,attr,label))
+   for(let i=1;i<points.length;i++){
+     const [p,q]=points.slice(i-1,i+1)
+     const len=p.distanceTo(q),yaw=-Math.atan2(q.z-p.z,q.x-p.x),c=p.clone().lerp(q,.5)
+     for(const d of [-.029,.029])S.wire(c.x+d*Math.sin(yaw),1.172,c.z+d*Math.cos(yaw),len,.007,.007,ink,yaw)
+   }
+}
+// 西ゲート南のH駐車場境。06OC95872D・95873D。停留所の上屋、乗降口、待機列から独立。
+function parkingH230(section,light){
+ const c=Math.cos(2.1),s=Math.sin(2.1)
+ const locate=([u,v])=>V(-420+c*u-s*v,0,-110+s*u+c*v)
+ const line=[[-12.12,-1.547],[7.5086,-6.3332],[7.545,.435]]
+ section('西のH駐車場境・折れた低柵',S=>{
+   lowFence230(S,light,line.map(locate),'西のH駐車場境・溶接網')
+ })
+}
+function windRoad230(section,light,metal){
+ section('風の広場・車路の低柵',S=>{
+   const ink=0x29272a
+   const point=([a,b])=>V(-579.94689+.83082827*a-.55652887*b,0,-680.955632+.55652887*a+.83082827*b)
+   lowFence230(S,light,windEdge230.map(point),'風の広場・低柵の細線')
+   // 38、39、45、48秒。灰色棟に近い二本は独立した黒い柱。単独の青コーンには横棒・白い帯がない。
+   const yaw=-Math.atan2(.55652887,.83082827)
+   for(const [a,b,h]of [[30.656,137.07,1.018],[32.031,138.945,.985]]){
+     const p=point([a,b])
+     S.post(p.x,(h-.094)/2,p.z,.177,h-.094,.177,ink)
+     S.post(p.x,h-.087,p.z,.213,.136,.213,0x302f32)
+     S.post(p.x,h-.013,p.z,.201,.026,.201,0x49494d)
+     const r=point([a+.087,b])
+     S.bar(r.x,h-.279,r.z,.043,.142,.126,0x242326,yaw)
+     S.contact(p.x,p.z,.285,.285,.48,yaw,.016,.152)
+     S.stop(p,p,.109)
+   }
+   const p=point([32.404,137.244]),blue=0x1552af
+   S.bar(p.x,.022,p.z,.358,.044,.358,0x1b4586,yaw)
+   const cone=batch(S.plot,metal,new T.CylinderGeometry(.014,.151,.644,16))
+   cone(p.x,.366,p.z,1,1,1,blue)
+   cone.add().name='ギャラリーWEST裏・青コーン'
+   S.contact(p.x,p.z,.384,.384,.42,yaw,.012,.207)
+   S.stop(p,p,.179)
+ })
+}
+
+// 北東側の地下通路の切れ目から駐車場へ。地上写真と施工俯瞰、既存の白線の交点。
+// 道路全幅や車室を解放しない。地盤と点字の形式は団体乗降側と共用。
+import {kit as eastKit230,tactile as eastBlocks230,pavement as eastFloor230,at as eastPoint230} from './bus-east-parts.js'
+import {fitFloor as eastGrade230} from './bus-east-grade.js'
+import {approachHeight as eastHeight230} from './bus-east-access.js'
+// 平坦部の長い水平材はそのまま。傾斜を跨ぐ台座・横桟を短く区切り、路面と同じ高さでつなぐ。
+function eastBridgeKit230(S,light){
+ const F=eastKit230(S,light),draw=F.along
+ F.along=(a,b,...args)=>{
+  if(Math.max(a[1],b[1])<199)return draw(a,b,...args)
+  const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.ceil(Math.hypot(dx,dz)/.30)
+  const p=j=>[a[0]+dx*j/n,a[1]+dz*j/n]
+  for(let i=0;i<n;i++)draw(p(i),p(i+1),...args)
+ }
+ return F
+}
+
+function underBridge230(section,light){
+ section('東高架下・二連函の外の折れ',S=>{
+  const F=eastBridgeKit230(S,light)
+  S.fitFloor=eastGrade230
+  const ground=eastFloor230(S,light,'交通路・東高架下の歩道')
+  ground.area([[-97.985,174.84],[-111.64,174.84],[-124.48,191.98],[-131.62,191.98],[-132.96,195.01],[-130.78,197.64],[-129.16,199],[-111.54,199],[-111.54,198.14],[-102.66,180.54],[-97.985,180.54]],0x565759,.011)
+  ground.add()
+  // 上の桁の投影は地上の通行止めに使わない。網の曲がりは平面の線分ごとに判定。
+  function panels(points,green,pier=false){
+   const xyz=[],attr=[],tone=green?0x318060:pier?0xbdc1c2:0x2c2c2e
+   const low=green?.147:.105,high=green?1.80:pier?1.84:2.43
+   let offset=0
+   for(let k=1;k<points.length;k++){
+    const a=points[k-1],b=points[k],du=b[0]-a[0],dv=b[1]-a[1],len=Math.hypot(du,dv)
+    const mix=t=>[a[0]+du*t,a[1]+dv*t]
+    const count=Math.max(1,Math.round(len/2))
+    // 第1支柱は既設の終端と共有する。
+    for(let j=pier&&k===1?0:1;j<=count;j++)F.pole(...mix(j/count),(high+.12)/2,.052,high+.12,tone)
+    for(const m of green?[low,high]:[low,1.30,high])F.along(a,b,m,.036,.036,tone)
+    if(!green&&!pier)for(let j=1;j<=3;j++)F.along([a[0],a[1]+.059*j],[b[0],b[1]+.059*j],2.55+.116*j,.008,.008,tone,true)
+    if(!green&&!pier)for(let j=1;j<=count;j++){
+     const [x,v]=mix(j/count)
+     S.wire.bar(eastPoint230(x,v,2.55),eastPoint230(x,v+.177,2.9),.028,tone)
+    }
+    const blocks=Math.round(len/.60)
+    if(!pier)for(let j=0;j<blocks;j++)F.along(mix(j/blocks),mix((j+.991)/blocks),green?.087:.048,green?.186:.135,green?.174:.096,green?0xd9dad8:0xd6d6d5)
+    F.stop(a,b,green?.093:pier?.032:.0675)
+    for(const [i,j] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+     const h=j?high:low,d=offset+i*len,p=eastPoint230(...(i?b:a),h)
+     xyz.push(p.x,p.y+eastHeight230(p.x,p.z),p.z)
+     if(green)attr.push((d+h)*.605,.164+(d-h)*.605*(20/6.69),0)
+     else attr.push(d*(.05/.064),.164+(h-low)/(.105*6.69),0)
+    }
+    offset+=len
+   }
+   const panel=wirePanel(light,xyz,attr,green?'東高架下・緑のひし形網':pier?'東高架下・橋脚脇の銀網':'東高架下・黒い縦網')
+   if(green)panel.material.fragmentShader=panel.material.fragmentShader.replace('vec3(.408,.423,.455)','vec3(.139,.371,.296)')
+   if(pier)panel.material.fragmentShader=panel.material.fragmentShader.replace('vec3(.408,.423,.455)','vec3(.65,.68,.70)')
+   S.near.add(panel)
+  }
+  panels([[-98,180.54],[-102.66,180.54],[-111.54,198.14],[-111.54,199.01],[-111.54,204.27]],true)
+  panels([[-98,174.84],[-111.64,174.84]],false)
+  // 桁の下で折れる銀網。横断口側から見た脚の前面と曲がりの奥。
+  panels([[-111.64,174.84],[-124.48,191.98],[-131.62,191.98]],false,true)
+  // 既設の警告面は重ねず、その外から続ける。黄線の主な折れ2か所は施工写真で合わせた。
+  const walk=[[-97.984,175.648],[-104.54,175.648],[-118.41,196.14],[-125.33,196.14],[-125.33,202.87]]
+  for(let j=1;j<walk.length;j++){
+   const a=walk[j-1],b=walk[j],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+   eastBlocks230(F,a,b,[len-.14])
+  }
+ })
+ section('東高架下・横断口と団体乗降側の手すり',S=>{
+  const F=eastBridgeKit230(S,light)
+  S.fitFloor=eastGrade230
+  // 車路の既設白線を横断用として残す。施工時の横断を塞いだコーンや未明の規制列を固定しない。
+  // 白帯に接する低い縁石。高架から横断面までの区間に限る。
+  for(const [a,b]of [[[-123.54,202.36],[-122.82,202.74]],[[-122.82,202.74],[-117.24,204.04]],[[-117.24,204.04],[-111.54,204.27]]]){
+   F.along(a,b,.072,.17,.126,0xd4d5cc)
+   F.stop(a,b,.085)
+  }
+  for(const line of [
+    [[-123.54,216.33],[-116.86,215.17],[-108.82,214.98]],
+    [[-127.08,216.37],[-127.64,217.66],[-130.7,221.32],[-131.9,224.54],[-132.76,226.55],[-133.52,231.36],[-133.56,238.7]],
+    [[-132.96,195.01],[-130.78,197.64],[-128.17,199.83],[-127.08,200.43]]
+  ])for(let k=1;k<line.length;k++){
+   const a=line[k-1],b=line[k],dx=b[0]-a[0],dz=b[1]-a[1]
+   const n=Math.max(1,Math.round(Math.hypot(dx,dz)/2.06))
+   const P=j=>[a[0]+dx*j/n,a[1]+dz*j/n]
+   for(let j=k>1?1:0;j<=n;j++){
+    const p=P(j)
+    F.pole(...p,.477,.066,.931,0x242323)
+    F.pole(...p,.956,.092,.072,0xb89244)
+    F.box(...p,.043,.147,.148,.067,0x4d4c47)
+    F.shade(...p,.194,.194)
+   }
+   for(let j=0;j<n;j++)for(const h of [.332,.687])F.along(P(j),P(j+1),h,.048,.049,0x262426)
+   F.stop(a,b,.042)
+  }
+  // 左上屋の外。連絡屋根の既設の網の始点まで。外の歩道と屋根を横切らない。
+  // 施工俯瞰の隅と基礎に合わせ、路面の標高差を支柱・網下の両方に反映。
+  const green=0x277a64
+  const a=[-125.58,238.7],b=[-125.58,236.67],c=[-121.31,233.66],d=[-119.70,232.18]
+  const pt=(p,q,u)=>[p[0]+u*(q[0]-p[0]),p[1]+u*(q[1]-p[1])]
+  const xyz=[],attr=[]
+  let distance=0
+  for(const [p,q,n] of [[a,b,1],[b,c,3]]){
+   const l=Math.hypot(q[0]-p[0],q[1]-p[1])
+   for(let j=1;j<=n;j++){
+    const t=pt(p,q,j/n)
+    F.pole(...t,1.008,.066,2.016,green)
+    F.box(...t,.116,.219,.208,.226,0x979788)
+    F.shade(...t,.271,.211)
+   }
+   for(const h of [.218,.982,1.947])F.along(p,q,h,.03,.04,green)
+   const cuts=Math.ceil(l/.28)
+   for(let j=0;j<cuts;j++)for(const [f,k] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+    const u=(j+f)/cuts,r=pt(p,q,u),h=k?1.947:.218
+    const m=eastPoint230(...r,h),level=eastHeight230(m.x,m.z)
+    xyz.push(m.x,m.y+level,m.z)
+    const s=distance+l*u
+    attr.push((s+h)*.605,.164+(s-h)*.605*(20/6.69),0)
+   }
+   distance+=l
+   F.stop(p,q,.065)
+  }
+  const fence=wirePanel(light,xyz,attr,'東高架下・既設の緑網の折れ')
+  fence.material.fragmentShader=fence.material.fragmentShader.replace('vec3(.408,.423,.455)','vec3(.122,.355,.271)')
+  S.near.add(fence)
+  // 伸縮する銀の格子は管理側の開口の短い範囲。横断歩道や団体乗降の開口には出さない。
+  const steel=0xc9cbcb
+  for(let j=0;j<6;j++){
+   const p=pt(c,d,j/6),q=pt(c,d,(j+1)/6)
+   for(const [h,k]of [[.16,1.66],[1.66,.16]])S.wire.bar(eastPoint230(...p,h),eastPoint230(...q,k),.024,steel)
+   F.fine(...pt(p,q,.5),.91,.046,.045,.045,0x777d7f)
+  }
+  F.pole(...d,.90,.052,1.8,steel)
+  F.stop(c,d,.041)
+  // 乗降の白枠と既設柱を残して路肩の白い縁を可視化。パッドの乗降面に線や柵を延ばさない。
+  for(const [p,q] of [[[-113.19,238.08],[-107.89,232.61]],[[-107.89,232.61],[-103.69,229.51]]]){
+   F.along(p,q,.068,.16,.126,0xd3d3cf)
+   F.stop(p,q,.08)
+  }
+  eastBlocks230(F,[-125.33,216.56],[-125.33,219.26],[.15,2.56])
+  eastBlocks230(F,[-125.33,219.26],[-116.95,221.94],[8.64])
+  eastBlocks230(F,[-116.95,221.94],[-109.82,221.94],[6.99])
+  eastBlocks230(F,[-109.82,221.94],[-106.6,228.66],[7.31])
+ })
+}
+
+// 夢洲の駐輪場へ続く公道の歩道。赤い帯と黒い三段の桟は車道側。
+// 既設の斜面側は q=290.94 まで網・判定とも既設。その先は既設の柱と横桟の間だけ。
+function bikeSidewalk230(section,light){
+ const xb=-133.56,inside=-125.58
+ const limits=[238.7,264.80,290.94,331.44,374.6]
+ for(let i=0;i<limits.length-1;i++)section('東高架下・駐輪場沿いの外歩道'+(i+1),S=>{
+  const F=eastKit230(S,light)
+  S.fitFloor=eastGrade230
+  const a=limits[i],b=limits[i+1],n=Math.round((b-a)/2.06)
+  const P=j=>a+(b-a)*j/n
+  // 写真で赤い帯を追える範囲から。上屋脇の曲がりまで一律には引かない。
+  if(i>0){
+   const m=eastFloor230(S,light,'交通路・駐輪場沿いの赤い帯',true)
+   m.area([[xb+.19,a],[xb+2.18,a],[xb+2.18,b],[xb+.19,b]],0xad5552,.012)
+   m.add()
+  }
+  for(let j=1;j<=n;j++){
+   const v=P(j),prev=P(j-1)
+   F.pole(xb,v,.467,.067,.934,0x232224)
+   F.pole(xb,v,.965,.088,.072,0xb9954d)
+   F.box(xb,v,.042,.145,.142,.067,0x46464b)
+   F.shade(xb,v,.196,.211)
+   for(const h of [.218,.509,.795])F.along([xb,prev],[xb,v],h,.043,.044,0x262526)
+   F.along([xb-.085,prev],[xb-.085,v],.066,.215,.132,0xb6b7b7)
+  }
+  F.stop([xb,a],[xb,b],.067)
+  if(i<2)return
+  const xyz=[],attr=[]
+  // 法面の高さが変わる境目を跨がず、網の斜線を前の区間から連続させる。
+  const pieces=[a,...[292.84,312.8,359.6].filter(v=>a<v&&v<b),b]
+  for(let k=1;k<pieces.length;k++)for(const [s,j]of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+   const v=pieces[k+s-1],h=j?1.947:.22,p=eastPoint230(inside,v,h),l=v-290.94
+   xyz.push(p.x,p.y+eastHeight230(p.x,p.z),p.z)
+   attr.push((l+h)*.605,.164+(l-h)*.605*(20/6.69),0)
+  }
+  const mesh=wirePanel(light,xyz,attr,'東高架下・既設の柱の間の緑網')
+  mesh.material.fragmentShader=mesh.material.fragmentShader.replace('vec3(.408,.423,.455)','vec3(.122,.355,.271)')
+  S.near.add(mesh)
+  F.stop([inside,a],[inside,b],.065)
+ })
+}
+
 export function outerWalk(scene,light){
  const group=new T.Group()
  group.name='夢洲駅から西広場への外周歩道'
@@ -480,6 +808,11 @@ export function outerWalk(scene,light){
  paving(group,light)
  taxiAccess(group,light,section,at,cones)
  taxiStand(section,light,cones)
+ westLinkFittings230(section,light)
+ windRoad230(section,light,metal)
+ parkingH230(section,light)
+ underBridge230(section,light)
+ bikeSidewalk230(section,light)
  pavementOpenings(group,light,T,batch)
  section('外周・道路照明柱',streetPosts)
  avenueFittings(section,light)
@@ -495,13 +828,32 @@ export function outerWalk(scene,light){
    cones(S,[-41,-43,-45,-47,-49,-51,-53,-55,-57,-59].map(x=>east(x,158.15)),true,0)
  })
  // 北側の点群で路肩折点から金網までの離隔は約8m。西の狭い部分では約3.6m。
- const offset=d=>d<291?0:d<391?.61*(d-291)/100:d<870?.61:d<933?.61*(933-d)/63:d<1100?0:.74
+ const plain=d=>d<291?0:d<391?.61*(d-291)/100:d<870?.61:d<933?.61*(933-d)/63:d<1100?0:.74
+ const offset=d=>{const b=at(d)(0,0,true),n=at(d)(1,0,true).sub(b);return northOffset(b,n)??plain(d)}
+ const cuts=northCuts(d=>at(d)(offset(d),0,true),312,400)
  for(const [lo,hi] of [[m.内側金網,m.分岐],[m.西の金網,1213.08]]){
    const seq=span(lo,hi,76)
    for(let j=1;j<seq.length;j++)grille('場内道路の金網',S=>{
-     addFence(S,seq[j-1],seq[j],offset,j===seq.length-1)
+     addFence(S,seq[j-1],seq[j],offset,j===seq.length-1,cuts)
    })
  }
+ section('北の外周道路の黒い門',S=>northGate(S,V,iron))
+ // 東ゲートの北側。既設の国旗側と駅側の金網の端どうしを、携帯4社の車の背後でつなぐ。上の三線は駅側の端と同じく車道側へ倒す。
+ section('東ゲート北側・車載基地局の背後の金網',S=>{
+   const a=[-18.4,167.11],b=[78.5,165.67],n=48,xyz=[],attr=[]
+   const p=(i,y,d=0)=>east(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n+d,y),len=p(0,0).distanceTo(p(n,0)),yaw=-Math.atan2(p(n,0).z-p(0,0).z,p(n,0).x-p(0,0).x)
+   for(let i=0;i<n;i++){
+     for(const y of [.116,1.252,2.418])S.bar.bar(p(i,y),p(i+1,y),.031,iron)
+     for(const [low,high,bottom,top,arm] of [[.116,2.418,0,0,0],[2.418,2.84,0,.213,1]])for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+       const q=p(i+s,t?high:low,t?top:bottom);xyz.push(q.x,q.y,q.z);attr.push((i+s)*len/n,arm?1.997+t*.444:t?high:low,arm)
+     }
+     // 両端の柱は既設を使う。
+     if(!i)continue
+     const c=p(i,0);S.post(c.x,1.22,c.z,.065,2.44,.065,iron);S.post.bar(p(i,2.41),p(i,2.85,.221),.046,iron);S.bar(c.x,.057,c.z,.167,.111,.165,0x92918b,yaw)
+   }
+   S.stop(p(0,0),p(n,0),.052)
+   S.near.add(wirePanel(light,xyz,attr,'東ゲート北側の金網と上端の三線'))
+ })
  section('歩道縁石',S=>{
    const lines=[]
    for(const [a,b,w,h,left] of [[m.外壁端,1171.31,.255,.17,false],[m.分岐,m.西の金網,.212,.099,true]]){

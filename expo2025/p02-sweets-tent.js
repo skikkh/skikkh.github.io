@@ -14,11 +14,15 @@ export function shell(k){
  // 屋根の幕。棟から両側へ、鳩目の列ごとにわずかに膨らむ
  const n=mobile?6:12,step=(K-F)/n
  for(let i=0;i<n;i++){
-  const a=F+step*i,b=a+step,m=(a+b)/2,puff=.045
-  for(const s of [-1,1]){
-   const e=s<0?L:R
+  const a=F+step*i,b=F+step*(i+1),m=(a+b)/2,puff=.045
+  for(const e of [L,R]){
    if(mobile)quad([e,eave,a],[mid,ridge,a],[mid,ridge,b],[e,eave,b],cloth,7)
-   else for(const [p,q,u,v] of [[a,m,0,puff],[m,b,puff,0]])quad([e,eave+u*.4,p],[mid,ridge+u,p],[mid,ridge+v,q],[e,eave+v*.4,q],cloth,7)
+   else{
+    // 軒の上端は側幕と共有し、棟側の膨らみだけを残す。
+    const peak=[mid,ridge+puff,m],edge=[e,eave,m]
+    quad([e,eave,a],[mid,ridge,a],peak,edge,cloth,7)
+    quad(edge,peak,[mid,ridge,b],[e,eave,b],cloth,7)
+   }
   }
  }
  for(const d of [F,K]){quad([L,H,d],[mid,H,d],[mid,ridge,d],[L,eave,d],cloth,7);quad([mid,H,d],[R,H,d],[R,eave,d],[mid,ridge,d],cloth,7)}

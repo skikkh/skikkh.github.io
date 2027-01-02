@@ -98,7 +98,9 @@ export function australiaArch(meshes,light){
     if(P.y<captureFloor)discard;
     float on=max(night,after);
     vec3 n=normalize(toolNormal);
-    vec3 c=col*mix(.52+.31*lightAt(P,n),.31,on);
+    // 膜のひだに沿う細い押さえは、夜の映像では黒い線に見えるが、昼は膜とほぼ同じ白（協会の360度実写526・528の2地点で黒い線は無い）。
+    float hem=1.-step(.004,abs(col.r-.225)+abs(col.b-.198));
+    vec3 c=mix(col,vec3(.80,.815,.845),hem*(1.-on))*mix(mix(.52+.31*lightAt(P,n),.70,hem),.31,on);
     c+=step(.7,col.r)*vec3(1.53,.87,.64)*on;
     gl_FragColor=vec4(haze(c,P),1.);
    }`
@@ -116,9 +118,13 @@ function membrane(m){
  if(!m.fragmentShader?.includes(last)||m.fragmentShader.includes('cloth31'))return
  m.fragmentShader=m.fragmentShader.replace(last,`
   bool letters31=U.y>.7624&&U.x>.0615&&U.x<.1120||U.y>.7805&&U.x>.0380&&U.x<.1296;
-  if(mapped&&U.x<.2115&&U.y>.7075&&U.y<.8112&&!letters31){
+  // 右の角の水玉の壁画は膜ではない。
+  vec2 cornerAt31=P.xz-vec2(-102.96172333,-254.71366882);float cornerU31=dot(cornerAt31,vec2(-.99433921,-.10625134)),cornerD31=dot(cornerAt31,vec2(.10625134,-.99433921));
+  bool corner31=cornerU31>29.2&&cornerU31<33.6&&cornerD31> -.36&&cornerD31<.08&&P.y<15.8;
+  if(mapped&&U.x<.2115&&U.y>.7075&&U.y<.8112&&!letters31&&!corner31){
    float cloth31=dot(texture2D(tex,U).rgb,vec3(.3,.59,.11));
-   float fold31=pow(clamp(cloth31/.70,.55,1.4),1.3);
+   // 貼り込み画像の明暗には汚れのような黒い筋が入る。来場者の写真4枚（曇り、晴れ2日、朝）の膜は一面の白で、折り目の濃淡は淡い。
+   float fold31=mix(1.,pow(clamp(cloth31/.70,.55,1.4),1.3),.38);
    vec3 day31=vec3(.70,.714,.757)*fold31*mix(vec3(1.),vec3(1.05,.80,.66),dusk)*(1.-.12*rain);
    float rise31=smoothstep(2.5,11.5,P.y+(-119.-P.x)*.12);
    vec3 lamp31=mix(vec3(.97,.27,.36),vec3(.80,.10,.68),rise31);

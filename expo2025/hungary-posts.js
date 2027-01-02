@@ -1,3 +1,4 @@
+import {record,outline,within} from './ext-l-ink.js'
 // S16 正面スクリーンの角の2本。元の柱脚と柱頭に合わせて鉄骨と表裏の木材を納める。
 import * as T from './lib/three.module.min.js'
 import {buildAuditorium,auditoriumFloor} from './hungary-auditorium.js'
@@ -95,7 +96,7 @@ export function hungaryPosts(meshes,light){
 function lettering(){
  const paper=document.createElement('canvas')
  paper.width=640;paper.height=1280
- const c=paper.getContext('2d',{alpha:false})
+ const c=record(paper,paper.getContext('2d',{alpha:false}))
  c.fillStyle='#fffdf5';c.fillRect(0,0,640,1280)
  c.fillStyle='#192d81'
  // 縦書き五文字を施工写真での字幅に合わせる。端末の縦組用代替字形に依存しない。
@@ -106,7 +107,7 @@ function lettering(){
  'M13 8H34V58H13Z M66 5H87V40Q87 86 37 98L23 81Q66 72 66 41Z',
  'M40 0H60V100H40Z']
  for(let k=0;k<5;k++){
-  c.setTransform(1.78,0,0,1.83,71,157+k*189);c.fill(new Path2D(kana[k]))
+  c.setTransform(1.78,0,0,1.83,71,157+k*189);outline(c,kana[k],'#192d81')
  }
  c.setTransform(0,-1,.93,-.09,487,804)
  c.font='italic 1000 117px Arial,sans-serif'
@@ -127,7 +128,7 @@ function lettering(){
 // 橋本組の施工担当者取材。テント生地4色、7通りの長さ。色値と寸法比・順序は施工写真に基づく推定。
 const ash=[[.86,.835,.795],[.733,.588,.468],[.505,.351,.289],[.283,.189,.164]]
 const bladeLength=[.39,.52,.64,.76,.90,1.05,1.23]
-const iron=[.037,.044,.05],oak=[.68,.387,.19]
+const iron=[.037,.044,.05],oak=[.78,.59,.45]
 function rng(n){
  let seed=n
  return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
@@ -214,7 +215,7 @@ export function hungarySign(ring,light){
    }
   }
  }
- const mat=light.material(0,lettering(),white,true)
+ const words=lettering(),mat=light.material(0,words,white,true)
  mat.fragmentShader=mat.fragmentShader.replace('if(length(base)<.058)','if(U.x<0.&&length(base)<.058)').replace('if(mapped)base=texture2D(tex,U).rgb;',`
     if(U.x>=0.)base=pow(texture2D(tex,U).rgb,vec3(1.95));
     else if(U.x== -2.)base*=.72+.52*texture2D(wood,vec2(dot(P.xz,vec2(.9563,-.292))*2.8,P.y*.16)).r;
@@ -224,6 +225,7 @@ export function hungarySign(ring,light){
      result=mix(result*.81+base*.33,base*vec3(1.26,1.26,1.22)+vec3(.006,.008,.011),lit);
     }else if(U.x< -1.5)result+=base*vec3(.35,.25,.18)*(.54+.46*power);
     if(any(isnan(result))`)
+ within(mat,'tex',words.image)
  const sign=finish(mat,name)
  for(let j=44244*3;j<44326*3;j+=3)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true
@@ -391,7 +393,9 @@ function behind(point,drop,lift,light){
  const work=parts(),pane=parts()
  const {quad,box}=work
  const glass=[.23,.272,.32],warm=[.61,.355,.205],beam=[.19,.135,.088]
- for(const [id,x,z,fixed]of [[231,.057,1,4],[471,.057,1,4],[285,-1,.057,5],[623,-1,.057,5],[406,-1,-.074,5],[538,-1,-.074,5],[166,-1,.05,4],[246,-.95,-.31,4]]){
+ for(const [id,x,z,fixed,inside=1.38]of [[231,.057,1,4],[471,.057,1,4],[285,-1,.057,5],[623,-1,.057,5],[406,-1,-.074,5],[538,-1,-.074,5],[166,-1,.05,4],[246,-.95,-.31,4],
+  // 西の引っ込んだ面、段になった所の南北の面、北の面。元の写真のまま残っていた11枚も同じ窓にする。最後の数は奥行き。
+  [586,-.98,-.21,8],[6,-.98,-.21,8],[377,-1,-.01,3],[213,-.19,.98,3,.9],[57,-.19,.98,3,.9],[558,-.07,-1,2,.9],[437,-.07,-1,2,.9],[468,-.06,-1,1,.9],[651,-.06,-1,1,.9],[649,-.07,1,1,.9],[560,.07,-1,4]]){
   const vertices=[]
   for(let j=id;j<id+2;j++)for(let k=0;k<3;k++){
    const p=point(j,k)
@@ -402,7 +406,7 @@ function behind(point,drop,lift,light){
   let [a,b,c]=vertices
   if(a.x*z-a.z*x>b.x*z-b.z*x)[a,b]=[b,a]
   const width=Math.hypot(a.x-b.x,a.z-b.z),y0=a.y,y1=c.y
-  if(width<1.8||y1-y0<2.8||Math.abs(y0-7.285)>.05&&Math.abs(y0-11.021)>.05)continue
+  if(width<1||y1-y0<2.8||Math.abs(y0-7.285)>.05&&Math.abs(y0-11.021)>.05)continue
   const map=(u,h,w)=>[a.x+(b.x-a.x)*u/width+w*x,h+lift,a.z+(b.z-a.z)*u/width+w*z]
   drop.push(3*id,3*id+3)
   const face=id===231||id===471,side=id===285||id===623
@@ -416,7 +420,7 @@ function behind(point,drop,lift,light){
    box(map,u-.026,u+.026,y0,y1,-.035,.064,iron)
   }
   if(side)continue
-  const deep=face?7.07:1.38
+  const deep=face?7.07:inside
   for(const y of [y0,y1])quad(map(0,y,0),map(width,y,0),map(width,y,-deep),map(0,y,-deep),y===y0?beam:warm,y===y0?2:3)
   for(const u of face?[width]:[0,width])quad(map(u,y0,0),map(u,y0,-deep),map(u,y1,-deep),map(u,y1,0),warm,2)
   quad(map(0,y0,-deep),map(width,y0,-deep),map(width,y1,-deep),map(0,y1,-deep),warm,2)
@@ -622,31 +626,18 @@ function behind(point,drop,lift,light){
 function hungaryHills(point,drop,lift,work){
  const {quad}=work,random=rng(592)
  const turf=[.232,.299,.073],roof=[.31,.316,.288],shade=[.065,.054,.045]
- function cover(i,c,tag,tufts=false){
+ function cover(i,c,tag){
   const a=point(i,0),b=point(i,1),d=point(i,2)
   a.y+=lift;b.y+=lift;d.y+=lift
   const area=new T.Triangle(a,b,d).getArea()
   if(!(area>.0001))return
   quad(a.toArray(),b.toArray(),d.toArray(),a.toArray(),c,tag)
   drop.push(3*i)
-  if(!tufts)return
-  const count=Math.round(area*(i<620?5:12))
-  const pos=a.clone()
-  for(let k=0;k<count;k++){
-   let m=random(),n=random()
-   if(m+n>1){m=1-m;n=1-n}
-   pos.copy(a).multiplyScalar(1-m-n).addScaledVector(b,m).addScaledVector(d,n)
-   const w=.027+.057*random(),h=.038+.129*random()
-   const t=random()*6.28,dx=Math.cos(t)*w,dz=Math.sin(t)*w
-   const {x,y,z}=pos
-   const cc=random()<.25?[.434,.437,.114]:random()<.5?[.152,.246,.056]:[.23,.324,.102]
-   quad([x-dx,y-.097,z-dz],[x+dx,y-.097,z+dz],[x+.046,y+h,z+.012],[x+.046,y+h,z+.012],turf,7.25,cc)
-  }
  }
- for(let i=595;i<=611;i++)cover(i,turf,7,true)
+ for(let i=595;i<=611;i++)cover(i,turf,7)
  for(let i=3774;i<=3811;i++){
   const a=point(i,0),b=point(i,1),c=point(i,2)
-  if(new T.Triangle(a,b,c).getNormal(new T.Vector3()).y>.43)cover(i,turf,7,true)
+  if(new T.Triangle(a,b,c).getNormal(new T.Vector3()).y>.43)cover(i,turf,7)
  }
  // 元のドームの面を杉の外皮と遮音壁に分ける。上端は12頂点に実際の楕円が残っている。
  const layers=[[9.03,10.22,6.18],[8.84,9.88,9.23],[8.12,8.83,12.23],[5.31,6.37,16.9]]
@@ -727,7 +718,7 @@ function courtPaint(light){
     }else if(U.x<8.5){
       float grit=texture2D(grain,P.xz*1.37).g-.48;
       float cut=smoothstep(.43,.51,abs(fract(P.z*2.483+P.x*6.76)-.5));
-      float speck=mix(grit*.41+cut*.017,.0,smoothstep(.01,.073,broad));
+      float speck=mix(grit*.41+cut*.004,.0,smoothstep(.01,.073,broad));
       float back=smoothstep(20.,30.,P.z);
       float edge=exp(-.56*abs(P.x+142.));
       vec3 pools=vec3(1.,.578,.211)*(.05+.28*edge+.45*(1.-back));
@@ -739,9 +730,9 @@ function courtPaint(light){
     }else if(U.x<11.5){
       result*=.86;
     }else if(U.x<12.5){
-      float woodTone=.67+.61*texture2D(wood,vec2((P.x+P.z)*1.45,P.y*.17)).r;
+      float woodTone=.67+.61*texture2D(wood,P.z>31.95?vec2((P.z+P.y)*1.45,(P.x+150.69)*.033-.537):vec2((P.x+P.z)*1.45,P.y*.17)).r;
       vec3 porch=vec3(1.,.6,.245)*exp(-.52*max(.0,P.y-1.42));
-      result=woodTone*(.77*result+col*mix(vec3(.33),.097+porch,power));
+      result=woodTone*(.77*result+col*mix(vec3(.33),(.097+porch)*step(P.z,31.95),power));
     }else if(U.x<13.5){
       float glow=1.-smoothstep(2.,4.,P.y);
       result=.55*result+col*(.36+.49*power*glow);
@@ -762,7 +753,7 @@ function courtPaint(light){
 }
 // 06OC95980Bの園路の端、建築モデルの既設縁、UENOAの正面写真。
 // 左右の縁を同じ順で結び、段のない勾配を歩行にも使う。高さの中間は15cm層からの補間。
-const westRise=[
+export const westRise=[
  [-147.98,29.85,-144.73,28.56,.014],
  [-148.86,27.61,-145.61,26.65,.104],
  [-149.806,25.398,-146.79,24.455,.22],
@@ -783,7 +774,7 @@ const westRise=[
  [-149.287,8.419,-146.123,9.146,.99],
  [-145.13259,5.68797,-143.23227,8.27504,1.185]
 ]
-const eastRise=[
+export const eastRise=[
  [-141.984,28.43,-137.11,28.99,.01],
  [-141.675,26.62,-136.48,26.43,.197],
  [-141.9,25.96,-136.26,25.42,.31],
@@ -800,6 +791,12 @@ const eastRise=[
  [-142.702,14.22,-138.47,15.04,1.163],
  [-141.415,10.718,-139.28,10.95,1.174]
 ]
+// 坂道の手前の手すり [X,Z,床の高さ]。協会の860と861では、西の植え床は前の角から奥の縁へ回り、中央は先端を一周し、東は前の角まで続く。
+// 西の植え床の奥は小道の口で、手すりが切れる。
+export const frontRails=[
+ [[-147.67,31.1,0],[-147.99,30.02,.01],[-148.31,29.14,.03],[-148.45,28.95,.04],[-148.7,28.83,.04],[-149.25,29.13,.03],[-150.4,30.01,0],[-151.46,30.59,0]],
+ [[-144.73,28.56,.014],[-144.42,29.3,0],[-144.24,29.54,0],[-143.98,29.65,0],[-143.69,29.59,0],[-142.89,29.16,0],[-142.45,28.78,0],[-141.984,28.43,.01]],
+ [[-137.11,28.99,.01],[-137.31,30.13,0],[-137.5,31.1,0],[-137.52,31.4,0],[-137.42,31.74,0]]]
 const hillFaces=[],fences=[]
 // 協会の360度映像 0・3.5・7.5・205.2・206.5秒の柱、壁、床との接点を同時に解いた前室と売場。
 // 会場座標で±0.15m程度。0-1は入口のガラス、1-2は退場扉、11-12は退場通路、17-18は展示口。
@@ -842,10 +839,11 @@ for(const row of [westRise,eastRise]){
   const [a,b,c,d,e]=row[i-1],[f,g,h,j,k]=row[i]
   hillFaces.push([[a,e,b],[c,e,d],[f,k,g]],[[c,e,d],[h,k,j],[f,k,g]])
   // 柵の裏をすり抜けない。開口側には折り返さない。
-  if(row===westRise||i<row.length-1)fences.push([a,b,f,g])
+  if(row===westRise?i>1:i<row.length-1)fences.push([a,b,f,g])
   if(row===westRise||i<row.length-2)fences.push([c,d,h,j])
  }
 }
+for(const p of frontRails)for(let i=1;i<p.length;i++)fences.push([p[i-1][0],p[i-1][1],p[i][0],p[i][1]])
 function alongRamp(x,z){
  for(const [a,b,c]of hillFaces){
   const ax=x-a[0],az=z-a[2],u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2]
@@ -897,12 +895,14 @@ export function hungaryWay(x,z){
  }
  const h=alongRamp(x,z)
  if(h===undefined)return
+ // 坂道の日傘の柱（ext-f-hungary-hill.js の hillParasols と同じ位置）
+ for(const [a,b]of [[-149.1,10.2],[-150.7,17.4],[-149.3,25.3]])if((x-a)**2+(z-b)**2<.09)return false
  if(z<5.85||depthIn(outerWall,x,z)>-.0484)return false
  if((x> -139.08&&z<17.36&&x> -139.35+.24*(17.36-z))||(x< -143.82&&x> -144.76&&z>21.16&&z<21.995))return false
  return h
 }
 function hungaryPorch(work){
- const {quad,box}=work,asphalt=[.466,.387,.294],grit=[.647,.602,.525],metal=[.044,.05,.061],lip=[.084,.092,.102]
+ const {quad,box}=work,asphalt=[.624,.545,.493],grit=[.714,.635,.598],metal=[.044,.05,.061],lip=[.084,.092,.102]
  const V=a=>new T.Vector3(...a)
  // 道路と同じ三角形で足元が上がる。両側の見切りと手すりはこの上辺から測る。
  for(const [a,b,c]of hillFaces)quad(a,b,c,a,grit,8)
@@ -928,7 +928,7 @@ function hungaryPorch(work){
    for(let i=1;i<row.length;i++){
     const [a,b]=row[i-1].slice(side,side+2),[c,d]=row[i].slice(side,side+2)
     const y=row[i-1][4],h=row[i][4]
-    const rail=row===westRise||i<row.length-(side?2:1)
+    const rail=row===westRise?side||i>1:i<row.length-(side?2:1)
     const u=c-a,v=d-b,l=Math.hypot(u,v)
     const offs=(side?1:-1)*.078/l,dx=v*offs,dz=-u*offs
     const y1=y+(rail?.138:0),y2=h+(rail?.138:0)
@@ -950,6 +950,17 @@ function hungaryPorch(work){
   const [a,b,c,d,h]=row[0],[e,f,g,j,k]=row[1]
   const t=row===westRise?.36:.27
   quad([a,h+.004,b],[c,h+.004,d],[c+t*(g-c),h+(k-h)*t+.006,d+t*(j-d)],[a+t*(e-a),h+(k-h)*t+.006,b+t*(f-b)],asphalt,8)
+ }
+ for(const path of frontRails){
+  let left=0
+  for(let i=1;i<path.length;i++){
+   const [a,b,y]=path[i-1],[c,d,h]=path[i],l=Math.hypot(c-a,d-b)
+   tube([a,y+.91,b],[c,h+.91,d],.028)
+   tube([a,y+.89,b],[c,h+.89,d],.011,asphalt,10)
+   for(;left<=l;left+=1.34){const q=left/l,t=y+(h-y)*q;tube([a+(c-a)*q,t,b+(d-b)*q],[a+(c-a)*q,t+.896,b+(d-b)*q],.021)}
+   left-=l
+  }
+  const [x,z,y]=path.at(-1);tube([x,y,z],[x,y+.9,z],.021)
  }
  // 二つの入口の間の植栽帯。法面に合わせて地表をつなぐ。草丈は実測した前庭の高さを維持。
  const rnd=rng(289)
@@ -991,20 +1002,22 @@ function hungaryPorch(work){
    quad(map(t,.013,.126),map(t,.013,.181),map(h,.013,.181),map(h,.013,.126),[.273,.284,.295])
   }
  }
- // 写真で確認できる白い両端と中央の仕切り、濃色の座板。
- const seat=(s,h,z)=>[-152.127+s,h,31.557+s*.002+z]
- for(let j=0;j<7;j++){
-  const z=.064*j+.031
-  box(seat,.09,3.443,.373,.465,z,z+.056,[.113,.085,.058],12)
- }
- for(const x of [0,1.698,3.428])box(seat,x,x+.114,.01,.467,.006,.501,[.754,.743,.688],13)
+ // 案内柱の横の木の長椅子1台。茶色の太い角材4本と、両端の黒い箱形の脚。長さ2.03m、高さ0.40m。
+ // 2025年7月20日と9月30日の来場者の写真、閉場後の360度実写860で同じ姿。5月17日は白い曲げ板の2連だったので、会期後半の姿を採る。位置は床の点字ブロックと案内柱から。
+ hungaryBench(box)
+}
+// 座面の角材4本と脚2つ。検査（tools/partcheck.mjs）も同じ関数を読む。
+export function hungaryBench(box){
+ const seat=(s,h,z)=>[-150.69+s,h,32.00+z]
+ for(let j=0;j<4;j++)box(seat,0,2.03,.284,.40,.107*j,.107*j+.098,[.355,.30,.263],12)
+ for(const x of [.10,1.82])box(seat,x,x+.11,.004,.284,.02,.40,[.040,.038,.036])
 }
 // 2cUHe1rqIiI 31.0・35.5・36.48秒。正面は展示、斜めの面は飲食と物販。
 // 黒い表示器は会期の各地点の一場面を近似。未確認の告知文や順序は作らない。
 function hungaryPanels(light){
  const paper=document.createElement('canvas')
  paper.width=1152;paper.height=2048
- const c=paper.getContext('2d',{alpha:false})
+ const c=record(paper,paper.getContext('2d',{alpha:false}))
  c.fillStyle='#f5f4ee';c.fillRect(0,0,1152,1152)
  const type=(text,x,y,size=28,max=341)=>{
   c.font='500 '+size+'px "Helvetica Neue",Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif'
@@ -1087,19 +1100,12 @@ function hungaryPanels(light){
  c.fillRect(36,233,24,16);c.fillRect(44,247,8,45)
  c.fill(new Path2D('M82 206Q69 214 74 253L85 253L85 292H93V206Z'))
  for(const j of [47,84]){c.beginPath();c.arc(j,135,8,0,6.29);c.fill();c.fillRect(j-6,148,12,35)}
- c.fillStyle='#b5ac9b';for(const w of [312,333,346])c.fillRect(22,w,88,3)
  // ベンチ先端の白い縦案内。36.48〜36.8秒の左右の配置のみ。小さな項目名は読めない。
  c.setTransform(1,0,0,1,783,757)
  c.fillStyle='#eeeee8';c.fillRect(-5,-6,202,397)
  c.strokeStyle='#888f8d';c.lineWidth=1.5
  c.stroke(new Path2D('M110 31L171 28L171 339L126 331L125 256L111 188L127 145L110 31M137 129L167 205L157 261L167 287M139 319L151 299L145 204L122 197M159 178L125 114'))
- c.fillStyle='#5b6161'
- for(const [i,l] of [48,37,56,49,40,53,45,34].entries()){
-   const y=[29,97,133,188,227,253,292,333][i]
-   c.fillRect(17,y,l,i?2:6);c.fillRect(17,y+(i?7:12),l*.63,i?1.8:3.2)
-   if(i>0){c.fillStyle='#919391';c.fillRect(17+l+4,y,97-l+.64*i,1);c.fillStyle='#5b6161'}
- }
- c.fillStyle='#a54140';c.fillRect(130,351,36,4)
+ // 項目名は読めないため描かない（未確認）。
  // 協会の360度映像0〜10.5秒。窓から見える受付と、列から読める二つの吊り案内。
  c.setTransform(1,0,0,1,0,1152)
  c.fillStyle='#e7c39a';c.fillRect(0,0,1152,384)
@@ -1441,13 +1447,9 @@ function hungaryPanels(light){
  letter('「過去を尊重することで',3.17,1.855,.747,.076,true)
  letter('現在を理解し、',3.212,1.762,.486,.076,true)
  letter('未来に取り組むことができる」',3.213,1.67,.978,.076,true)
- // 銘板の細字は未確定。左端の揃いと彫りの位置を示す。
+ // 銘板の細字は読めないため、板だけにする（未確認）。
  for(const [x,y,w,h]of [[2.93,2.01,.48,.155],[3.975,1.49,.335,.094]]){
    wallPlate(x,x+w,y,y+h,0,.014,frameWood,-3)
-   for(let i=0;i<(w>.4?4:3);i++){
-     const v=y+.025+i*.031
-     wallPlate(x+.019,x+w*[.904,.749,.827,.335][i],v,v+.004,.015,.017,[.189,.112,.055],-6)
-   }
  }
  function rim(l,r,b,h,t=.059){wallPlate(l,r,b,h,.006,t,frameWood,-3)}
  function lcd(l,r,b,h,uv){
@@ -1626,6 +1628,7 @@ function hungaryPanels(light){
     }
    }
    if(any(isnan(result))`)
+ within(mat,'tex',paper)
  const mesh=finish(mat,'S16 二方向の日英案内と黒い縦表示')
  mesh.userData.group=67
  return mesh

@@ -1,17 +1,22 @@
+import {follow} from './ext-l-ink.js'
 // EXPOアリーナ「Matsuri」FOH棟。競技面の軸上にあり、舞台から見て正面奥の黒い2階建て。
 // 白い四角2組は、南西面の掲示2枚と投光器2台。協会の施設紹介No.27の空撮と360°実写10方向で照合。
 // 内部は関係者区域。窓越しに見える天井灯と間仕切りの範囲だけを置き、家具や機材は作らない。
 import {base,floor,half,local,roofTop,wing} from './arena-back-plan.js'
 import {collector} from './arena-back-kit.js'
 import {concrete,glass,lamp,net,sheet,steel,turf} from './arena-back-finish.js'
+import {arenaFence} from './ext-arena-fence.js'
+import {arenaLouvers} from './ext-arena-louvers.js'
 import {printSheet,sheetAreas} from './arena-back-print.js'
 import {earth,screen,yardFence} from './arena-back-berm.js'
 import {arenaWest} from './arena-west.js'
+import {arenaEast} from './ext-arena-east.js'
 export {arenaBackBlocked,arenaBackLevel} from './arena-back-plan.js'
 
 const black=0x34373d,trim=0x24262a,deck=0x1d1f23,under=0x1a1c20,cap=0x82878f,pipe=0xb4b8bc,cast=0x959a9d,wingCast=0xd6d7d8,pale=0xc3c5c9
 const E=11.24                     // 屋根・外壁の両端
 const sill=3.54,head=5.19         // 横長の窓
+import {arenaNorth} from './ext-arena-north.js'
 // 331-3・331-4・330-3・334-1の4方向で合わせた窓と方立。
 const bays=[[-10.54,-7.415,[]],[-6.95,-3.83,[]],[-3.21,3.4,[-2.49,-1.6,1.71,2.62]],[4.085,10.67,[4.75,5.71,9.01,9.95]]]
 
@@ -266,11 +271,14 @@ export function arenaBack(meshes,light,near=true){
   if(!n)return
   const kit=collector()
   bottom(kit);walls(kit,near);storey(kit,near);roof(kit,near);canopy(kit,near);lights(kit,near);rooms(kit);notices(kit)
-  earth(kit);screen(kit,near);yardFence(kit,near)
+  earth(kit);screen(kit,near);yardFence(kit,near);arenaLouvers(kit,near)
+  arenaEast(kit,near,meshes)
   arenaWest(kit,near)
-  const print=printSheet(light),paper=sheet(light,print.tex)
+  const print=printSheet(light),paper=follow(sheet(light,print.tex),print.tex)
+  arenaFence(kit,near)
   const drop=()=>{paper.removeEventListener('dispose',drop);print.release()}
   paper.addEventListener('dispose',drop)
+  arenaNorth(kit,near)
   for(const [key,material,name]of [
     ['steel',steel(light),'鋼板と骨組'],['concrete',concrete(light),'腰壁と土間'],['turf',turf(light),'人工芝の築山'],
     ['paint',sheet(light),'塀の枠と塗装品'],['print',paper,'塀と掲示の印刷'],['lamp',lamp(light),'灯具と室内'],['glass',glass(light),'横長の窓'],['net',net(light),'敷地柵の網']

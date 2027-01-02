@@ -146,7 +146,7 @@ export function prints(mobile){
   for(let i=0;i<120;i++){const x=rnd()*w,y=300+rnd()*250;path(`M${x},${y} q14,-5 30,0`,'#79bcb4',1.1)}
   for(const [x,y,s]of [[78,440,27],[96,398,17]])stampGlyph(g,'butterfly',x,y,s,.4,'#e6b52c')
   for(const [x0,y0,x1,y1]of [[0,0,70,0],[w,0,w-60,0],[0,0,0,60],[0,h,0,h-110]]){const e=g.createLinearGradient(x0,y0,x1,y1);e.addColorStop(0,'rgba(196,214,216,.92)');e.addColorStop(.4,'rgba(188,208,214,.45)');e.addColorStop(1,'rgba(180,204,212,0)');g.fillStyle=e;g.fillRect(0,0,w,h)}
-  for(let i=0;i<240;i++)oval(rnd()*w,488+rnd()*72,20+rnd()*34,3+rnd()*7,'rgba(196,220,232,.10)');text('蝶はより力強く上空を舞い、岩に打ち付ける波は生命のリズムを',14,518,17,'#f7fcfd',{weight:600,fit:474});fill('rgba(247,252,253,.7)',492,511,54,3);text('The butterfly soars high with strength, as waves crash against the rock',14,541,13,'#f0f8f8',{font:en,weight:600,fit:430});fill('rgba(240,248,248,.6)',449,536,92,2.4)
+  for(let i=0;i<240;i++)oval(rnd()*w,488+rnd()*72,20+rnd()*34,3+rnd()*7,'rgba(196,220,232,.10)');text('蝶はより力強く上空を舞い、岩に打ち付ける波は生命のリズムを',14,518,17,'#f7fcfd',{weight:600,fit:474});/* 読めない行。描かない（未確認） */text('The butterfly soars high with strength, as waves crash against the rock',14,541,13,'#f0f8f8',{font:en,weight:600,fit:430});/* 読めない行。描かない（未確認） */
  })
  // ---- 木扉の間の縦長映像。協会写真にある緑の渓谷と政府名の場面。 ----
  at('portal',(w,h)=>{

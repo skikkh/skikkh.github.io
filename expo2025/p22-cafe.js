@@ -3,10 +3,11 @@
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {hallPosition,hallTurn,toHall} from './hall-p22-plan.js'
-import {F1,F4,entry,cab,heidi,ball,elevator,cafeFloor,place,atEntry} from './p22-cafe-plan.js'
+import {F1,F4,entry,cab,leaves,heidi,ball,elevator,cafeFloor,place,atEntry} from './p22-cafe-plan.js'
 import {AT,groundParts,cabParts,leafParts,entryParts,heidiParts,cafeSteps} from './p22-cafe-form.js'
 import {cafeLooks} from './p22-cafe-look.js'
 import {cafeSheet} from './p22-cafe-print.js'
+import {shadeSteps} from './p22-cafe-shade.js'
 const {hypot,min,max,abs,atan2,PI}=Math
 
 // 外装の面のうち、店や入口の空間へ出てくる物だけを、そこにいる間だけ畳む。
@@ -65,15 +66,15 @@ export function installCafe({meshes,light,mobile}){
   // かごと、その扉
   const box=cabParts(),car=top(box.solid,'カフェの昇降機')
   add(car,box.prints,paper,'印刷')
-  const pair=(to,at,y,v,step)=>[0,1].map(i=>({i,m:add(to,leafParts(at),mat.solid,'扉',[cab.door0+.5*i,y,v+step*i])}))
+  const pair=(to,at,y,v)=>[0,1].map(i=>({i,m:add(to,leafParts(at,!i),mat.solid,'扉',[cab.door0+.5*i,y,v[i]])}))
   const slide=(list,q)=>{for(const {i,m} of list)m.position.x=cab.door0+.5*i+q*(i?.5:1)}
-  const carDoors=pair(car,AT.cab,0,-12.702,.034),lowDoors=pair(ground,AT.hall,F1,-12.600,-.034)
+  const carDoors=pair(car,AT.cab,0,leaves.car),lowDoors=pair(ground,AT.hall,F1,leaves.hall)
   // 4階。形は後から入れる。
   const cafe=top(dot(),'ハイジカフェ'),clear=add(cafe,dot(),mat.clear,'窓と戸棚のガラス'),prints=add(cafe,dot(),paper,'印刷')
-  const highDoors=pair(cafe,AT.landing,F4,-12.600,-.034),hinge=[heidi.u,F4,heidi.v1],door=heidiParts()
+  const highDoors=pair(cafe,AT.landing,F4,leaves.hall),hinge=[heidi.u,F4,heidi.v1],door=heidiParts()
   const red=[[door.solid,mat.solid],[door.clear,mat.clear],[door.prints,paper]].map(([g,m])=>add(cafe,g,m,'赤い扉',hinge))
   const slots=[[cafe,'solid'],[clear,'clear'],[prints,'prints']]
-  let work=null,built=false,sheet=null,shell,shown='',done=false,last=null,gate=0,red01=0
+  let work=null,built=false,sheet=null,dim=null,shade=null,shell,shown='',done=false,last=null,gate=0,red01=0
 
   function fill(parts){
     for(const [m,k] of slots){m.geometry.dispose();m.geometry=parts?.[k]??dot()}
@@ -85,8 +86,16 @@ export function installCafe({meshes,light,mobile}){
     let r;do r=work.next();while(all&&!r.done)
     if(r.done){work=null;fill(r.value)}
   }
+  // 床の影の表。1コマに1段ずつ計算し、できたら差し替える。それまでは影なし。
+  function darken(){
+    if(shade)return
+    dim??=shadeSteps(mobile)
+    const r=dim.next()
+    if(r.done){dim=null;shade=r.value;mat.shadeMap.value=shade}
+  }
+  function lighten(){dim=null;if(shade){mat.shadeMap.value=mat.blank;shade.dispose();shade=null}}
   function drop(){
-    work=null
+    work=null;lighten()
     if(built)fill(null)
     if(sheet){paper.uniforms.sheet.value=null;sheet.dispose();sheet=null}
   }
@@ -108,12 +117,12 @@ export function installCafe({meshes,light,mobile}){
       }
       shell?.low(at==='hall');shell?.high(at==='cafe')
       if(!at){
-        if((built||work||sheet)&&hypot(u-entry.m[0],v-entry.m[1],p.y-1.7)>(mobile?22:32))drop()
+        if((built||work||sheet||dim||shade)&&hypot(u-entry.m[0],v-entry.m[1],p.y-1.7)>(mobile?22:32))drop()
         return
       }
       if(!sheet){sheet=cafeSheet();paper.uniforms.sheet.value=sheet}
-      if(at==='cafe')advance(true)
-      else if(at==='cab'||s.rider||s.y>F1+1)advance(false)
+      if(at==='cafe'){advance(true);darken()}
+      else if(at==='cab'||s.rider||s.y>F1+1){if(built)darken();else advance(false)}
       // 扉と表示
       const ease=(q,to,t)=>q+max(-dt/t,min(dt/t,to-q)),soft=q=>q*q*(3-2*q)
       if(at==='hall'){
@@ -132,7 +141,7 @@ export function installCafe({meshes,light,mobile}){
     },
     dispose(){
       if(done)return
-      done=true;shell?.low(false);shell?.high(false);work=null
+      done=true;shell?.low(false);shell?.high(false);work=null;lighten();mat.blank.dispose()
       if(sheet){sheet.dispose();sheet=null}
     }
   }

@@ -1,8 +1,10 @@
+import {record,follow} from './ext-l-ink.js'
 // 第110回基準。棟ごとの測定は「設備・交通51棟」の部材.tsvを参照。
 // 座標は場内m。既存の高精細区画にだけ追従し、地形・衝突・共通照明には介入しない。
 import * as T from './lib/three.module.min.js'
 import {hallCounter,trimHallCounter} from './hall-counter.js'
 import {utilityParts} from './utility-parts.js'
+import {southParts} from './ext-i-south-stop.js'
 
 function build(parts,material,id) {
   // 梁は6面、折板は1山3面。円柱の上蓋だけ独立した三角形になる。
@@ -118,16 +120,16 @@ function build(parts,material,id) {
       }
       const inner=inset(.065,0),rear=inset(.065,1)
       surround(rim,inner,c)
-      surround(inner,rear,0xb98957)
+      surround(inner,rear,0xab8e78)
       surround(rear,inset(0,1),c)
       if(mode<0){
         cap(inset(.065,.21),c)
-        cap(rear,0xb48251)
+        cap(rear,0xa88b75)
       }else if(mode>0){
         const front=inset(.114,-.46)
         surround(inset(.114,1),front,0x1a191d)
         cap(inset(.114,1),0x171a22)
-        cap(front,0x123443,mode)
+        cap(front,0x17191e,mode)
       }
     }
     if(type===4){
@@ -179,7 +181,7 @@ export function surveyedUtilities(scene,light,byGroup){
   let stack=null
   if(byGroup['36']?.lo.some(m=>m.userData.label==='2-sky-3')){
     const checked=new Set([98,100,104,155,186,188,189,190,197,202,204,209,221,231,235,237,239,247,250,261,284])
-    const rails=new Set([233,236,240,245])
+    const rails=new Set([233,240,245])
     for(const [key,rows] of Object.entries(utilityParts)){
       const shared=[]
       for(const row of rows){
@@ -211,6 +213,8 @@ export function surveyedUtilities(scene,light,byGroup){
       }
       if(shared.length){
         const top=build(shared,mat,'屋根 '+key)
+        // 東の倉庫の折板は、屋根の面（ext-j-depot.js）と同じ灰色にそろえる。青いままだと、重なりがまだらに見える。
+        if(key==='64'){const c=top.geometry.attributes.color;for(let i=0;i<c.count;i++)if(c.getZ(i)-c.getX(i)>.04)c.setXYZ(i,.414,.431,.438)}
         top.visible=true
         scene.add(top)
       }
@@ -230,7 +234,7 @@ export function surveyedUtilities(scene,light,byGroup){
       for(const row of data){
         const i=row[0]
         if(key==='24'&&(i===149||i===151))continue
-        if(railings.has(i)||(i===232&&stack))continue
+        if(i===236||railings.has(i)||(i===232&&stack))continue
         let parts=i===224?null:row[1]
         if(ridges.has(i)){
           parts=parts.filter(p=>p[0]!==3)
@@ -240,7 +244,8 @@ export function surveyedUtilities(scene,light,byGroup){
         if(i===99)parts=parts.filter(q=>q.slice(2,q[0]?6:4).every(p=>p[1]>4.2))
         let foodDoor
         if(i===155)[parts,foodDoor]=foodParts(parts)
-        const obj=i===224?hallCounter(light,mat):build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
+        // 南の停留所の木は、実写149-0（夕方）とwood.jpの昼（曇り）の写真に共通する淡い木の色。
+        const obj=i===224?hallCounter(light,mat):build(i===211?southParts(parts).map(p=>p[1]===0xdeae78?[p[0],0xc7ab8b,...p.slice(2)]:p):parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
         if(i===155){
           const door=build(foodDoor,mat,'155 戸')
           door.visible=true
@@ -407,7 +412,7 @@ function foodParts(parts){
 function foodName(light){
   const c=document.createElement('canvas')
   c.width=512;c.height=184
-  const ctx=c.getContext('2d')
+  const ctx=record(c)
   ctx.fillStyle='#f2f3ed'
   ctx.fillRect(0,0,512,184)
   ctx.fillStyle='#a62727'
@@ -422,7 +427,7 @@ function foodName(light){
   ctx.fillText('GRAND FOOD COURT',256,109,460)
   const tex=new T.CanvasTexture(c)
   tex.anisotropy=4
-  const material=light.material(0,tex,[1,1,1])
+  const material=follow(light.material(0,tex,[1,1,1]),tex)
   material.side=T.FrontSide
   const sign=new T.Mesh(new T.PlaneGeometry(1.47,.529),material)
   sign.name='グランドフードコート 西面'
@@ -469,7 +474,8 @@ function southFinish(light){
   m.fragmentShader=m.fragmentShader.replace(end,`
     if(U.x>.5){
       vec3 lamp=U.x<1.5?vec3(.064,.756,.94):vec3(.954,.365,.068);
-      result+=lamp*(.55+power*.18);
+      // 昼の表示面は、実写149-0とwood.jpの昼の写真で地が黒い。映る映像は再現せず、点灯は夜だけにする。
+      result+=lamp*(.012+power*.72);
     }else if(power>.0){
       float u=dot(P.xz-vec2(483.78783,58.57986),vec2(.974886,-.222704));
       float t=clamp((u-6.)/25.,0.,1.);

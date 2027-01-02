@@ -1,3 +1,4 @@
+import {ceilingLimit} from './ext-h-ray-shell.js'
 import {apron,audience,centre,deck,furniture,roomFloor,railPosts,stageSteps} from './ray-plan.js'
 import {fittings} from './ray-fittings.js'
 import {rayDining} from './ray-dining.js'
@@ -245,11 +246,12 @@ function roof(v){
  return v<6.24?13.25:v<14.3?13.25-(v-6.24)*(13.25-9.18186)/8.06:9.18186-(v-14.3)*.207
 }
 function ceiling(part){
+ const under=(u,v)=>ceilingLimit(u,v,roof(v))
  const {box,quad,finish}=part('劇場の木天井と桁')
- const stop=[-7.07,6.24,14.3,18.59]
+ const stop=[-7.07,6.24,9.62,14.3,18.59]
  for(let j=1;j<stop.length;j++){
   const v=stop[j-1],V=stop[j]
-  const p=(u,t,d=0)=>[u,roof(t)+d,t]
+  const p=(u,t,d=0)=>[u,under(u,t)+d,t]
   quad(p(-37.27,v),p(-37.27,V),p(-4.8,V),p(-4.8,v),0xc19468,1)
   for(let i=0;i<9;i++){
    const x=-36.5+3.885*i
@@ -259,7 +261,8 @@ function ceiling(part){
  }
  for(let i=0;i<19;i++){
   const v=-2.48+1.08*i
-  box(-21.02,roof(v)-.09,v,32.43,.108,.097,0x50483d,4)
+  const a=under(-37.23,v),b=under(-4.81,v)
+  for(const [e,E,d,D]of [[-.054,-.054,-.05,.05],[-.144,-.144,-.05,.05],[-.144,-.054,-.05,-.05],[-.144,-.054,.05,.05]])quad([-37.23,a+e,v+d],[-4.81,b+e,v+d],[-4.81,b+E,v+D],[-37.23,a+E,v+D],0x50483d,4)
  }
  finish()
 }

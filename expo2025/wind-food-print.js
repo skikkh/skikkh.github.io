@@ -1,3 +1,4 @@
+import {record,follow,outline} from './ext-l-ink.js'
 import {windMenuFrames} from './wind-food-menus.js'
 // 風の広場、好きやねん大阪フードコート WEST SIDE。価格の赤帯は公式VR Kaze-73〜75に合わせる。
 // 5月の写真は色と書式、細字、同じ料理の形に限り、改定前の価格を取り込まない。
@@ -10,6 +11,8 @@ export function artist(c){
    c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,rot,0,2*Math.PI);c.fill()
  }
  function shape(col,s){c.fillStyle=col;c.fill(new Path2D(s),'evenodd')}
+ // 手で起こした題字や商標の字。画像でなく輪郭のまま塗る。
+ function mark(col,s){if(!outline(c,s,col,{even:true}))shape(col,s)}
  function line(col,w,s){c.strokeStyle=col;c.lineWidth=w;c.stroke(new Path2D(s))}
  function grad(x,y,w,h,...colors){
    const g=c.createLinearGradient(x,y,x+w,y+h)
@@ -20,7 +23,8 @@ export function artist(c){
    c.save();c.translate(x+w*.5,y+h*.51)
    c.font=bold+' '+h+'px "Arial","Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif'
    c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
-   const m=c.measureText(s),z=h*.9/Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)
+   // 1字だけの時は全角の枠に合わせる。外形に合わせると「ー」「一」「、」「I」が太い四角になる。
+   const m=c.measureText([...s].length>1?s:s==='I'?'N':/[ぁ-んァ-ヶー一・、。「」『』〜]/.test(s)?'国':s),z=h*.9/Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)
    c.scale(w/Math.max(.1,m.width),z)
    const dy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2
    if(outline){c.strokeStyle=outline;c.lineWidth=edge||h*.044;c.strokeText(s,0,dy)}
@@ -29,6 +33,14 @@ export function artist(c){
      c.strokeStyle=col;c.lineWidth=h*.024;c.strokeText(s,0,dy)
    }
    c.restore()
+ }
+ // 縦組みの1字。長音とかっこは横に寝かせ、句読点と小さい仮名は右上へ寄せる。
+ function upright(s,x,y,w,h,...more){
+   if(/[ー〜「」『』（）]/.test(s)){
+     c.save();c.translate(x+w/2,y+h/2);c.rotate(Math.PI/2);text(s,-h/2,-w/2,h,w,...more);c.restore()
+   }else if(/[、。]/.test(s))text(s,x+w*.58,y-h*.58,w,h,...more)
+   else if(/[ぁぃぅぇぉっゃゅょァィゥェォッャュョ]/.test(s))text(s,x+w*.09,y-h*.08,w,h,...more)
+   else text(s,x,y,w,h,...more)
  }
  function tile(x,y,w,h,draw){
    c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();draw();c.restore()
@@ -130,14 +142,14 @@ export function artist(c){
    }
    c.restore()
  }
- return {box,oval,shape,line,grad,text,tile,bowl,sweets}
+ return {box,oval,shape,mark,line,grad,text,tile,upright,bowl,sweets}
 }
 
 // 1枚に写る値段と、方立をまたぐ2枚分を区別。単価と税込表示を混ぜない。
 function prices(scale){
  const a=document.createElement('canvas')
  a.width=a.height=2048*scale
- const c=a.getContext('2d',{alpha:false});c.scale(scale,scale)
+ const c=record(a,a.getContext('2d',{alpha:false}));c.scale(scale,scale)
  const {box,text,line,grad,tile,bowl,sweets,oval,shape}=artist(c)
  box(0,0,2048,2048,'#292732')
  const one=(i,draw)=>tile((i%4)*512+4,Math.floor(i/4)*512+4,504,504,draw)
@@ -182,11 +194,11 @@ function prices(scale){
      if(id==='tako'){
        text('た',14,9,119,125,red,900)
        text('こ焼き',132,9,355,125,black,900)
-       text('Takoyaki',233,131,105,23)
+       text('Takoyaki',233,131,103,22)
      }else label(23,ja,en,ja.length===3?370:309,132)
-     if(n===0)shape('#624427','M411,104 405,103 400,105 392,105 394,108 390,112 394,114 403,114 404,115 402,118 404,120 407,118 406,116 410,111 408,108ZM391,117 382,116 385,114 383,109 385,106 381,103 376,106 377,108 374,112 377,114 375,115 376,116 371,118 363,116 367,113 363,109 365,106 348,106 350,111 347,114 352,117 360,117 361,120 389,120ZM418,117 422,120 425,118 434,117 439,110 443,113 442,116 448,119 456,115 454,114 460,108 446,106 439,109 424,108 423,103 421,102 422,105 419,106 421,107ZM386,85 387,82 392,83 389,87ZM370,82 373,84 371,88 367,85ZM417,80 418,84 416,86 423,94 424,92 438,94 442,92 441,90 434,88 435,85 432,79ZM347,82 349,84 347,89 353,93 360,89 387,89 388,96 395,93 391,90 396,87 401,90 399,91 399,94 408,94 411,86 411,80 407,79 399,80 399,85 397,87 392,84 396,81 393,80 388,81 379,79 368,81 354,79Z')
-     if(n===1||n===4)shape('#624427','M372,157 392,157 384,154 374,155ZM355,154 355,156 365,156 364,154ZM433,152 440,152 447,157 456,157 451,153 448,154 445,152ZM355,148 367,150 369,152 375,150 388,150 396,154 413,151 427,155 430,152 414,150 399,152 394,149ZM431,142 434,146 442,145 447,147 452,145 455,147 474,147 474,144 472,145 469,143 452,144 449,142ZM369,139 370,142 417,145 414,142 381,141 373,138Z')
-     if(n===2)shape('#624427','M396,116 398,121 409,123 411,122 408,118 400,118ZM394,109 402,112 413,112 411,109 408,111 405,109ZM336,93 336,98 341,97 343,99 351,100 358,98 361,100 360,102 362,102 364,99 366,100 366,106 363,109 357,107 349,108 344,105 347,108 342,110 342,107 339,107 336,104 336,114 378,114 374,109 376,107 374,104 376,102 375,99 380,96 378,93ZM453,77 451,79 453,83 456,84 456,87 462,90 461,92 458,91 455,94 453,111 456,114 455,116 460,119 459,120 467,120 468,121 466,123 468,124 469,122 472,122 472,116 467,116 457,112 460,110 459,105 461,98 472,99 472,87 465,87 459,82 455,83 454,79 456,77 458,80 472,77ZM445,77 435,77 436,81 434,102 437,115 435,117 419,115 421,125 429,125 431,122 440,120 440,115 443,109 446,107 447,108 442,105 441,96 443,92 441,85 445,81 446,82Z')
+     if(n===0){text('牛肉盖饭',345,76,77,21,black,600);text('쇠고기 덮밥',345,102,96,22,black,600)}
+     if(n===1||n===4){text('章鱼小丸子',346,131,79,22,black,600);text('타코야끼',434,131,58,22,black,600);for(const x of [341,429])line(black,1.6,'M'+x+' 149l5 -14')}
+     if(n===2){text('西餐',336,86,46,24,black,600);text('양식',415,86,46,24,black,600);line(black,1.6,'M395 106l7 -17')}
      const broad=p.length===5
      if(n===4){
        oval(234,218,118,60,'#f9c0a2')
@@ -203,8 +215,6 @@ function prices(scale){
    text('生',16,56,135,154,blue,900,white,5)
    text('ビール',145,56,333,154,blue,900,white,5)
    oval(150,41,115,38,'#db441f',-.11)
-   shape('#fff5bf','M105,49 109,47 110,48 108,49 113,53 109,54ZM108,28 110,32 115,34 117,37 115,43 105,42 103,40 103,32ZM135,24 136,31 141,38 142,47 140,53 149,54 151,50 146,47 147,39 144,31 148,29 145,28 142,24ZM136,52 128,47 132,43 129,36 128,40 125,42 124,47 115,46 116,48 114,50 112,48 114,44 122,44 118,43 117,41 121,41 123,34 130,31 117,23 113,23 111,28 106,25 70,24 66,26 64,25 53,27 53,29 60,32 58,36 53,36 57,38 59,37 63,40 63,49 68,51 69,54 67,55 51,50 51,56 56,57 60,55 64,56 66,59 70,59 76,55 99,57 100,55 96,55 94,53 93,47 90,49 82,49 78,46 76,47 77,49 75,51 72,49 70,50 70,48 66,45 66,35 62,32 64,30 71,29 72,31 73,29 77,31 85,30 87,35 85,38 82,36 83,38 84,37 88,39 89,30 92,26 95,27 100,34 100,39 98,42 102,42 106,45 103,49 105,53 102,56 105,59 115,59 117,56 118,48 130,56 134,56ZM51,13 51,17 57,15 144,15 147,18 152,19 153,23 164,33 167,32 171,34 167,45 168,53 165,56 160,56 159,59 153,58 144,62 140,62 167,62 163,61 169,56 170,46 174,40 172,37 179,34 181,35 177,31 175,32 175,28 173,28 170,24 169,27 163,23 161,19 159,20 158,17 153,14 154,13Z')
-     shape('#183b59','M163,244 164,247 196,247 201,245 201,243 192,244 182,242ZM115,240 111,240 111,238 108,236 106,238 101,237 101,241 97,244 96,242 93,244 37,243 31,244 29,247 100,247 106,243 115,243ZM154,235 156,234 157,236 155,237ZM29,231 29,235 40,237 54,236 57,234 62,236 70,235 73,237 94,237 96,235 86,233 79,235 73,231 57,231 48,233 36,233ZM204,232 197,230 173,230 154,233 155,237 152,239 151,238 140,243 131,242 129,239 128,241 130,242 125,244 125,246 150,246 156,243 161,238 162,234 185,233 203,235ZM111,235 120,233 143,234 147,233 148,231 131,229 123,230 121,228 116,228 111,233ZM82,227 84,229 90,229 93,227 108,227ZM226,223 219,222 207,225 200,223 186,224 224,226ZM156,221 161,224 176,223 161,223ZM29,219 128,219 131,217 29,217Z')
    text('600',13,273,345,175,red,900,white,11)
    text('円〜',368,346,119,75,black,900)
  })
@@ -224,7 +234,6 @@ function prices(scale){
    }
    text('500',159,382,256,110,red,900,white,5)
    text('円',420,434,56,51,black,900)
-   shape('#234d6b','M460,419 462,421 489,421 473,418ZM460,412 460,414 491,414 486,412 479,412 477,414 473,411 466,410ZM462,404 463,406 471,405ZM486,401 484,405 489,405ZM481,398 479,403 474,405 482,406 480,401ZM444,392 444,397 448,397 450,399 452,416 444,421 444,424 449,424 454,420 454,399ZM470,391 489,391 485,389 475,389ZM461,384 454,382 457,379 455,377 448,380 444,386 458,389 461,387ZM468,377 468,381 474,380 472,376ZM467,370 471,373 477,372 479,370 490,371 491,376 489,378 489,383 491,382 491,370Z')
  })
  for(const [n,id,title,en,price] of [
    [8,'bowl','牛丼','Beef bowl','1,000'],[10,'sea','海鮮丼','Seafood rice bowl','1,200'],
@@ -287,7 +296,7 @@ export function windFoodSheet(meshes,light,frame,venue,name,width,height,draw,sh
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(xyz.length/3).fill(venue),1))
  g.computeVertexNormals();g.computeBoundingSphere()
- const tex=new T.Texture(),m=light.material(10,tex,[1,1,1])
+ const tex=new T.Texture(),m=follow(light.material(10,tex,[1,1,1]),tex)
  m.addEventListener('dispose',()=>tex.dispose())
  m.fragmentShader=m.fragmentShader.replace('if(any(isnan(result))',`
    result=.42*result+base*vec3(.61,.578,.532)*(.97+.03*power);

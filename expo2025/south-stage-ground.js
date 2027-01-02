@@ -1,7 +1,8 @@
+// 床の色は大阪市の空中写真（赤÷青1.04〜1.07。隣の車路は0.81〜0.88）と360度実写670-1（縁石との比1.22）の両方に合う灰みの茶。
 // 観覧広場の土色の脱色舗装と、歩道との間の芝生。2025年9月と10月頃の写真で見えた範囲だけを、既存の地面の上へ薄く重ねる。
 // 外周は写真に写らないので、既存の舗装へ約1.6mかけて溶かす。歩行面の高さは変えない。
 import * as T from './lib/three.module.min.js'
-import {bridge,gravel,pad,rocky,along,slabs,lawnNorth as north,lawnSouth as south,edgeAt as line,sign} from './south-stage-plan.js'
+import {toWorld,bridge,gravel,pad,rocky,along,slabs,lawnNorth as north,lawnSouth as south,edgeAt as line,sign} from './south-stage-plan.js'
 import {kind,tag} from './south-stage-parts.js'
 const V=(...p)=>new T.Vector3(...p)
 const inner=(p,q)=>{
@@ -13,11 +14,12 @@ const inner=(p,q)=>{
 let seed
 const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)/16777216
 export function plaza(m){
- const tone=tag(kind.pave,0xc4a27a),W=-18.6,E=7.2,N=-9.2,S=5.6,dp=.62,dq=.6
+ const tone=tag(kind.pave,0xaaa6a2),W=-18.6,E=7.2,N=-9.2,S=5.6,dp=.62,dq=.6
  const fade=(p,q)=>{
   const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
   const wave=.35*Math.sin(p*1.3)+.3*Math.sin(q*1.7+p*.4)
-  return ease((p-W+wave)/1.9)*ease((E-p+wave)/1.9)*ease((q-N+wave)/1.7)
+  const [X,Z]=toWorld(p,q),kerb=ease((196.6+.2918*X-Z)/.5) // 車道の縁石の線から先へは出さない
+  return ease((p-W+wave)/1.9)*ease((E-p+wave)/1.9)*ease((q-N+wave)/1.7)*kerb
  }
  const nx=Math.ceil((E-W)/dp),nz=Math.ceil((S-N)/dq),id=[]
  const at=(i,j)=>[W+(E-W)*i/nx,N+(S-N)*j/nz]
@@ -45,10 +47,10 @@ export function lawn(m,f){
  }
  // 細い葉を株ごとに。背の高い株は名称柱より西に寄る。
  const greens=[0x5c7a2f,0x6d8a38,0x48652a,0x86924a,0x7b7a45]
- for(let i=0;i<4200;i++){
+ for(let i=0;i<5600;i++){
   const p=-19+22.2*rand(),q=-.6+9.4*rand()
   if(!inner(p,q)||!inner(p+.1,q)||!inner(p,q-.1)||Math.hypot(p-sign[0],q-sign[1])<.42)continue
-  const tall=p<-16.6?.26+.2*rand():.05+.09*rand()+(rand()<.07?.14:0),g=tag(kind.leaf,greens[Math.floor(rand()*5)])
+  const tall=p<-5.5?.26+.24*rand():.05+.09*rand()+(rand()<.07?.14:0),g=tag(kind.leaf,greens[Math.floor(rand()*5)])
   for(let k=0;k<3;k++){
    const a=rand()*6.283,l=tall*(.6+.6*rand()),w=.0035+.003*rand(),x=p+.05*(rand()-.5),z=q+.05*(rand()-.5),dx=Math.cos(a),dz=Math.sin(a),b=.35*l
    const u=f.point(V(x-dz*w,.012,z+dx*w),g),v=f.point(V(x+dz*w,.012,z-dx*w),g),c=f.point(V(x+dx*b*.35+dz*w*.7,l*.62,z+dz*b*.35-dx*w*.7),g),d=f.point(V(x+dx*b,l,z+dz*b),g)

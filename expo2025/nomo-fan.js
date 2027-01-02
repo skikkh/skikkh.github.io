@@ -1,3 +1,4 @@
+import {record,outline,sheet} from './ext-l-ink.js'
 // 055 北の軒・柱・鏡面。北面と西面の鋼管・膜と同時に組む。
 // 06OC95894E・06OC95990E・06OC96900A、East-058～060、GBRC 202 p35-36。
 import * as T from './lib/three.module.min.js'
@@ -192,52 +193,88 @@ export function nomoFan(meshes,light){
   flood(z<13?486.42-.024*z:487.98-.024*z,5.128,z)
  }
  // East-059の白いアーチ型館名板。左右の見付から位置を逆投影。
- const u0=(w,h,d)=>V(475.26-.695*w-.719*d,h,-13.93+.719*w-.695*d)
+ const u0=(w,h,d)=>V(471.8-.695*w-.719*d,h,-17.15+.719*w-.695*d)
  const layer=document.createElement('canvas')
- layer.width=1024;layer.height=512
- const ctx=layer.getContext('2d')
- ctx.fillStyle='#f9f8f7';ctx.fillRect(0,0,1024,512)
- ctx.textAlign='center';ctx.fillStyle='#393d47'
- ctx.font='28px Arial,sans-serif';ctx.fillText('Panasonic Group Pavilion',512,118)
- // 三和001_02、East-059の読み順と弧を基に半円内の「ノモの国」を描く。
- if(typeof Path2D==='function'){
-  const word=new Path2D(
-    'M174 319 C230 331 261 259 279 188 '+
-    'M340 186 Q377 194 446 189 M330 249 Q402 242 458 251 M391 185 Q380 260 391 289 Q395 329 452 317 '+
-    'M565 215 C545 313 499 312 494 268 C491 220 550 196 596 218 C648 244 618 305 577 314 '+
-    'M676 318 C666 274 657 222 685 190 C715 157 787 163 818 192 C849 219 850 283 831 314 Q819 345 757 343 Q712 344 691 335 ')
-  const inside=new Path2D(
-    'M712 213 Q755 209 795 213 M715 252 L792 252 M749 213 L746 297 M705 300 Q756 295 803 298 M782 269 L790 279')
-  ctx.lineJoin='round';ctx.lineCap='round'
-  for(const [width,ink]of [[26,'#ad828a'],[22,'#d7afb0'],[18,'#cea1a8'],[12,'#ddb8b8'],[5,'#e2bfc3']]){
-   ctx.lineWidth=width;ctx.strokeStyle=ink;ctx.stroke(word)
-   ctx.lineWidth=width*.606;ctx.stroke(inside)
-  }
- }else{
-  ctx.fillStyle='#aa818a';ctx.font='bold 164px "Hiragino Maru Gothic ProN",sans-serif';ctx.fillText('ノモの国',512,327,715)
+ // 上半分が表、下半分が裏。座標は公式152を正面に起こした画像（板の幅1600、天端238、足元998）。
+ layer.width=1024;layer.height=1024
+ const ctx=record(layer)
+ ctx.fillStyle='#f9f8f7';ctx.fillRect(0,0,1024,1024)
+ const word=(text,x,y,w,h,font,color)=>{
+  ctx.font=font;ctx.fillStyle=color;ctx.textAlign='left';ctx.textBaseline='alphabetic'
+  const q=ctx.measureText(text)
+  ctx.save();ctx.translate(x,y);ctx.scale(w/(q.actualBoundingBoxLeft+q.actualBoundingBoxRight),h/(q.actualBoundingBoxAscent+q.actualBoundingBoxDescent))
+  ctx.fillText(text,q.actualBoundingBoxLeft,q.actualBoundingBoxAscent);ctx.restore()
  }
- ctx.fillStyle='#323740';ctx.font='bold 47px Arial,sans-serif';ctx.fillText('The Land of NOMO',512,450)
+ ctx.save();ctx.scale(1024/1600,512/760);ctx.translate(0,-238)
+ word('Panasonic Group Pavilion',566,390,488,41,'400 60px "Helvetica Neue",Arial,sans-serif','#2a469f')
+ // 「The Land of NOMO」は太さのそろった丸い線の書体（公式152）。大文字の高さ1、線の太さ約1/6の骨組みで描く。
+ {
+  const K={T:[.74,'M0 0H.74M.37 0V1'],h:[.58,'M0 0V1M0 .62Q.05 .32 .3 .32Q.58 .32 .58 .62V1'],e:[.64,'M.02 .66H.62Q.6 .32 .32 .32Q0 .34 0 .66Q0 1 .34 1Q.52 1 .6 .87'],
+   L:[.54,'M0 0V1H.54'],a:[.54,'M.05 .42Q.14 .32 .3 .32Q.54 .32 .54 .56V1M.54 .62H.26Q0 .63 0 .81Q0 1 .24 1Q.46 1 .54 .82'],n:[.56,'M0 .32V1M0 .62Q.05 .32 .3 .32Q.56 .32 .56 .62V1'],
+   d:[.64,'M.64 0V1M.64 .66A.32 .34 0 1 0 0 .66A.32 .34 0 1 0 .64 .66'],o:[.68,'M.68 .66A.34 .34 0 1 0 0 .66A.34 .34 0 1 0 .68 .66'],f:[.38,'M.38 0Q.16 -.04 .16 .24V1M0 .34H.36'],
+   N:[.7,'M0 1V0L.7 1V0'],O:[.96,'M.96 .5A.48 .5 0 1 0 0 .5A.48 .5 0 1 0 .96 .5'],M:[.84,'M0 1V0L.42 .6L.84 0V1']}
+  const gap=.26,line=[...'The Land of NOMO'];let x=0;const put=[]
+  for(const c of line){if(c===' '){x+=.26;continue}put.push([x,K[c][1]]);x+=K[c][0]+gap}
+  const wide=685-5,k=wide/(x-gap)
+  ctx.save();ctx.translate(471.5,855);ctx.strokeStyle='#2443a4';ctx.lineWidth=8.4;ctx.lineCap='round';ctx.lineJoin='round'
+  for(const [at,path]of put)outline(ctx,path,'#2443a4',{wide:8.4,map:(x,y)=>[k*.94*x+at*k,52*y]})
+  ctx.restore()
+ }
+ // 「ノモの国」は細い線で編んだ帯。[横,縦,幅の半分]で、幅の符号が変わる所が帯のねじれ。
+ const wire='#5d5d66',ribbon=list=>{
+  const P=[]
+  for(let i=0;i+1<list.length;i++){
+   const [p0,p1,p2,p3]=[list[Math.max(0,i-1)],list[i],list[i+1],list[Math.min(list.length-1,i+2)]]
+   for(let k=0;k<12;k++){const t=k/12;P.push(p1.map((v,j)=>.5*(2*v+(p2[j]-p0[j])*t+(2*p0[j]-5*v+4*p2[j]-p3[j])*t*t+(3*v-p0[j]-3*p2[j]+p3[j])*t*t*t)))}
+  }
+  P.push(list[list.length-1])
+  const E=P.map(([x,y,w],i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [x,y,-(b[1]-a[1])/l*w,(b[0]-a[0])/l*w]})
+  // 帯の中は塗らず、縦に並ぶ10本の線だけ。金属の線なので、写り込みの赤や青（写真ごとに違う）は素材の色にしない。
+  for(let k=0;k<10;k++){
+   const s=Math.cos(k*Math.PI/9);ctx.strokeStyle=wire;ctx.lineWidth=k%9?1.5:2;ctx.beginPath()
+   for(const [x,y,u,v]of E)ctx.lineTo(x+u*s,y+v*s)
+   ctx.stroke()
+  }
+  for(const [e,n]of [[E[0],E[1]],[E[E.length-1],E[E.length-2]]]){
+   const r=Math.hypot(e[2],e[3]),g=Math.atan2(e[1]-n[1],e[0]-n[0]);if(r<4)continue
+   ctx.strokeStyle=wire
+   for(let k=0;k<5;k++){const q=Math.cos(k*Math.PI/9)*r;ctx.lineWidth=k?1.5:2;ctx.beginPath();ctx.ellipse(e[0],e[1],q*.8,q,g,-Math.PI/2,Math.PI/2);ctx.stroke()}
+  }
+ }
+ ribbon([[464,538,34],[452,585,40],[432,640,38],[408,690,27],[384,722,9],[368,733,0],[345,741,-12],[318,746,-21],[290,749,-22]])
+ ribbon([[576,532,24],[612,531,25],[650,533,16],[692,535,0],[728,533,-11],[768,531,-15]])
+ ribbon([[622,568,37],[626,615,43],[638,665,38],[655,700,22],[674,716,5],[684,723,0],[704,735,-13],[730,744,-22],[760,748,-23]])
+ ribbon([[566,626,14],[596,626,14],[640,626,0],[680,625,-13],[722,623,-22],[758,622,-24]])
+ ribbon([[946,692,18],[954,655,22],[944,616,23],[920,592,17],[888,585,9],[862,599,3],[848,624,0],[845,650,-4],[856,672,-11],[874,679,-14],[896,672,-17]])
+ ribbon([[1079,572,20],[1063,615,28],[1059,660,29],[1070,700,18],[1090,727,4],[1099,735,0],[1120,750,-14],[1165,759,-21],[1226,756,-20]])
+ ribbon([[1132,518,19],[1172,511,19],[1212,514,16],[1242,526,8],[1266,542,0],[1284,570,-16],[1296,615,-29],[1296,660,-30],[1286,700,-22]])
+ // 国の中は横長の輪3つと小さな丸。どれも縦の線で編み、輪どうしは線がすぼまってつながる。
+ const lens=(x,y,a,b,t)=>{ctx.save();ctx.translate(x,y);ctx.rotate(t);ctx.strokeStyle=wire
+  for(let k=0;k<=4;k++){const q=a*(k?Math.cos(k*Math.PI/8):1);ctx.lineWidth=k?1.5:2;ctx.beginPath();ctx.ellipse(0,0,Math.max(.01,q),b,0,0,Math.PI*2);ctx.stroke()}ctx.restore()}
+ lens(1185,588,52,20,-.2);lens(1161,635,27,20,0);lens(1173,686,55,21,-.06);lens(1228,642,15,16,0)
+ for(const [y,k]of [[611,1],[659,-1]]){ctx.strokeStyle=wire;ctx.lineWidth=1.5;for(let e=-3;e<4;e++){ctx.beginPath();ctx.moveTo(1165+e*7,y-7*k);ctx.lineTo(1164+e*1.5,y);ctx.lineTo(1163+e*6,y+7*k);ctx.stroke()}}
+ ctx.restore()
+ // 裏は公式151。中ほどより少し上に1行だけ。
+ word('Panasonic Group',354,735,317,26,'400 60px "Helvetica Neue",Arial,sans-serif','#2a469f')
  const letters=new T.CanvasTexture(layer);letters.anisotropy=4
- const center=emit(u0(0,0,.098),0xffffff,9.5,1),back=emit(u0(0,0,-.098),0xeae9ed,0)
+ // 輪郭は半円ではなく肩の張った形（公式152の左右の縁から、指数2.8）。
+ const lip=i=>{const a=i*Math.PI/40,k=v=>Math.sign(v)*Math.abs(v)**(2/2.8);return [1.47*k(Math.cos(a)),i%40?1.4*k(Math.sin(a)):0]}
+ const rim=(i,s)=>{const [x,h]=lip(i);return emit(u0(x,h,.098*s),s>0?0xffffff:0xeae9ed,9.5+s*x/2.944,(s>0?.5:1)-h/2.8)}
+ const center=emit(u0(0,0,.098),0xffffff,9.5,.5),back=emit(u0(0,0,-.098),0xeae9ed,9.5,1)
  for(let i=0;i<=40;i++){
-  const arc=i*Math.PI/40,x=1.47*Math.cos(arc),h=1.47*Math.sin(arc)
-  const front=emit(u0(x,h,.098),0xffffff,9+.5+x/2.94,1-h/1.47)
-  const rear=emit(u0(x,h,-.098),0xeae9ed,0)
+  const [x,h]=lip(i),front=rim(i,1),rear=rim(i,-1)
   if(i>0){
    J.push(center,front-2,front,back,rear,rear-2)
    const a=V().fromArray(P,(front-2)*3),b=V().fromArray(P,(rear-2)*3)
    quad(a,b,u0(x,h,-.098),u0(x,h,.098),0xd8d5d4)
-   if(i!==40){
-    emit(u0(x,h,.098),0xffffff,9+.5+x/2.94,1-h/1.47)
-    emit(u0(x,h,-.098),0xeae9ed,0)
-   }
+   if(i!==40){rim(i,1);rim(i,-1)}
   }
  }
  // 公式 East-061 154-0、三和 pana_004。東から左がP、庇の白い折板に独立した青い文字。
  const type=document.createElement('canvas')
  type.width=1024;type.height=152
- const pen=type.getContext('2d')
- pen.fillStyle='#fff';pen.font='900 181px "Arial Black",Arial,sans-serif'
+ const pen=record(type)
+ pen.fillStyle='rgb(12,64,174)';pen.font='900 181px "Arial Black",Arial,sans-serif'
  pen.textAlign='center';pen.fillText('Panasonic',512,142,1000)
  const eastText=new T.CanvasTexture(type);eastText.anisotropy=4
  function fascia(s,y){return V(504.06-.529*s+.027,y,-8.70-.849*s-.017)}
@@ -269,7 +306,7 @@ export function nomoFan(meshes,light){
     base=vec3(.047,.251,.682);
    }else if(U.x>8.5){
     base=texture2D(northSign,vec2(U.x-9.,1.-U.y)).rgb;
-    float line=smoothstep(.244,.285,U.y)*(1.-smoothstep(.718,.754,U.y));
+    float line=smoothstep(.122,.1425,U.y)*(1.-smoothstep(.359,.377,U.y));
     northWord=line*clamp((.97255-base.g)*2.72,0.,1.);
    }else if(U.x>4.5&&U.x<8.5){
     base=vec3(.813);
@@ -316,6 +353,9 @@ export function nomoFan(meshes,light){
  const part=new T.Mesh(geo,mat)
  mat.addEventListener('dispose',()=>{letters.dispose();eastText.dispose()})
  part.name='添付1 北のアーチ';part.userData.group=46
+ // 夜は文字の面が白い（b15、b17）。
+ sheet(part,type,light,{uv:(u,v)=>u>10.5?[u-11,v]:null,tail:'result+=max(night,after)*vec3(1.75,2.02,2.45);',name:'添付1 東の庇のPanasonicの字'})
+ sheet(part,layer,light,{uv:(u,v)=>u>8.4&&u<10.5?[u-9,1-v]:null,tail:'result+=max(night,after)*vec3(.3,.75,.84);',name:'添付1 館名板の字'})
  // 奥の庇と裏側に回り込んだ旧版の色を除く。
  for(const src of [m,b]){
   const mat=src.material,mark='fixtures=facadeLight(P,n,view,base,sampleGrit);'

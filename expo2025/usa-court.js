@@ -1,3 +1,4 @@
+import {within} from './ext-l-ink.js'
 import * as T from './lib/three.module.min.js'
 import {air} from './light.js'
 import {wall,edge,cs,sn,deck,door,sill,depth,lanes,signs,outside,backSeats,sideSeats} from './usa-path.js'
@@ -487,7 +488,6 @@ function restaurant(p,glass,shade){
   beam([2.26,1.06,.62],[2.26,1.22,.54],.022,steel,11)
   quad([2.099,1.129,.621],[2.42,1.129,.621],[2.42,1.271,.464],[2.099,1.271,.464],black)
   box(2.563,1.11,.67,.132,.218,.017,0xde9838)
-  for(let i=0;i<7;i++)box(2.571,1.184-.022*i,.681,.082-i%3*.009,.005,.006,0x735132)
   box(2.27,.982,.71,1.10,.048,.68,white)
   for(const x of [1.868,1.90,1.932,1.964])box(x,1.044,.58,.024,.079,.21,blue)
   // tb9 のガラス側の縦二列の案内。
@@ -658,7 +658,8 @@ export function arcade(root,light,mobile,rise){
   const signAt=new T.Vector3(...wall(-1,-8.88,1.39,0))
   let leaves,sign
   function build(){
-    uniforms.guide11.value=usaPrint()
+    const printing=uniforms.guide11.value=usaPrint()
+    within(mat,'guide11',printing.image);within(clear,'guide11',printing.image)
     const gardenPart=parts(group,mat,'庭と床の照明',(x,y,z)=>[x,y,z])
     garden(gardenPart,rise,mobile)
     leaves=gardenPart.end()
@@ -685,7 +686,7 @@ export function arcade(root,light,mobile,rise){
     if(nearby&&!sign){
       const detail=tactilePrint()
       const printed=new T.ShaderMaterial({uniforms:{...uniforms,guide11:{value:detail}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
-      printed.addEventListener('dispose',()=>detail.dispose())
+      printed.addEventListener('dispose',()=>detail.dispose());within(printed,'guide11',detail.image)
       const plate=parts(group,printed,'入口の触知案内図',(u,y,v)=>wall(-1,u,y,v))
       plate.quad([-9.39,1.087,-.091],[-8.37,1.087,-.091],[-8.37,1.693,-.091],[-9.39,1.693,-.091],white,6)
       sign=plate.end()

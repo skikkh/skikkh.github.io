@@ -26,7 +26,8 @@ export function rinnLight(meshes,light,art=false){
   const sculpture=gold(light)
   for(const j of skip)I[j+1]=I[j+2]=I[j]
   index.needsUpdate=true
-  meshes.push(sculpture)
+  // 柱と帯と投光器は、館内の読み込みを待たずに最初から出す。
+  meshes.push(sculpture,garden(light))
   return
  }
  const g=new T.BufferGeometry()
@@ -38,5 +39,5 @@ export function rinnLight(meshes,light,art=false){
  for(const j of skip)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true
  finishOak(src)
- src.add(m,garden(light))
+ src.add(m)
 }

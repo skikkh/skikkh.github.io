@@ -1,7 +1,9 @@
+import {record,follow} from './ext-l-ink.js'
 // 大屋根リングの4つの車両横断部。測量の半径 r は内→外、u は柱番号の増加方向。
 // 柱と機器のどちらも継ぎ目の両側で間隔が変わる。50番は7.2mスパンの場所も異なる。
 import * as T from './lib/three.module.min.js'
 import {approaches,accessMaterials,laneGateViews} from './service-lanes.js'
+import {gateUnit,ribGeometry,stripes,FACE,ARM} from './ext-common-q-gate-unit.js'
 const sections=[
   [8,'南西',-.9881426,-.1535392,[306.88,311.78,315.38,322.55,326.10,333.30,336.88],
    [2.68,2.79,2.91,3.14,3.26,3.49,3.60],[2.68,2.79,2.91,3.14,3.26,3.49,3.60],
@@ -36,6 +38,7 @@ export const taxiStop={code:'TAXI',mode:'walk',index:-1,name:'タクシー乗降
   alias:'西口 交通広場 車両専用路 タクシー専用路 たくしー 乗り場 降り場',p:tx,t:tt,mark:tt,street:[tx,tt],fov:58}
 // 地図の門扉比較は遮断棒の実演と独立。通常の歩行・時刻更新では切り替えない。
 for(const [id,code,r,a,b,,,states] of laneGateViews){
+  if(states.length===1)continue // 開閉の資料が無い門は、比べる地点を作らない
   const [,,c,s]=sections.find(row=>row[0]===id)
   const outer=r>320
   const [x,u,v]=code==='GATE8IN'?[309,-5.85,-.395]:code==='GATE74IN'?[306,-5.85,-.99]:
@@ -63,7 +66,7 @@ const yellow=0xf4bf25,black=0x17191d,metal=0x90959a,steel=0x686c70,white=0xf0f0e
 function labels(){
   const page=document.createElement('canvas')
   page.width=512;page.height=512
-  const g=page.getContext('2d'),red='#dc3733'
+  const g=record(page),red='#dc3733'
   g.fillStyle='#fdfbf8';g.fillRect(0,0,512,512)
   function path(d,c='#181e25',a=8){
     g.strokeStyle=c;g.lineWidth=a;g.lineJoin='round';g.lineCap='round';g.stroke(new Path2D(d))
@@ -88,6 +91,12 @@ function labels(){
 // 横桿と支持桿の継手を基準に、反対側の柱に届く向きを選ぶ。数値は全長 m。
 const standard=[[3.78,0],[4.40,0],[2.90,3.38],[3.34,0],[2.90,3.32],[3.29,2.88],[0,3.16]]
 const east=[[3.68,0],[4.43,3.27],[3.27,2.89],[0,3.25],[3.25,2.88],[0,3.10],[0,3.20]]
+// 踏切の両脇の床に貼られた白い破線。公式VR 567・568番（8番柱）と521・522番（74番柱）を真上に直して1片ずつ測った値。
+// [リングの中心からの半径, 横位置, 長さ]。柱や鋼材の陰になる所と、22番・50番柱の踏切は写っていないので描かない。
+const floorTape={
+  8:[[313.39,-5.37,0.36],[315.25,-5.44,0.39],[316.23,-5.53,0.35],[318.05,-5.61,0.42],[318.96,-5.6,0.43],[320.23,-5.58,0.57],[321.61,-5.66,0.67],[324.25,-5.62,0.36],[326.58,-5.79,0.59],[328.1,-5.83,0.61],[329.09,-5.88,0.68],[330.11,-5.94,0.67],[331.25,-5.96,0.38],[332.18,-5.96,0.49],[333.2,-6.05,0.58],[335.15,-6.06,0.32],[339.62,-6.34,0.21],[307.66,4.83,0.21],[308.51,4.89,0.32],[309.4,4.93,0.33],[311.04,4.98,0.33],[313.22,5.2,0.32],[315.87,5.29,0.49],[316.88,5.33,0.12],[317.51,5.34,0.39],[318.76,5.37,0.53],[320.28,5.4,0.7],[321.86,5.49,0.26],[322.98,5.46,0.2],[324.48,5.44,0.28],[326.22,5.57,0.4],[327.09,5.55,0.28],[327.94,5.57,0.32],[328.74,5.57,0.36],[329.65,5.61,0.39],[330.55,5.66,0.41],[331.57,5.7,0.44],[332.62,5.73,0.35],[335.12,6.02,0.3],[337.2,6.1,0.42]],
+  74:[[309.31,-5.96,0.18],[309.6,-5.95,0.15],[309.8,-5.95,0.13],[309.98,-5.96,0.14],[310.22,-5.97,0.12],[310.41,-5.99,0.14],[310.6,-5.99,0.17],[310.83,-5.99,0.17],[311.14,-5.99,0.13],[315.68,-6.11,0.09],[315.91,-6.09,0.06],[316.1,-6.1,0.07],[316.36,-6.11,0.05],[316.88,-6.17,0.07],[317.66,-6.24,0.04],[317.83,-6.24,0.11],[318.1,-6.24,0.04],[318.31,-6.24,0.16],[318.56,-6.26,0.08],[318.75,-6.26,0.05],[319.03,-6.27,0.06],[319.48,-6.26,0.07],[319.75,-6.27,0.07],[319.97,-6.28,0.15],[320.19,-6.31,0.08],[320.47,-6.32,0.05],[320.81,-6.33,0.11],[321.2,-6.35,0.12],[321.6,-6.41,0.06],[321.83,-6.42,0.08],[322.17,-6.45,0.08],[323.07,-6.37,0.09],[323.3,-6.36,0.09],[323.47,-6.35,0.09],[323.72,-6.33,0.16],[325.05,-6.31,0.13],[325.83,-6.72,0.1],[326.64,-6.74,0.08],[327.03,-6.75,0.08],[327.21,-6.75,0.06],[327.41,-6.77,0.05],[327.58,-6.79,0.06],[327.77,-6.82,0.1],[328.02,-6.83,0.08],[328.27,-6.86,0.05],[328.5,-6.88,0.11],[328.93,-6.91,0.05],[329.27,-6.94,0.06],[329.64,-6.96,0.12],[329.92,-6.95,0.07],[330.19,-6.97,0.08],[330.68,-7,0.04],[330.76,-7,0.03],[331,-6.98,0.06],[331.24,-7,0.11],[331.55,-7,0.12],[331.87,-7,0.05],[332.12,-6.99,0.1],[332.29,-6.98,0.05],[332.45,-6.96,0.13],[332.61,-6.96,0.08],[332.78,-6.97,0.05],[332.92,-6.99,0.05],[335.82,-6.97,0.12],[309.96,6.17,0.14],[310.24,6.18,0.09],[310.51,6.2,0.11],[310.73,6.22,0.05],[311.27,6.27,0.09],[315.51,6.44,0.13],[315.77,6.42,0.07],[316.11,6.39,0.07],[316.53,6.42,0.08],[316.81,6.41,0.07],[317.05,6.44,0.07],[317.82,6.48,0.06],[318.03,6.49,0.06],[318.17,6.5,0.09],[318.45,6.51,0.06],[318.66,6.52,0.1],[318.88,6.52,0.05],[319.13,6.53,0.09],[319.35,6.54,0.06],[319.63,6.56,0.1],[319.93,6.58,0.08],[320.17,6.59,0.07],[320.47,6.6,0.05],[320.66,6.61,0.08],[320.88,6.62,0.07],[321.02,6.63,0.09],[321.32,6.64,0.07],[321.59,6.66,0.12],[321.89,6.67,0.11],[322.8,6.67,0.13],[323.2,6.62,0.14],[323.39,6.64,0.12],[326.95,6.67,0.11],[327.25,6.67,0.1],[327.75,6.65,0.04],[327.95,6.65,0.07],[328.18,6.65,0.09],[328.42,6.63,0.1],[328.7,6.65,0.08],[328.99,6.66,0.07],[329.32,6.67,0.11],[329.64,6.71,0.05],[329.95,6.71,0.13],[330.31,6.72,0.1],[330.59,6.74,0.05],[330.91,6.72,0.12],[331.22,6.71,0.09],[331.5,6.7,0.09],[332.1,6.72,0.07],[332.28,6.71,0.05],[332.51,6.72,0.07],[332.76,6.73,0.06],[333.84,6.73,0.09],[334.79,6.72,0.09],[335.86,6.79,0.1]]
+}
 const forward=new T.Vector3(0,1,0)
 function assembly(scene,shared,row){
   const [id,name,c,s,radii]=row
@@ -110,66 +119,53 @@ function assembly(scene,shared,row){
   }
   function box(x,y,z,dx,dy,dz,k){part('base',x,y,z,dx,dy,dz,k)}
   function tube(r,y,u,d,h,k,kind='post'){part(kind,r,y,u,d,h,d,k)}
-  function casing(x,u,d,sign){
-    // 機器の背面は柱と反対側、赤枠の警告と接触禁止は別の面。
-    box(x,.611,u,.355,.975,.458,steel)
-    box(x,1.1,u,.36,.024,.462,metal)
-    box(x,1.166,u,.247,.118,.29,0x4c5257)
-    box(x,1.236,u,.209,.026,.274,0x32383d)
-    box(x,1.104,u-d*.222,.126,.125,.103,black)
-    const z=u+d*.232
-    box(x,.621,z,.337,.927,.012,0x54595c)
-    for(let l=0;l<10;l++)box(x-.081*sign,.879+l*.018,z+d*.012,.087,.008,.013,0x343b40)
-    box(x+.133*sign,.546,z+d*.013,.012,.063,.015,metal)
-    part('stop',x,.617,z+d*.008,.192,.301,1,0xffffff,d>0?0:Math.PI)
-    part('hand',x+.179*sign,.945,u,.15,.202,1,0xffffff,sign*Math.PI/2)
-  }
+  shared.rib||=ribGeometry()
   for(let j=0;j<2;j++){
     const d=j*2-1
     for(let i=0;i<radii.length;i++){
       const r=radii[i],a=row[j+5][i],u=d*(a+row[j+7][i])
       const [left,right]=columns[i],both=!!(left&&right),w=both?1.38:1.09
       slabs.push([r,u,w*.5,.545])
-      box(r,.064,u,w,.128,1.09,0xb9b7ae)
-      box(r,.125,u,w-.02,.018,1.068,0xc4c3b8)
-      const lamp=r+(both?0:left?.325:-.325)
-      tube(lamp,.189,u+.213*d,.19,.096,0x565e63)
-      tube(lamp,1.197,u+.213*d,.051,2.026,0x747b80)
-      tube(lamp,.3,u+.213*d,.091,.15,metal)
-      for(const k of [-1,1])for(const l of [-1,1])tube(lamp+k*.068,.164,u+.213*d+l*.068,.022,.058,0x757475)
-      box(lamp,2.159,u+.213*d,.201,.161,.209,steel)
-      tube(lamp,2.30,u+.213*d,.149,.123,white)
-      tube(lamp,2.366,u+.213*d,.153,.016,black)
-      tube(lamp,2.425,u+.213*d,.132,.114,0xaa2118,'lamp')
-      tube(lamp,2.485,u+.213*d,.104,.013,0x791810,'lamp')
+      gateUnit({box,part},{id,i,j,r,u,left,right})
       for(const e of [-1,1]){
         const length=e===-1?left:right
         if(!length)continue
         const x=r+(both?.328*e:0)
-        casing(x,u,d,e)
+        // z は通行の判定に使う前からの位置、w は実写に合わせた見た目の位置
         const z=u-d*.291
-        bars.push({x,z,e,length,y:1.114,paired:!!columns[i+e]?.[e>0?0:1]})
+        bars.push({x,z,w:u-d*(FACE+ARM),e,length,y:1.114,paired:!!columns[i+e]?.[e>0?0:1]})
       }
       // 二本一組の反射ポールは梁間の歩道でなく、危険域の柱の脇。
       const end=id===50||id===74
       const pr=(id===50?[308.16,311.76,318.96,322.56,329.75,333.35,336.95]:
         [308.16,311.76,315.36,322.55,326.15,333.35,336.95])[i]+(end?(j===0?-.03:.03)*(id===50?1:-1):id===8?.03:-.03)
       for(const dx of [-.169,.169]){
-        const x=pr+dx,z=d*(a-.691)
-        posts.push([x,z])
-        tube(x,.015,z,.115,.03,steel)
-        tube(x,.312,z,.074,.598,0xb8bab9)
-        for(let t=0;t<3;t++)tube(x,.417+.074*t,z,.076,.032,0xf6f6f1)
-        tube(x,.611,z,.074,.013,white)
+        posts.push([pr+dx,d*(a-.691)])   // 通行の判定に使う前からの位置
+        // 見た目の位置と寸法は、4つの踏切の公式VR 7枚を柱の根元で合わせて測った値。柱の並びから車路側へ.925、間隔.40、高さ.665
+        const x=pr+Math.sign(dx)*.2,z=d*(a-.925)
+        tube(x,.0175,z,.095,.035,steel)
+        tube(x,.346,z,.083,.622,0xb8bab9)
+        for(let t=0;t<3;t++)tube(x,.38+.103*t,z,.0846,.055,0xf6f6f1)
+        tube(x,.661,z,.074,.008,white)
       }
     }
   }
+  for(const [r,u,w] of floorTape[id]||[])box(r,.004,u,w,.016,id===8?.085:.07,0xe9e8e2)
   // 2025年の走査と RL-mid09/10・112/113・140/141。左・右の網が実写で見える区間。
   // 半径始点・終点、始点での横位置、勾配。車路を横切る固定柵にはしない。
   const ends=id===8?[[340.68,343.10,-3.55,.48],[340.68,343.10,3.91,.66]]:
     id===22?[[340.13,344,-3.40,-.316],[340.17,343.15,2.83,-.316]]:
     id===74?[[340.60,343.20,-3.18,-.50],[340.60,343.30,2.60,.56]]:[]
   const fence=approaches(group,shared,id,c,s,part,ends)
+  // 50番外側の網の手前に並ぶ低い長椅子5台（RL-out22）。長さ1.5m、奥行0.4m、高さ0.42m。
+  // 色は会場の木の長椅子の手本（担当P、屋外の日なた）に合わせる。この5台だけの色の資料は1種類しか無い。
+  if(id===50)for(let i=0;i<5;i++){
+    const r=347.9+1.54*i,u=-2.61+(r-344)*.13-.42,yaw=-Math.atan(.13),h=shared.ground(r*c-u*s,r*s+u*c)
+    const at=(a,b)=>[r+a*Math.cos(yaw)+b*Math.sin(yaw),u-a*Math.sin(yaw)+b*Math.cos(yaw)]
+    part('base',r,h+.4,u,1.5,.045,.4,0xcaafae,yaw)
+    for(const a of [-.7,.7])for(const b of [-.165,.165]){const [x,z]=at(a,b);part('base',x,h+.19,z,.055,.38,.05,0x212125,yaw)}
+    for(const b of [-.17,.17]){const [x,z]=at(0,b);part('base',x,h+.355,z,1.4,.05,.03,0x212125,yaw)}
+  }
   // 規制中のみ棒先と両側の網端の内側を車路として扱う。74番内側は既存の網を使用。
   const edges=id===50?[
     [bars[0],302.23,-4.28-.285*2.23],[bars[10],302.68,1.83-.285*2.68],
@@ -197,7 +193,7 @@ function assembly(scene,shared,row){
     parts.forEach(([mat,k],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,k)})
   }
   // 可動部分を1描画にまとめ、静止時の行列アップロードを行わない。
-  const motion=instances(shared.post,shared.coat,22*bars.length,'折り曲げ式遮断棒')
+  const motion=instances(shared.post,shared.coat,26*bars.length,'折り曲げ式遮断棒')
   const cache=new Map()
   let index=0,setup=true,old=-1
   motion.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -221,26 +217,23 @@ function assembly(scene,shared,row){
     index=0
     const sn=Math.sin(q),cs=Math.cos(q)
     for(const b of bars){
-      const {x,y,z,e,length}=b
+      const {y,e,length}=b,x=b.x-.015*e,z=b.w
       const L=1.246,ux=e*sn,uy=cs,mx=x+L*ux,my=y+L*uy
-      const tip=length-L
-      b.tipX=mx+e*tip;b.tipY=my
-      rod(x,y,z-.073,x,y,z+.073,.117,black)
-      rod(x,y,z,x+.35*ux,y+.35*uy,z,.075,black)
-      rod(x+.35*ux,y+.35*uy,z,x+.745*ux,y+.745*uy,z,.095,yellow)
-      rod(x+.745*ux,y+.745*uy,z,x+1.134*ux,y+1.134*uy,z,.094,black)
-      rod(x+1.134*ux,y+1.134*uy,z,mx,my,z,.079,metal)
-      rod(mx,my,z-.055,mx,my,z+.055,.093,0x323335)
+      const tip=length-L+.015
+      b.tipX=b.x+L*ux+e*(length-L);b.tipY=my
+      const up=(a,c,w,k)=>rod(x+a*ux,y+a*uy,z,x+c*ux,y+c*uy,z,w,k)
+      up(0,.51,.074,black)
+      up(.51,.535,.096,black)
+      up(.535,.845,.093,yellow)
+      up(.845,1.13,.088,black)
+      up(1.13,L,.076,black)
+      rod(mx,my,z-.05,mx,my,z+.05,.088,black)
       // 折れた先の横桿を水平に保つ短いレバーと細い連結索
-      const ex=mx-.216*e,ey=my+.113
-      rod(mx,my,z,ex,ey,z,.041,yellow)
-      rod(ex,ey,z,x-.216*e,y+.113,z,.008,0x81807c)
-      rod(x-.216*e,y+.113,z,x,y,z,.031,metal)
-      const step=(tip-.05)/Math.max(4,Math.round((tip-.05)/.346))
-      for(let j=0;j<Math.round((tip-.05)/step);j++){
-        rod(mx+e*j*step,my,z,mx+e*(j+1)*step,my,z,.089,j%2?yellow:black)
-      }
-      rod(mx+e*(tip-.05),my,z,b.tipX,my,z,.098,black)
+      const ex=mx-.19*e,ey=my+.1
+      rod(mx+.03*e,my+.03,z,ex,ey,z,.05,yellow)
+      rod(ex,ey,z,x-.13*e,y+.02,z,.008,0x81807c)
+      rod(x-.13*e,y+.02,z,x-.13*e,y-.06,z,.022,metal)
+      for(const [a,c,k] of stripes(tip))rod(mx+e*a,my,z,mx+e*c,my,z,k&&c-a<.1?.096:.089,k?yellow:black)
     }
     motion.count=index;motion.instanceMatrix.needsUpdate=true
     if(setup)motion.boundingSphere=new T.Sphere(new T.Vector3(322,1.51,0),21)
@@ -434,6 +427,7 @@ export function ringCrossings(scene,light,ground){
   }
   const shared={light,access,ground,gateViews:new Map(),post,lamp:post,base:new T.BoxGeometry(),hand:plate(0),stop:plate(1),
     coat:light.material(9,null,[1,1,1]),print:light.material(10,labels(),[1,1,1])}
+  follow(shared.print,shared.print.uniforms.tex.value)
   const systems=sections.map(row=>assembly(scene,shared,row))
   systems.push(southWestIslandCrossing(scene,shared))
   return {

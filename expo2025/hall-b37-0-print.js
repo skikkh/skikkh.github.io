@@ -1,5 +1,7 @@
 // EARTH TABLE の文字と表示面。会期中の写真で読めた文字だけを組み、読めない文は行の濃淡に留める。
 // 写真・人物・商品の絵は写さない。切文字は黒地に白で描き、材質側で色と光を与える。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 const W=2048,H=1536
@@ -15,14 +17,14 @@ function words(g,s,x,y,size,to,color,font=latin,weight=500,align=0){
 const fill=(g,c,x,y,w,h,r=0)=>{g.fillStyle=c;if(!r){g.fillRect(x,y,w,h);return}g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
 const disc=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,2*PI);g.fillStyle=c;g.fill()}
 // 読めない文の行。文字の形は作らない。
-function rows(g,x,y,w,n,step,h,c){for(let i=0;i<n;i++)fill(g,c,x,y+i*step,w*(i===n-1?.62:1-.05*(i%3)),h)}
+function rows(g,x,y,w,n,step,h,c){/* 読めない行。文字に見せかけないため描かない（未確認） */}
 function shade(g,x,y,w,h,list,down=true){const s=g.createLinearGradient(x,y,down?x:x+w,down?y+h:y);list.forEach(([a,c])=>s.addColorStop(a,c));g.fillStyle=s;g.fillRect(x,y,w,h)}
 // 竹下製菓の丸い印。輪の中の「竹」を太い直線で組む。
 function mark(g,x,y,r,c){
- g.save();g.translate(x,y);g.scale(r,r);g.strokeStyle=c;g.lineCap='butt';g.lineWidth=.2
+ g.save();g.inkShapes=1;g.translate(x,y);g.scale(r,r);g.strokeStyle=c;g.lineCap='butt';g.lineWidth=.2
  g.beginPath();g.arc(0,0,.9,0,2*PI);g.stroke();g.lineWidth=.17
  for(const [a,b,e,f] of [[.06,-.88,.06,-.38],[-.66,-.33,.14,-.33],[.14,-.33,.74,-.33],[-.64,-.33,-.64,.24],[-.27,-.33,-.27,.80],[.06,-.28,.06,.28],[.42,-.33,.42,.76]]){g.beginPath();g.moveTo(a,b);g.lineTo(e,f);g.stroke()}
- g.restore()
+ g.inkShapes=0;g.restore()
 }
 const cells={
  fields:[700,190,(g,w,h)=>{words(g,'f',10,h*.53,190,58,'#fff',didone,700);words(g,'fields',112,h*.53,190,w-124,'#fff',didone,700)}],
@@ -86,7 +88,7 @@ const small={gf:.62,noren:.6,value:.85,parfait:.82,sticks:.82,churros:.82,menu:.
 const size=([key,[w,h]])=>[w,h].map(x=>Math.round(x*(small[key]||1)))
 export function prints(mobile){
  const q=mobile?.5:1,canvas=document.createElement('canvas');canvas.width=W*q;canvas.height=H*q
- const g=canvas.getContext('2d');g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,W,H)
+ const g=pen(canvas.getContext('2d'),letters);g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,W,H)
  // 空いた矩形の一覧へ、背の高い順に、上・左から詰める。
  const at={};let foot=0,free=[[0,0,W,H]]
  for(const [key,[w0,h0,draw]] of Object.entries(cells).sort((a,b)=>size(b)[1]-size(a)[1]||size(b)[0]-size(a)[0])){

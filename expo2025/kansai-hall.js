@@ -1007,6 +1007,12 @@ function material(light,image,clear=false){
    c*=1.-.12*smoothstep(.36,.5,max(grid.x,grid.y))*(1.-smoothstep(.12,.42,max(fwidth(uv.x*5120.),fwidth(h*300.))));
    result=c*1.06;
   }else if(k==4.){
+   // 天幕は館内から見る面。外から屋根を見る時は描かず、外装の白い膜を見せる。
+   if(q.y>5.12){
+    float side=floor((a+.5235988)/1.0471976)*1.0471976;
+    vec2 away=vec2(sin(side),cos(side)),eye=vec2(dot(o+view.xz,vec2(.6857384,.7278481)),dot(o+view.xz,vec2(-.7278481,.6857384)));
+    if(P.y+view.y>11.89-.3636*dot(eye,away))discard;
+   }
    // 膜は昼の光を通し、夜は室内の灯りだけを返す。縫い目は屋根伏図の割付。
    float pitch=2.7135,sector=floor((a+.5235988)/1.0471976)*1.0471976;
    vec2 d=vec2(sin(sector),cos(sector));

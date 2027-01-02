@@ -1,3 +1,6 @@
+import {openDeck} from './s16-deck-opening.js'
+import {eventRoom} from './s16-community-room.js'
+import {inRoom,depth as roomDepth} from './s16-community-plan.js'
 // S16-1 ミシュカ キッチン&バー（ハンガリー館 2階）。近景67に入ったときだけ組み、離れると棟と一緒に返す。
 // 既存の外装のうち、地上の入口の口、2階の仮の窓と室内だけを休ませる。棟の面は読込のたびに作り直されるので、外れれば元に戻る。
 import * as T from './lib/three.module.min.js'
@@ -5,7 +8,7 @@ import {kit} from './s16-miska-kit.js'
 import {art} from './s16-miska-print.js'
 import {stairs,waiting,outside,line,cabin} from './s16-miska-stair.js'
 import {shell,fixtures,seats} from './s16-miska-room.js'
-import {access,stepLift,resetCar,car,lift,toLocal,origin,G,F2,EYE} from './s16-miska-plan.js'
+import {access,stepLift,resetCar,car,lift,toLocal,origin,G,F2,F3,EYE} from './s16-miska-plan.js'
 
 // 三角形を選んで閉じる。pick は店の座標の3頂点 [a,b,y] を受ける。
 function rest(mesh,pick){
@@ -27,9 +30,12 @@ export function openPavilion(meshes){
   // 2階の窓の面。柱と床裏は残す。
   done.windows=rest(base,v=>low(v,2)>7.2&&high(v,2)<11.06&&high(v,2)-low(v,2)>.5&&all(v,([a,b])=>a>-7.5&&a<-1.88&&b>-9.6&&b<15.25)&&!post(v))
  }
- // 短冊の裏の仮の室内。2階の分だけ外し、3階と地上の店は残す。
+ // テラス側の外壁2面。開口以外は同じ折れ線と上端に戻す。
+ if(base)done.deck=openDeck(meshes,base)
+ // 短冊の裏。3階正面の室内の仮の奥壁と灯を外し、ガラスと窓枠を残す。
  const back=named('S16 短冊裏')
  if(back){
+  done.up=rest(back,v=>low(v,2)>10.985&&all(v,([a,b])=>b>14.04&&a<-1.14)&&v.some(([a,b])=>{const [u,d]=inRoom(a,b);return u>.12&&d<roomDepth-.18}))
   done.rooms=rest(back,v=>low(v,2)>7.2&&low(v,2)<10.96&&high(v,2)<11.06&&all(v,([a,b])=>a>-7.8&&a<-.9&&b>-9.9&&b<22.4))
   // 軒下の奥にあった仮の茶色い両開き戸
   done.shut=rest(back,v=>all(v,([a,b,y])=>a>-2.6&&a<-.6&&b>12.7&&b<13.35&&y<3.6))
@@ -52,13 +58,14 @@ export function installHall({meshes,light,mobile}){
  outside(q,print);q.emit('地上の入口');line(q,print);q.emit('専用列')
  stairs(q,print);q.emit('階段室');waiting(q,print,T);q.emit('待合と昇降機の乗り場')
  shell(q,print);q.emit('店内の壁と天井');fixtures(q,print);q.emit('台と飾り');seats(q,print);q.emit('卓と椅子')
- q.emitGlass('窓と手すりの硝子');q.emitCups('卓と椅子の硝子の器');q.still(false);cabin(q)
+ q.emitGlass('窓と手すりの硝子');q.emitCups('卓と椅子の硝子の器');q.still(false);eventRoom(q);cabin(q)
  const {list,dispose:drop,used}=q.finish(light),find=s=>list.filter(m=>m.name.includes(s))
  // 2階の乗り場の扉は地上と同じ形を使う。
  const upper=find('乗り場の扉').map(m=>{const o=new T.Mesh(m.geometry,m.material);o.name=m.name+' 2階';o.userData={...m.userData};return o})
  const cars=[...find('昇降機のかご')],doorsG=find('乗り場の扉')
- list.push(...upper);meshes.push(...list)
- for(const m of [...cars,...doorsG,...upper])m.frustumCulled=true
+ const third=doorsG.map(m=>{const o=new T.Mesh(m.geometry,m.material);o.name=m.name+' 3階';o.userData={...m.userData};return o})
+ list.push(...upper,...third);meshes.push(...list)
+ for(const m of [...cars,...doorsG,...upper,...third])m.frustumCulled=true
  // 硝子は日を通す。太陽の影の地図を描く間だけ休ませる。
  const clear=list.filter(m=>m.material.transparent).map(m=>({m,mat:m.material,cutout:new T.MeshBasicMaterial({visible:false})}))
  light.cutouts?.push(...clear);light.nearChanged?.()
@@ -66,7 +73,7 @@ export function installHall({meshes,light,mobile}){
  resetCar()
  const W=lift.door1-lift.door0,[,,ux,uz]=origin
  let seen,time,lastY,lastDoor
- const small=find('卓と椅子').concat(find('台と飾り')),core=[...find('階段室'),...find('待合'),...cars,...doorsG,...upper]
+ const small=find('卓と椅子').concat(find('台と飾り')),core=[...find('階段室'),...find('待合'),...cars,...doorsG,...upper,...third]
  function put(m,y,open){const d=-open*(m.userData.move==='slow'?W*.5:m.userData.move==='fast'?W+.02:0);m.position.set(d*ux,y,d*uz);m.updateMatrix();m.updateMatrixWorld(true)}
  function update(camera,seconds){
   const {x,y,z}=camera.position,[a,b]=toLocal(x,z)
@@ -78,6 +85,7 @@ export function installHall({meshes,light,mobile}){
    for(const m of cars)put(m,car.y-G,car.door)
    for(const m of doorsG)put(m,0,Math.abs(car.y-G)<.01?car.door:0)
    for(const m of upper)put(m,F2-G,Math.abs(car.y-F2)<.01?car.door:0)
+   for(const m of third)put(m,F3-G,Math.abs(car.y-F3)<.01?car.door:0)
   }
   // 外から遠い間は、小物と、壁の中の階段を描かない。
   const d=Math.hypot(Math.max(-7.5-a,0,a-2),Math.max(-9.5-b,0,b-22)),near=d<(seen&1?42:36),close=a>-3.6&&a<2.2&&b>6.5&&b<17.6||Math.hypot(a+2.2,b-15)<(seen&2?21:17)||y>5&&a>-7.8&&a<2.2&&b>-9.8&&b<22.4

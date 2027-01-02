@@ -66,7 +66,8 @@ export function indiaRoof(scene,light){
  screen.side=T.DoubleSide
  screen.forceSinglePass=true
  screen.transparent=true
- screen.depthWrite=false
+ // 奥行きも書く。書かないと、仕上げの陰影が真下のトラスの形を拾い、表示面にぼやけた黒い帯が出る。
+ screen.depthWrite=true
  const centres=Array.from({length:6},()=>new T.Vector4(0,0,1,1))
  const strength=Array.from({length:6},()=>new T.Vector3())
  screen.uniforms.focusC17={value:centres}
@@ -81,6 +82,14 @@ export function indiaRoof(scene,light){
   vec2 coverage=fwidth(pitch);
   float closeUp=1.-smoothstep(.115,.419,max(coverage.x,coverage.y));
   float line=1.-smoothstep(.19,.455,coverage.x);
+  // 日中の屋上。元は真っ黒だった。夜と下から見た面は変えない。
+  float dayC17=gl_FrontFacing?(1.-night)*(1.-after):0.;
+  vec2 deckC17=abs(fract(vec2(U.x*2.,U.y*36./.9))-.5)*vec2(8.,.9),deckPx=max(fwidth(U)*vec2(16.,36.),vec2(.0005));
+  float seamC17=mix(1.-smoothstep(.03,.03+deckPx.y,.45-deckC17.y),.07,smoothstep(.2,.7,deckPx.y));
+  float ridgeC17=(1.-smoothstep(.10,.10+deckPx.x,abs(U.x-.5)*16.))*min(1.,.2/deckPx.x);
+  // 細い表示板が並ぶ面なので、真上からは下の白い屋根が透けて淡く、リングの上のような浅い角度では板が重なって濃い灰色に見える（空中写真と、協会の360度実写RU-out21、RU-out22）。
+  float slantC17=mix(.62,1.,smoothstep(.12,.85,abs(normalize(cameraPosition-P).y)));
+  result*=1.+dayC17*slantC17*vec3(4.60,5.15,4.45)*(1.-.13*seamC17+.20*ridgeC17);
   vec3 estimate=roofLight;
   for(int j=0;j<6;j++){
    vec4 spot=focusC17[j];

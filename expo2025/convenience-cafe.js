@@ -2,7 +2,7 @@
 // 配置は、施工写真2枚の撮影位置を公式VRで求めた窓側の柱に合わせて解いた値（画素の誤差は中央値0.4、2枚の差は1〜7cm）。
 // 基準に使わなかった壁画が長さ10.26m・高さ1.98mとなり、施工者の「約10m」と一致する。奥の設備室は未確認のため作らない。
 // 座標はローソンと共通。u=5.37 が店名の壁、4.48 が壁画、6.56 がカウンターの前面、9.7 が窓、d が店の奥。
-import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=171a'
+import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=0dacb4685f'
 const blue='#2f62ad',ink='#23262c',PI=Math.PI,oak=0xceb690,pine=0xdcc59c,joint=0x3f78d2
 
 // ---- 印刷面 -----------------------------------------------------------------
@@ -88,7 +88,8 @@ export function cafePrint(cell){
  cell('mark',12,12,(c,w,h)=>{c.clearRect(0,0,w,h);dot(c,w/2,h/2,w*.44,h*.44,'#f5f7f7')})
  cell('cafeBadge',200,170,(c,w,h)=>{c.clearRect(0,0,w,h);c.beginPath();c.moveTo(w*.06,h*.1);c.quadraticCurveTo(w*.5,-h*.02,w*.94,h*.1);c.quadraticCurveTo(w*.8,h*.5,w*.96,h*.9);c.quadraticCurveTo(w*.5,h*1.04,w*.04,h*.9);c.quadraticCurveTo(w*.2,h*.5,w*.06,h*.1);c.closePath();c.fillStyle='#f4f7fb';c.fill();logo(c,w,h,'#3b63ad',.74)})
  // 献立。施工写真で読めた品名と価格。小さな説明行と二重の表記は濃淡の線に留める。
- const lines=(c,x,y,w,n,s=9,a='#9aa3ae')=>{for(let i=0;i<n;i++)fill(c,x,y+i*s,w*(i===n-1?.62:1),s*.32,a)}
+ // 読めない文の場所の控え。線や点で文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。
+ const lines=()=>{}
  const band=(c,x,y,w,t,size=19)=>{const z=c.measureText?t.length*size*.62:0;for(let i=0;i<w/7;i++){const u=x+i*7;if(Math.abs(u-(x+w/2))<z/2+12)continue;shape(c,[[u,y],[u+4,y],[u+1,y+9],[u-3,y+9]],blue)}words(c,t,x+w/2,y+size*.62,size,blue,{align:'center',weight:900,face:latin})}
  cell('menuA',560,300,(c,w,h)=>{fill(c,0,0,w,h,'#f4f5f6');c.strokeStyle=blue;c.lineWidth=2;c.strokeRect(9,9,w-18,h-18);band(c,24,22,w-48,'SOFT-SERVE ICE CREAM');fill(c,22,50,w-44,150,'#7fb0da');fill(c,22,156,w-44,44,'#e0c08c')
   ;[['1','ミルク','ソフトクリーム','¥598','#f7f5ef'],['2','ブルーソフトクリーム','～ラムネ味～','¥698','#7fb4dc'],['3','ブルーミックス','ソフトクリーム','¥698','#7fb4dc','#f7f5ef'],['4','ミルクソフト','クリームサンデー','¥798','#f7f5ef','#4a2f22']].forEach(([n,a,b,p,t,u],i)=>{const x=22+i*(w-44)/4;if(i)fill(c,x-1,50,2,150,'#f4f5f6');dot(c,x+12,62,9,9,ink);words(c,n,x+12,66,12,'#fff',{align:'center',weight:800,face:latin});cone(c,x+66,142,58,t,u);words(c,a,x+4,220,13,ink,{weight:800,max:118});words(c,b,x+4,236,13,ink,{weight:800,max:118});lines(c,x+4,243,84,1);words(c,p,x+118,268,16,ink,{align:'right',weight:900,face:latin});words(c,'(税込)',x+120,279,7,ink,{align:'right'})});lines(c,24,283,w*.45,1,8);fill(c,w*.55,281,w*.4,5,'#f0c23a')})
@@ -109,16 +110,15 @@ export function cafePrint(cell){
  cell('glass',96,330,(c,w,h)=>{c.clearRect(0,0,w,h);shape(c,[[w*.1,0],[w*.9,0],[w*.98,h],[w*.02,h]],'#d8bc3c');shape(c,[[w*.3,0],[w*.55,0],[w*.6,h*.5],[w*.34,h*.5]],'#ecd977');for(const s of [-1,1])curve(c,[[w*(.5+.3*s),h*.03],[w*(.5+.42*s),h*.18,w*(.5+.18*s),h*.36]],'#4d4630',2.4);words(c,'THE',w/2,h*.09,10,'#5a4b20',{align:'center',weight:700,face:'Georgia,serif'});words(c,'PREMIUM',w/2,h*.125,15,'#5a4b20',{align:'center',weight:700,face:'Georgia,serif',max:w*.74});words(c,'MALT’S',w/2,h*.16,14,'#5a4b20',{align:'center',weight:700,face:'Georgia,serif',max:w*.7});c.beginPath();c.roundRect(w*.05,h*.55,w*.9,h*.2,22);c.fillStyle='#f3efe4';c.fill();shape(c,[[w*.08,h*.74],[w*.92,h*.74],[w*.86,h],[w*.14,h]],'#e59a2a');shape(c,[[w*.16,h*.76],[w*.3,h*.76],[w*.3,h*.98],[w*.22,h*.98]],'#f3bf62')})
  const picture=(c,w,h)=>{fill(c,0,0,w,h,'#5fa3dc');for(const [x,y,r] of [[.25,.12,.2],[.7,.09,.24]])dot(c,w*x,h*y,w*r,h*.05,'#eef4fa');shape(c,[[0,h*.3],[w*.3,h*.2],[w*.6,h*.27],[w,h*.18],[w,h*.55],[0,h*.55]],'#4f8a45');fill(c,0,h*.52,w,h*.16,'#d9c08a')}
  cell('softPoster',210,270,(c,w,h)=>{picture(c,w,h);cone(c,w*.55,h*.42,h*.34,'#f8f6f0');words(c,'ミルク',w*.06,h*.56,h*.062,ink,{weight:800,line:'#fff',width:4});words(c,'ソフトクリーム',w*.06,h*.63,h*.062,ink,{weight:800,max:w*.5,line:'#fff',width:4});c.save();c.translate(0,h*.68);c.scale(1,.27);picture(c,w,h);c.restore();for(let i=0;i<4;i++)cone(c,w*(.16+.23*i),h*.81,h*.12,i===1?'#7fb4dc':'#f8f6f0',i===2?'#7fb4dc':0);fill(c,0,h*.95,w,h*.05,'#f0f0ec');fill(c,w*.45,h*.965,w*.5,h*.02,'#f0c23a')})
- // 酒類の札。公式VRでは瓶2点と行の配置までが見え、銘柄と価格は読めないので濃淡に留める。
- cell('whisky',130,220,(c,w,h)=>{for(const y of [0,.505]){fill(c,0,h*y,w,h*.495,'#f2f3f1');fill(c,w*.13,h*(y+.13),w*.13,h*.27,y?'#33241d':'#b86f35');fill(c,w*.165,h*(y+.06),w*.06,h*.08,'#3a2a20');fill(c,w*.14,h*(y+.23),w*.11,h*.1,y?'#c06a35':'#ecdcb6')}
-  for(const [x,y,l,t,a] of [[.1,.045,.2,.012,.45],[.36,.115,.5,.03,.75],[.3,.165,.46,.024,.7],[.4,.21,.2,.018,.6],[.4,.25,.47,.014,.55],[.4,.285,.34,.014,.45],[.42,.34,.1,.028,.6],[.6,.34,.17,.028,.5],[.81,.34,.1,.016,.4],[.42,.565,.18,.016,.4],[.42,.61,.2,.038,.75],[.42,.68,.36,.026,.7],[.44,.75,.45,.016,.5],[.42,.825,.1,.03,.6],[.6,.825,.17,.03,.45],[.81,.825,.1,.016,.4]])for(let k=0,n=Math.max(2,Math.round(l*17));k<n;k++){c.globalAlpha=a;fill(c,w*(x+l*k/n),h*y,w*l/n*.76,h*t,k%4===2?'#79809a':'#4b5168')}c.globalAlpha=1})
+ // 酒類の札。公式VRでは瓶2点と行の配置までが見え、銘柄と価格は読めないため描かない（未確認）。
+ cell('whisky',130,220,(c,w,h)=>{for(const y of [0,.505]){fill(c,0,h*y,w,h*.495,'#f2f3f1');fill(c,w*.13,h*(y+.13),w*.13,h*.27,y?'#33241d':'#b86f35');fill(c,w*.165,h*(y+.06),w*.06,h*.08,'#3a2a20');fill(c,w*.14,h*(y+.23),w*.11,h*.1,y?'#c06a35':'#ecdcb6')}})
  cell('drinks',120,160,(c,w,h)=>{fill(c,0,0,w,h,'#f6f6f2');lines(c,w*.12,h*.06,w*.7,3,14,'#4a78b8');for(const [i,a] of [[0,'#3a2a22'],[1,'#b5673a'],[2,'#7fc04a']]){const x=w*(.22+.28*i);shape(c,[[x-13,h*.44],[x+13,h*.44],[x+9,h*.72],[x-9,h*.72]],a);curve(c,[[x+2,h*.46],[x+7,h*.32]],'#d8dfe2',3)}lines(c,w*.1,h*.8,w*.8,3,9)})
  cell('note',80,90,(c,w,h)=>{fill(c,0,0,w,h,'#f7f7f4');lines(c,w*.12,h*.12,w*.76,6,11);fill(c,w*.1,h*.82,w*.3,h*.1,'#c9453c')})
  cell('roll',90,280,(c,w,h)=>{fill(c,0,0,w,h,'#eef1f2');fill(c,w*.8,0,w*.2,h,'#d9dee1');fill(c,0,h*.68,w,h*.32,'#f4efef');shape(c,[[w*.1,h*.74],[w*.5,h*.72],[w*.6,h*.94],[w*.16,h*.92]],'#dc8f8c');dot(c,w*.66,h*.84,w*.2,h*.05,'#7fb4d4')})
- cell('menuList',110,430,(c,w,h)=>{fill(c,0,0,w,h,'#f3f2ee');for(let j=0;j<21;j++){lines(c,w*.1,h*(.03+.045*j),w*(.3+.1*(j%3)),1,8,'#6a6f76');lines(c,w*.62,h*(.03+.045*j),w*.26,1,8,'#a05a50')}for(const y of [.36,.4])fill(c,w*.4,h*y,w*.12,h*.022,'#33373c');fill(c,w*.55,h*.86,w*.34,h*.03,'#c23c33')})
+ cell('menuList',110,430,(c,w,h)=>{fill(c,0,0,w,h,'#f3f2ee');for(let j=0;j<21;j++){lines(c,w*.1,h*(.03+.045*j),w*(.3+.1*(j%3)),1,8,'#6a6f76');lines(c,w*.62,h*(.03+.045*j),w*.26,1,8,'#a05a50')}})
  cell('guide',130,130,(c,w,h)=>{fill(c,0,0,w,h,'#7d2f2c');fill(c,w*.05,h*.05,w*.9,h*.06,'#d9d2c6');for(let i=0;i<3;i++){fill(c,w*(.1+.29*i),h*.22,w*.22,h*.4,'#a94a40');lines(c,w*(.1+.29*i),h*.7,w*.2,3,8,'#d9b7ae')}})
  cell('pay',70,76,(c,w,h)=>{fill(c,0,0,w,h,'#f4f5f6');fill(c,0,0,w*.62,h,'#2a84d6');dot(c,w*.3,h*.4,12,12,'#e8f2fb');lines(c,w*.1,h*.72,w*.4,2,8,'#e8f2fb')})
- cell('notice',150,236,(c,w,h)=>{fill(c,0,0,w,h,'#f6f6f3');fill(c,0,0,w,h*.1,'#3f78c0');lines(c,w*.1,h*.15,w*.8,3,9);for(let j=0;j<8;j++)for(let i=0;i<6;i++)fill(c,w*(.1+.14*i),h*(.28+.055*j),w*.1,h*.034,['#c5533c','#3f6f9f','#d9a53c','#5f8f55','#6f6a78'][(i+j*2)%5]);for(let i=0;i<9;i++)fill(c,w*(.4+.022*i),h*.78,w*(i%2?.012:.018),h*.1,ink);lines(c,w*.1,h*.92,w*.8,2,8)})
+ cell('notice',150,236,(c,w,h)=>{fill(c,0,0,w,h,'#f6f6f3');fill(c,0,0,w,h*.1,'#3f78c0');lines(c,w*.1,h*.15,w*.8,3,9);for(let j=0;j<8;j++)for(let i=0;i<6;i++)fill(c,w*(.1+.14*i),h*(.28+.055*j),w*.1,h*.034,['#c5533c','#3f6f9f','#d9a53c','#5f8f55','#6f6a78'][(i+j*2)%5]);lines(c,w*.1,h*.92,w*.8,2,8)})
  cell('staff',150,30,(c,w,h)=>{fill(c,0,0,w,h,'#e9e6df');lines(c,w*.1,h*.36,w*.8,1,12,'#4a4a48')})
  cell('rain',90,110,(c,w,h)=>{fill(c,0,0,w,h,'#2f86d0');fill(c,w*.08,h*.08,w*.84,h*.3,'#e9f2f8');lines(c,w*.16,h*.16,w*.6,3,8,'#2f6fb0');dot(c,w*.5,h*.66,w*.26,h*.18,'#cfe6f3')})
  cell('bagF',88,108,(c,w,h)=>{fill(c,0,0,w,h,'#e2a02c');fill(c,w*.1,h*.12,w*.8,h*.2,'#c0302c');dot(c,w*.5,h*.64,w*.3,h*.2,'#f1d27a');fill(c,w*.18,h*.4,w*.44,h*.03,'#fff3d8')})

@@ -149,7 +149,7 @@ export function trimFilm(T,mesh,offset){
   const size=t=>Math.max(...[0,1,2].map(i=>{const a=t[i][pi],b=t[(i+1)%3][pi];return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}))
   const walk=(t,depth)=>{
     const len=size(t),m=[mid(t[0],t[1]),mid(t[1],t[2]),mid(t[2],t[0])]
-    if(len<.13||depth>9){const c=t[0].map((w,k)=>w.map((q,j)=>(q+t[1][k][j]+t[2][k][j])/3));if(!test(c))emit(t);return}
+    if(len<.045||depth>9){const c=t[0].map((w,k)=>w.map((q,j)=>(q+t[1][k][j]+t[2][k][j])/3));if(!test(c))emit(t);return}
     if(len<1.2){const hits=[...t,...m].filter(test).length;if(hits===0){emit(t);return}if(hits===6)return}
     // 最長辺だけを割り、細長い面で枚数が増え過ぎないようにする。
     const e=[0,1,2].map(i=>{const a=t[i][pi],b=t[(i+1)%3][pi];return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}),i=e.indexOf(Math.max(...e))

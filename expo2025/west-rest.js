@@ -2,7 +2,7 @@
 // 位置は west-rest-plan.js。屋根の面と梁は group-roofs.js のまま使い、LOD3の角柱だけを丸柱へ替える。
 import * as T from './lib/three.module.min.js'
 import {serviceKit,frame,line,rounded} from './service-kit.js'
-import {roofs,seats,size,boards,pillars,panels,chains,grates,poles,columnU} from './west-rest-plan.js'
+import {roofs,seats,size,boards,pillars,panels,chains,grates,columnU} from './west-rest-plan.js'
 const {PI,cos,sin,hypot,atan2}=Math
 const wood=[0xd3ab8a,0xcba383,0xd8b393,0xc79d7c],iron=0x26282c,white=0xe9e7e3,pipe=0xe4e2de,steel=0xb3b8be,green='#5fb92f'
 
@@ -163,13 +163,8 @@ export function westRest(name){
     })
     // 縦樋から北へ寄った排水蓋。舗装から2mmだけ上に置く。
     for(const [u,v]of grates(name)){
-      s.box(u-.33,u+.33,0,.002,v-.23,v+.23,0x84888b,{bottom:false})
-      for(let i=0;i<14;i++)s.slab(u-.3+i*.0445,u-.3+i*.0445+.022,.003,v-.2,v+.2,0x3a3d40)
-    }
-    // 監視カメラの柱。
-    for(const [u,v]of poles[name]){
-      s.lathe(u,v,[[.16,0],[.16,.03],[.09,.035],[.075,8.2],[.05,8.22],[0,8.24]],0x3a3d44,12)
-      s.box(u-.02,u+.4,4.55,4.6,v-.02,v+.02,0x3a3d44,{back:true});s.lathe(u+.36,v,[[0,4.3],[.07,4.33],[.09,4.42],[.09,4.55]],0x2b2d31,10);s.box(u-.13,u+.13,3.85,4.15,v+.07,v+.22,0x4a4d54,{back:true})
+      s.box(u-.27,u+.27,0,.002,v-.27,v+.27,0x84888b,{bottom:false})
+      for(let i=0;i<5;i++)for(let k=0;k<4;k++){const q=u-.246+i*.0996+k*.0235;s.slab(q,q+.0165,.003,v-.247,v+.247,0x3a3d40)} // 太い桟で5つに分かれた細目の格子
     }
     b.done()
     const {benches,sets}=seats[name],spot=([u,v])=>[u,v,0,shade(u,v)]

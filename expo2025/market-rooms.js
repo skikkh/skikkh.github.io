@@ -3,6 +3,7 @@
 import * as T from './lib/three.module.min.js'
 import {roomTool} from './bathhouse-kit.js'
 import {plan} from './gate-room-kit.js'
+import {gateMarketEntry,gateMarketSigns} from './ext-w-gate-market.js'
 
 function cutFace(mesh,local,doors){
   const g=mesh.geometry,attr=g.attributes,pos=attr.position
@@ -91,8 +92,9 @@ function interior(scene,light,ground,place){
     deck(loop,.001,.012,tile)
     deck(loop,h,h+.041,ivory)
   }
-  place.fit({kit,edge,closed,shelf,stalls,floor,urinals,plank})
+  place.fit({kit,ground,edge,closed,shelf,stalls,floor,urinals,plank})
   const out=kit.end()
+  if(place.signs)out.group.add(place.signs(light,chart,out.group))
   out.passage=(x,z)=>{
     if(Math.abs(x-out.group.position.x)>19||Math.abs(z-out.group.position.z)>19)return false
     return place.inside(...chart.uv(x,z))
@@ -106,12 +108,13 @@ const westMarket={
  origin:[0,0],k:.01809,center:[335,330],
  cut:m=>cutFace(m,(x,z)=>west.uv(x,z),[[5.48,8.41,2.54]]),
  inside:(x,z)=>x>.21&&x<11.96&&z>0&&z<11.73||x>5.49&&x<8.4&&z>-.72&&z<=0,
- fit({edge,closed,stalls,shelf,urinals,plank,floor}){
+ signs:gateMarketSigns,
+ fit({kit,ground,edge,stalls,shelf,urinals,plank,floor}){
    // J棟　外部の開口、二つの引戸、男女の左右の折れ。
    floor(9,2,664,660,2.65)
    edge([12,8],[302,8]);edge([465,8],[665,8],[665,652],[15,652],[15,6])
    edge([32,90],[41,90]);edge([104,90],[228,90])
-   closed(228,90,392,90);closed(392,90,522,90)
+   gateMarketEntry(kit,west,ground)
    edge([228,90],[228,217],[522,217],[522,90],[598,90],[598,159],[543,159],[543,217],[596,217],[596,242],[176,242],[176,177],[208,177],[208,90])
    edge([395,91],[395,218])
    edge([31,175],[100,175]);edge([338,242],[338,647])
@@ -131,20 +134,23 @@ const westMarket={
 const eastMarket={
  name:'リングサイドマーケットプレイス東 E46',group:1,chart:east,
  origin:[14.112,-.204],k:.01733,center:[374,341],
+ // この4つの切り口は隣の店先（market-bays.js）が目印に使うので動かさない。見える戸口は ext-ring-markets.js が実写の寸法で作る。
  cut:m=>cutFace(m,(x,z)=>{const [u,v]=east.uv(x,z);return [u,v-10.193]},[[17.31,18.69,2.39],[19.51,20.74,2.22],[22.29,23.52,2.22],[24.42,25.92,2.39]]),
  inside:(x,z)=>x>15.43&&x<25.97&&z>.74&&z<10.19||
-   z>=10.19&&z<10.95&&(x>17.31&&x<18.69||x>24.42&&x<25.92),
+   z>=10.19&&z<10.95,
  fit({edge,closed,stalls,shelf,urinals,floor}){
    // C棟の前面。正面中央に段差のない2室、左が女子、右が男子。
-   floor(68,72,687,594,2.52)
-   edge([69,598],[69,73],[686,73],[686,596])
-   edge([69,593],[182,593]);edge([264,594],[270,594]);edge([426,594],[435,594])
+   // 外の壁は店先の硝子と同じ面（ext-ring-markets.js の v=-4.49）。入口の前の線を 593 から 566 へ下げる。
+   floor(68,72,687,566,2.52)
+   edge([69,566],[69,73],[686,73],[686,566])
+   edge([69,562],[167,562]);edge([262,562],[270,562]);edge([426,562],[435,562])
    // 左の入口奥は点群の壁端 (16.6,8.0) で左折する。
    edge([147,475],[147,415],[373,415],[373,77])
    edge([389,73],[389,344])
-   edge([267,592],[267,459],[580,459],[580,592])
-   edge([430,459],[430,592])
-   closed(267,590,427,590);closed(435,590,580,590)
+   edge([267,562],[267,459],[580,459],[580,562])
+   edge([430,459],[430,562])
+   for(const [l,r] of [[267,300],[352,427],[435,493],[545,580]])edge([l,562],[r,562])
+   closed(267,541,427,541);closed(435,541,580,541)
    edge([147,475],[267,475])
    stalls(160,83,160,374,5,86)
    stalls(269,83,269,373,5,363)

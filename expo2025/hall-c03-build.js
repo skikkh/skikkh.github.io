@@ -77,8 +77,8 @@ export function build(mobile){
    const e=[b[0]+(a[0]-b[0])*s,o.top-.20,b[1]+(a[1]-b[1])*s]
    if((k==='A'&&s>.95||k==='D'&&s>.95||k==='B'||k==='C'))kit.beam(1,wood,[b[0],o.top-.20,b[1]],e,.13,.40)
   }
-  kit.arc(6,birch,o,rs,0,360,o.top-.42,o.top+.86,{step:6,out:-1});kit.arc(1,wood,o,rs+.06,0,360,o.top-.42,o.top,{step:6,out:1})
-  kit.ring(k==='B'?26:0,k==='B'?0xffffff:ink,o,0,rs,0,360,o.top+.84,{step:10,up:-1})
+  const lift='CD'.includes(k)?.26:.84;kit.arc(6,birch,o,rs,0,360,o.top-.42,o.top+lift+.02,{step:6,out:-1});kit.arc(1,wood,o,rs+.06,0,360,o.top-.42,o.top,{step:6,out:1})
+  kit.ring(k==='B'?26:0,k==='B'?0xffffff:ink,o,0,rs,0,360,o.top+lift,{step:10,up:-1})
  }
  // 開口の上の曲がり梁と小壁
  for(const [o,a0,a1,y]of [[A,-20,52,B.top],[C,-105,-30,B.top],[D,-115,-40,A.top],[D,-17,55,C.top]]){kit.wallRing(1,wood,o,o.r-.12,o.r+.08,a0,a1,y-.46,y+.02,{step:4});kit.arc(2,0xffffff,o,o.r-.1,a0,a1,y,o.top,{step:4,out:-1})}

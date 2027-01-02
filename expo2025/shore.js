@@ -2,6 +2,7 @@ import {buildVenueNormals} from './normal-fast.js'
 import {lush} from './venue-grass.js'
 // 岸の断面を既存の築山に縫い合わせる。独立した平面は重ねない。
 import * as T from './lib/three.module.min.js'
+import {forestLamps} from './ext-common-q-path-lamp-spots.js'
 
 const id=(i,j)=>i+512*j
 export function shores(raw,plan,landscape){
@@ -78,6 +79,7 @@ export function shores(raw,plan,landscape){
       }
     }
   }
+  forestLamps(plan,landscape)
   if(off!==raw.byteLength)throw Error('水際標本の長さが違います')
   function sample(x,z,channel=0){
     const u=(x+66)*2.5,v=(z+166)*2.5
@@ -151,7 +153,13 @@ export function shores(raw,plan,landscape){
   function undergrowth(field,ground,specimens){
     // 既存株の水側への広がりも、新たに水面が及ぶ格子までに抑える。
     const existing=new Map()
-    for(const [u,v] of changed.values()){
+    // 西水盤の低い対岸。10cmごとに実測で石と確認できた面を、下草に限り水際と同様に避ける。
+    // 植栽の展開前にのみ作り、歩行・照明に使う境界は維持する。
+    const border=new Map(changed)
+    for(const [v,left,right] of [[-1189,-137,-131],[-1188,-137,-131],[-1187,-141,-140],[-1187,-137,-131],[-1186,-143,-140],[-1186,-138,-131],[-1185,-143,-131],[-1184,-143,-133],[-1183,-144,-133],[-1182,-143,-133],[-1181,-143,-140],[-1181,-138,-132],[-1180,-142,-141],[-1180,-138,-132],[-1179,-137,-132],[-1178,-136,-132],[-1177,-137,-131],[-1176,-136,-131],[-1175,-136,-131],[-1174,-138,-131],[-1173,-141,-131],[-1172,-141,-133],[-1171,-141,-133],[-1170,-141,-140],[-1170,-138,-133],[-1169,-136,-133],[-1168,-137,-133],[-1167,-139,-133],[-1166,-140,-134],[-1165,-140,-134],[-1164,-141,-137],[-1163,-141,-140],[-1163,-138,-137],[-1162,-140,-137],[-1161,-141,-137],[-1160,-143,-137],[-1159,-144,-138],[-1158,-144,-138],[-1157,-144,-138],[-1156,-145,-142],[-1155,-145,-141],[-1154,-145,-141],[-1153,-146,-141],[-1152,-152,-141],[-1151,-152,-141],[-1150,-153,-141],[-1149,-153,-141],[-1148,-153,-142],[-1147,-154,-143],[-1146,-156,-143],[-1145,-156,-144],[-1144,-156,-145],[-1143,-157,-147],[-1143,-142,-142],[-1142,-157,-149],[-1142,-144,-142],[-1141,-157,-150],[-1141,-147,-144]]){
+      for(let u=left;u<=right;u++)border.set(u+v*4096,[u,v])
+    }
+    for(const [u,v] of border.values()){
       for(let i=Math.floor((u-6)/80);i<=Math.floor((u+6)/80);i++)
         for(let j=Math.floor((v-6)/80);j<=Math.floor((v+6)/80);j++){
           const tile=field.cells.get(i+4096*j)
@@ -165,7 +173,7 @@ export function shores(raw,plan,landscape){
         let d=rows[i+3]*10
         for(let j=Math.floor(z-d-1);j<=Math.ceil(z+d+1);j++)
           for(let k=Math.floor(x-d-1);k<=Math.ceil(x+d+1);k++){
-            if(!changed.has(k+j*4096))continue
+            if(!border.has(k+j*4096))continue
             d=Math.min(d,Math.hypot(x-k,z-j)-.76)
           }
         if(d<.26)continue
@@ -252,7 +260,9 @@ export function finishShore(mat){
   mat.vertexShader='attribute vec3 bankInk; varying vec3 shoreData;\n'+mat.vertexShader.replace('void main(){','void main(){shoreData=bankInk;')
   mat.fragmentShader='varying vec3 shoreData;\n'+mat.fragmentShader.replace(anchor,`
     bool onWest=P.x<5.&&P.z< -91.&&(P.z< -116.||P.x< -15.);
-    if(max(shoreData.r,shoreData.b)>.003||(westWalk>0.&&westEnd<.35)){
+    float eastRim=(trailData.z*255.-128.)*.02,eastAA=max(.0005,.5*fwidth(eastRim));
+    float eastWalk=clamp(.5+.5*eastRim/eastAA,0.,1.)*step(.99,trailData.w);
+    if(eastWalk>0.||max(shoreData.r,shoreData.b)>.003||(westWalk>0.&&westEnd<.35)){
       vec2 uv=P.xz+vec2(.39,.53)*P.y;
       vec3 grit=texture2D(grain,uv*1.729).rgb;
       vec3 fleck=texture2D(grain,uv*5.442).rgb;
@@ -266,13 +276,23 @@ export function finishShore(mat){
       vec3 stoneFace=mix(vec3(.148,.136,.118),vec3(.725,.68,.632),shoreData.g)*contrast;
       vec3 wash=mix(vec3(.44,.42,.40),vec3(.725,.685,.646),shoreData.g)*contrast;
       float washArea=shoreData.b;
+      // 東の水盤。洗い出しの床を実物の北の端まで続ける。粗いにじみは細かい骨材に替え、色と平均の明るさは変えない（協会389番）
+      if(P.x>33.&&P.z< -83.&&(eastWalk>0.||shoreData.b>.003)&&shoreData.r<.04){
+        float span=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
+        float chips=noise2(P.xz*137.)*(1.-smoothstep(.006,.024,span))+.66*noise2(P.xz*263.)*(1.-smoothstep(.003,.013,span));
+        contrast=(.815+.12*grit.g+.06*fleck.r)*(1.+.42*chips);
+        wash=mix(vec3(.44,.42,.40),vec3(.725,.685,.646),mix(.69,shoreData.g,smoothstep(.02,.72,shoreData.b)))*contrast;
+        washArea=max(washArea,eastWalk);
+      }
       // 385-1・4。西水盤のうち、岸の実測で浅い水から園路まで続く粒状面だけ。
       if(onWest&&shoreData.r<.04&&(westWalk>0.||shoreData.b>.003)){
         float span=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
-        float chips=noise2(P.xz*58.4)*(1.-smoothstep(.014,.056,span));
-        chips+=.66*noise2(P.xz*117.2)*(1.-smoothstep(.006,.026,span));
+        float chips=noise2(P.xz*137.)*(1.-smoothstep(.006,.024,span));
+        chips+=.66*noise2(P.xz*263.)*(1.-smoothstep(.003,.013,span));
         float tone=mix(.69,shoreData.g,smoothstep(.02,.72,shoreData.b));
-        wash=vec3(1.024,1.,1.091)*(.446+.215*tone)*contrast*(1.+.585*chips);
+        // 洗い出しの床。粗い模様のにじみを細かい骨材に替える。平均の明るさは同じ（協会356番）
+        contrast=.815+.12*grit.g+.06*fleck.r;
+        wash=vec3(1.024,1.,1.091)*(.446+.215*tone)*contrast*(1.+.42*chips);
         if(westOuter<2.){
           float aa=max(.0005,.5*fwidth(westEnd));
           float pavingLimit=1.-smoothstep(-aa,aa,westEnd);
@@ -294,7 +314,7 @@ export function finishShore(mat){
       base=mix(base,stoneFace*(1.-.23*damp),shoreData.r);
       occ*=1.-shoreData.r*(.068+.134*damp);
       gloss=mix(gloss,.094+.146*damp,max(shoreData.b,shoreData.r));
-      n=normalize(n+vec3(grit.r-.45,0.,grit.b-.45)*(.21*shoreData.r+.09*shoreData.b));
+      n=normalize(n+vec3(grit.r-.45,0.,grit.b-.45)*(.21*shoreData.r+(onWest?.03:.09)*shoreData.b));
     }
   `+anchor)
 }

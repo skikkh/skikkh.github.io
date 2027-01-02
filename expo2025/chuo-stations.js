@@ -3,12 +3,13 @@ import {look,lamp} from './chuo-build.js'
 import {columns,cosmoCeiling,directionSign,free,opposite,runs,yumeCeiling} from './chuo-architecture.js'
 import {boards} from './chuo-info.js'
 import {edgeDoors,gateRow,platform,railway} from './chuo-platform.js'
-import {banks,height,stairs,tread} from './chuo-trip.js'
+import {court} from './yumeshima.js'
+import {banks,height,stairs,tread,yumeWells} from './chuo-trip.js'
 
 const white=0xeeece6,ink=0x15171a,alu=0xb9bdc0,yellow=0xe6b325,metal=0x4c4b47,half=Math.PI/2
 // エスカレーター。両端は水平、途中は約30度。踏段は水平部と傾斜部で送り方が違い、番号を付けて描画側が動かす。
 // face は両脇の壁の面が、並びの端の線からどれだけ外にあるか。台座と手すりは壁の内側に収める。
-function bank(b,x0,x1,y,z0,width,count,id,arc,face=.025){
+function bank(b,x0,x1,y,z0,width,count,id,arc,face=.025,upOnly=false){
  const {box,bar}=b,dy=y>6?9.6:5.76,n=y>6?52:33,step=.304,rise=dy/n,wide=Math.min(1.04,width-.40)
  const flat=(x0-x1-n*step)/2,a=x0-flat,c=x1+flat,low=y-dy
  const slope=Math.atan(dy/(a-c)),l=Math.hypot(a-c,dy),steel=0xc3c7c9,mid=(a+c)/2
@@ -21,7 +22,7 @@ function bank(b,x0,x1,y,z0,width,count,id,arc,face=.025){
  }
  for(const up of [1,-1]){
    const lanes=[]
-   for(let j=0;j<count;j++)if((j===count-1?-1:1)===up)lanes.push(z0+(j+.5)*width)
+   for(let j=0;j<count;j++)if((!upOnly&&j===count-1?-1:1)===up)lanes.push(z0+(j+.5)*width)
    if(!lanes.length)continue
    const down=up>0?0:1,k=Math.floor(flat/step)
    const piece=(x,h,z,slope)=>{
@@ -87,7 +88,7 @@ function stair(b,id,r){
      box((c+e)/2,y+landing*dh-.12,r.z,c-e+.05,.18,r.w,0x76716a,look(66,13))
    }
  }
- const rails=r.n===60?[-2.18,1.25,4.81,8.62]:[-1.46,1.46]
+ const rails=[r.z-r.w/2+.09,r.z+r.w/2-.09]
  for(const z of rails)for(let i=0;i<r.n;i+=landing){
    const a=tread(r,i),end=a-(landing-1)*depth,y=h+i*dh,next=tread(r,i+landing),edge=i+landing>=r.n?r.b:next
    for(const q of [.65,.92]){
@@ -140,9 +141,9 @@ function stair(b,id,r){
 }
 function hall(b,id,level,arc){
  const {box,bar,sheet,sign,facet}=b,y=height(id,level),ground=!id&&level===2
- const [start,end,w]=id?(level===2?[3,33,4.7]:[-57,51,4.7]):ground?[66,95,8.73]:[-75,96,8.73]
+ const [start,end,w]=id?(level===2?[3,33,4.7]:[-57,51,4.7]):ground?[66,95,8.73]:[-75,80,8.73]
  const r=stairs[id].find(r=>Math.max(r.from,r.to)===level),l=end-start,m=(start+end)/2
- const holes=level===1?[{...r,z:0},...banks[id].map(q=>({...q,z:0}))]:[{...r}]
+ const holes=level===1?wells(id):[r]
  const tile=ground?look(42,1,30,30):id?look(30,1,30,30):look(26,1,45,45),stone=ground?0x9d978d:id?0x9b9284:0xa19d97
  const open=!id&&level===1
  const lay=(a,c,z0,z1)=>{
@@ -163,8 +164,22 @@ function hall(b,id,level,arc){
  const top=ground?y+5.5:y+4.48,wall=id?0xcfc7b8:ground?0xbdbeb9:0x24272c
  const skin=id?look(36,1,60,45):ground?look(56,1,60,60):look(19,1,75,68)
  for(const s of [-1,1]){
-   sheet(m,(y+top)/2,s*(w-.05),l,top-y,wall,skin,s>0?Math.PI:0)
-   box(m,y+.06,s*(w-.07),l,.12,.05,0x54585c,'梨地')
+   if(open&&s<0){
+     // 左壁に大階段の吹き抜けへ抜ける実開口。壁際の見切りも横断させない。
+     for(const [a,b] of [[start,court.from],[court.to,end]]){
+       sheet((a+b)/2,(y+top)/2,court.wall,b-a,top-y,wall,skin)
+       box((a+b)/2,y+.06,court.wall+.06,b-a,.12,.05,0x54585c,'梨地')
+     }
+     const x=(court.from+court.to)/2
+     sheet(x,(y+court.head+top)/2,court.wall,court.to-court.from,top-y-court.head,wall,skin)
+     // 両座標系の単精度丸めで境界に隙間が出ないよう、敷居の下に1 mm下げた受けを通す。
+     sheet(x,y-.001,court.wall,court.to-court.from,.12,stone,tile,0,-half)
+     box(x,y+.004,court.wall/2,.30,.008,-court.wall,0xe6ae2e,look(56,7,0,0,0))
+     box((x+69.5)/2,y+.004,0,x-69.5,.008,.30,0xe6ae2e,look(56,7,0,0,0))
+   }else{
+     sheet(m,(y+top)/2,s*(w-.05),l,top-y,wall,skin,s>0?Math.PI:0)
+     box(m,y+.06,s*(w-.07),l,.12,.05,0x54585c,'梨地')
+   }
  }
  if(!ground)for(const [x,a] of [[start+.06,half],[end-.06,-half]])sheet(x,y+2.24,0,2*w,4.48,id?0xc5bdae:0x2b2e33,skin,a)
  // 大階段のある吹抜けは、改札階の床から地上まで淡い大判の壁が続く。
@@ -192,12 +207,14 @@ function hall(b,id,level,arc){
    const any=(i,j)=>Math.abs(Math.sin(i*12.99+j*78.23)*4375.85)%1,skin=look(117)
    const knot=(i,j)=>{
      const q=any(i,j),odd=i%2,x=-76+3*i,inner=j>0&&j<4
-     return [Math.max(start,Math.min(68.1,x+(odd?(q-.5)*1.7:0))),y+(x>57?4.21+.04*q:odd?4.28+(inner?.42:.16)*q:4.12+.05*q),[-w,-4.4,0,4.4,w][j]+(inner?(any(j,i+3)-.5)*2.2:0)]
+     return [Math.max(start,Math.min(end,x+(odd?(q-.5)*1.7:0))),y+(x>57?4.21+.04*q:odd?4.28+(inner?.42:.16)*q:4.12+.05*q),[-w,-4.4,0,4.4,w][j]+(inner?(any(j,i+3)-.5)*2.2:0)]
    }
-   for(let i=0;i<48;i++)for(let j=0;j<4;j++){
+   for(let i=0;i<52;i++)for(let j=0;j<4;j++){
      const a=knot(i,j),c=knot(i,j+1),d=knot(i+1,j+1),e=knot(i+1,j),k=any(i+5,j+9),tone=n=>[0xb3a699,0xa3978b,0xbdb0a3,0x978b80][Math.floor((k*7+n)%4)]
      if(k<.5){facet(a,c,d,tone(0),skin);facet(a,d,e,tone(1),skin)}else{facet(a,c,e,tone(0),skin);facet(c,d,e,tone(2),skin)}
    }
+   // 元の天井の端から券売機側まで灯具をつなぐ。
+   for(const x of [68,74])box(x,y+3.98,0,.076,.05,16.98,0xfffaf0,'灯')
    for(const z of [-6.4,-2.6,2.6,6.4])box(63.97,y+4.16,z,.12,.20,.16,0x24272b,'半艶')
  }
  if(open){
@@ -238,7 +255,7 @@ function entrance(b,y){
 function enclose(b,root,id,r,arc){
  const {box,bar,sign}=b,m=(r.a+r.b)/2,l=r.a-r.b-.02,low=r.b+4.3,edge=id?alu:0x5e5c57
  const sides=[[b,-.0175,id?0xcbc2b3:0xbcbcc3,id?look(38,1,60,45,0):look(44,1,75,68,0)],[root,.0175,id?0xcbc2b3:metal,id?look(38,1,60,45,0):look(138,14,0,0,0)]]
- bank(b,r.a,r.b,5.76,-r.w/2,r.w/r.count,r.count,id,arc)
+ bank(b,r.a,r.b,5.76,-r.w/2,r.w/r.count,r.count,id,arc,.025,r.up)
  for(const s of [-1,1]){
    const z=s*(r.w/2+.06)
    for(const [g,o,c,k] of sides){
@@ -253,9 +270,11 @@ function enclose(b,root,id,r,arc){
    root.box((low+r.a)/2,.07,z+s*.04,r.a-low,.14,.012,0x54575a,'梨地')
  }
  box(r.b-.02,6.305,0,.016,.99,r.w,0xa5c4c4,'ガラス');box(r.b-.02,6.80,0,.07,.03,r.w+.1,alu,'金属')
- box(r.b-.07,3.04,0,.212,.42,r.w+.12,0x24272b,'半艶')
- sign(r.b-.18,3.04,0,r.w-.06,.36,-half,id?'改札・ニュートラム':'出口　1','#f8d24d','#132229',{power:.95,px:72})
- bar([r.b-.18,3.26,-r.w/2],[r.b-.18,3.26,r.w/2],.03,alu,'金属')
+ if(!r.z){
+   box(r.b-.07,3.04,0,.212,.42,r.w+.12,0x24272b,'半艶')
+   sign(r.b-.18,3.04,0,r.w-.06,.36,-half,id?'改札・ニュートラム':'出口　1','#f8d24d','#132229',{power:.95,px:72})
+   bar([r.b-.18,3.26,-r.w/2],[r.b-.18,3.26,r.w/2],.03,alu,'金属')
+ }
  // 夢洲は点字ブロックから乗り口まで金属の床板が続き、各基の正面に溝が入る。
  if(!id){
    root.box(r.b-.275,.003,0,.53,.006,r.w+.28,0x97989b,look(140,14))
@@ -278,34 +297,30 @@ export function* station(group,id,shared){
    root.bar([x,0,0],[x,4,0],.5,0xeceae4,look(15,0,0,0,0));root.bar([x,0,0],[x,.13,0],.525,0x3c3b39,'半艶')
  }
  for(const r of stairs[id]){
-   stair(r.n===60?upper:r.to+r.from>1?middle:lift,id,r)
+   if(!id&&r.from===2)continue // 大階段・屋根・外景は会場の実形状を使う
+   stair(r.to+r.from>1?middle:lift,id,r)
    if(r.to+r.from===1)for(const s of [-1,1])root.box((r.a+r.b)/2,id?2:1.975,r.z+s*(r.w/2+.06),r.a-r.b,id?4:3.95,.02,id?0xc9c0b1:metal,id?look(40,1,60,45):look(138,14))
  }
- for(const r of banks[id])enclose(lift,root,id,r,arc)
+ for(const r of banks[id]){
+   if(r.z)for(const g of [lift,root])g.frame([0,0,r.z],[1,0,0],[0,1,0],[0,0,1])
+   enclose(lift,root,id,r,arc)
+   if(r.z)for(const g of [lift,root])g.frame()
+ }
  // 階段とエスカレーターの高い側は、床から天井までの壁で下の空きを閉じる。
- for(const [x,out,w] of [...banks[id].map(r=>[r.a,1,r.w+.2]),id?[34,-1,3.2]:[53,1,3.2]]){
+ const ends=id?[...banks[1].map(r=>[r.a,1,r.w+.2]),[34,-1,3.2]]:yumeWells.map(r=>[r.a,1,r.w+.1])
+ for(const [x,out,w] of ends){
    root.box(x+out*.03,id?2:1.975,0,.06,id?4:3.95,w,id?0xb3ab9d:metal,id?look(38,1,60,45):look(138,14))
    root.box(x+out*.066,.07,0,.012,.14,w,0x54575a,'梨地')
  }
  yield
- // 時刻で変わる空は面を分けて持つ。
- const sky=id?null:group(upper.object)
- hall(middle,id,1,arc);hall(upper,id,2,arc)
- if(sky){sky.box(95,18.56,0,.15,6.48,17.46,0xffffff,lamp(2.2));sky.finish()}
- const x=id?47.3:39.7
- root.box(x,2.773,0,.21,.50,3.13,0x24272b,'半艶')
- for(const d of [-1,1])root.sign(x+.109*d,2.77,0,3.07,.448,half*d,id?'改札・ニュートラム':'出口　1','#f1cc47','#14181d',{power:.95,px:80})
- for(const z of [-1.2,1.2])root.bar([x,3.02,z],[x,id?4:3.95,z],.03,alu,'金属')
+ hall(middle,id,1,arc);if(id)hall(upper,id,2,arc)
+ for(const x of id?[47.3]:[39.7,-53.3]){
+   root.box(x,2.773,0,.21,.50,3.13,0x24272b,'半艶')
+   for(const d of [-1,1])root.sign(x+.109*d,2.77,0,3.07,.448,half*d,id?'改札・ニュートラム':'出口　1','#f1cc47','#14181d',{power:.95,px:80})
+   for(const z of [-1.2,1.2])root.bar([x,3.02,z],[x,id?4:3.95,z],.03,alu,'金属')
+ }
  middle.finish();upper.finish();lift.finish()
  root.finish()
- const recolor=(g,hex)=>{
-   if(!g||g.last===hex)return
-   g.last=hex
-   const t=g.object.children[0].geometry.attributes.tint
-   for(let i=0;i<t.array.length;i+=4){t.array[i]=hex>>16&255;t.array[i+1]=hex>>8&255;t.array[i+2]=hex&255}
-   t.needsUpdate=true
- }
- const a=new T.Color(),c=new T.Color()
  function display(t,s,h){
    panels(t,s,h)
    // 改札の上の表示は12秒周期で青と白を行き来し、天井と床へ映る。
@@ -323,10 +338,7 @@ export function* station(group,id,shared){
      upper.object.visible=s.level===2||!!s.ramp&&!(s.ramp.to===0||s.ramp.from===0)||s.level===1&&s.x>(id?-20:20)
    },
    hour(h){
-     if(!sky)return 1
-     const w=Math.min(1,Math.max(0,(h-17.2)/2.1))
-     recolor(sky,a.setHex(0xd5edff).lerp(c.setHex(0x0b131d),w).getHex())
-     return 1-w
+     return id?1:1-Math.min(1,Math.max(0,(h-17.2)/2.1))
    }}
 }
-const wells=id=>[stairs[id][id?0:1],...banks[id]]
+const wells=id=>id?[stairs[1][0],...banks[1]]:yumeWells

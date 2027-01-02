@@ -1,3 +1,5 @@
+import {siteGround,siteShade,siteRoads} from './ext-b-solar-ground.js'
+import {record,sheet as inkSheet} from './ext-l-ink.js'
 import {yumeshimaRoad} from './yumeshima-road.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -202,7 +204,6 @@ function eastQuayFreight(site,steel,mobile,body){
     [84.6,-296.7,92.5,-292.6,3.5],
     [54.3,-210.7,64.4,-201.0,5.7],
     [82.4,-298.7,91.4,-296.77,2.4],
-    [-188.6,-244.3,-162.1,-233.3,3.8],
     [-90.1,301.1,-80.0,328.7,8.8],
     [293.6,614.0,299.9,626.9,6.3],
     [300.5,607.8,322.5,613.65,6.4],
@@ -892,7 +893,7 @@ export function port(scene,light,mobile){
     function landingPrint(){
       const canvas=document.createElement('canvas')
       canvas.width=canvas.height=512
-      const c=canvas.getContext('2d')
+      const c=record(canvas)
       c.fillStyle='#f3f3ee';c.fillRect(0,0,512,512)
       const navy='#16488c',red='#c32b3e',ink='#202933'
       const path=(k,pts)=>{
@@ -946,7 +947,7 @@ export function port(scene,light,mobile){
       show(r,s,c)
       if(!board.drawRange.count)return
       const uniforms=sign.material.uniforms
-      uniforms.tex.value=landingPrint();uniforms.mapped.value=true
+      uniforms.tex.value=landingPrint();uniforms.mapped.value=true;inkSheet(sign,uniforms.tex.value.image,light,{name:'夢洲浮桟橋（東）の字'})
       sign.onBeforeRender=show
     }
     for(const [put,name,d] of [[wall,'波除堤・浮体・渡橋・待合所と護岸側の上屋',0],[frame,'乗降部の骨組・防舷材・仮囲いと柵',mobile?183:323],[fine,'柵の縦桟・鎖・救命具・窓の細部',mobile?49:87],[shaft,'係留杭と上屋端の支持',0],[rod,'上屋中間柱・丸形防舷材',mobile?295:516],[hardware,'係船柱と防舷材固定具',mobile?83:153]]){
@@ -2550,6 +2551,7 @@ function portLanes(scene,light,mobile){
   // 太陽光の列は架台ごとに一枚の面。画素より細い目地を遠くで繰り返さない。
   mat.fragmentShader=mat.fragmentShader.replace('vec3 base=tint*col;',`
   vec3 base=tint*col;
+${siteShade}
   vec2 solarWidth=max(fwidth(U),vec2(.0001));
   if(U.y>.9){
     vec2 edge=abs(fract(U+.5)-.5);
@@ -2570,13 +2572,13 @@ function portLanes(scene,light,mobile){
   const mesh=new T.Mesh(geo,mat)
   mesh.name='港湾構内の車道と駐車列・北の待機場'
   scene.add(mesh)
-  solarPlant(scene,mat)
+  solarPlant(scene,mat,light)
 }
 
 // 大阪ひかりの森プロジェクト。正射51357380の撮影時点の列端、抜けと作業帯。
 // xは画像の左端、yは中心行の2倍、nは約4mピッチの区間数。製品枚数を表さない。
 // 高さと傾斜、支持点、個々のモジュールの目地は推定。配列は端末間で共通とする。
-function solarPlant(scene,mat){
+function solarPlant(scene,mat,light){
   const rows=[
     1337,42,6,1325,70,24,1601,70,6,1314,100,24,1590,99,24,1901,98,6,1302,128,24,1579,128,24,1886,128,33,
     1290,157,24,1567,157,24,1891,156,39,1880,186,39,1278,186,24,1555,186,24,1267,215,24,1543,214,24,1901,215,36,
@@ -2624,10 +2626,6 @@ function solarPlant(scene,mat){
     1852,116,29,8,1841,130,42,8,1595,324,29,8,1583,336,42,9,1352,625,31,9,
     1341,636,42,10,1108,889,29,10,1096,901,42,9,1045,1047,30,11,1034,1061,41,8
   ]
-  const boundary=[
-    80,216,154,216,164,229,164,786,-153,970,-161,965,-161,841,-153,832,-24,827,-12,825,
-    -11,818,-11,427,-17,424,-183,424,-193,414,-193,281,-181,265,59,265,73,256,75,224
-  ]
   const positions=[],colors=[],uv=[],indices=[]
   function point(x,h,z,k,u=0,v=0){
     positions.push(x,h,z)
@@ -2646,14 +2644,7 @@ function solarPlant(scene,mat){
   function tile(a,b,c,d,y,k){
     face([a,y,b],[a,y,d],[c,y,d],[c,y,b],k)
   }
-  const rim=[]
-  for(let i=0;i<boundary.length;i+=2){
-    const u=boundary[i],v=boundary[i+1]
-    const x=-589.42-.83236*u+.55424*v,z=-286.1-.55424*u-.83236*v
-    rim.push(new T.Vector2(x,z))
-    point(x,.012,z,0x65695f)
-  }
-  for(const [i,j,k] of T.ShapeUtils.triangulateShape(rim,[]))indices.push(i,k,j)
+  siteGround(point,indices,()=>positions.length/3)
   const px=.365889121286,pz=.442749325976,X=x=>-777.653428+x*px,Z=y=>-1033.411339+y*pz
   const north=1.38,south=.56,groups=new Map()
   function string(x,z,w,count,frame){
@@ -2701,6 +2692,7 @@ function solarPlant(scene,mat){
   const mesh=new T.Mesh(geometry(),mat)
   mesh.name='大阪ひかりの森・発電設備と保守区画'
   scene.add(mesh)
+  siteRoads(scene,light)
   // 車窓の17分35秒。列を横切る発電設備の低いコンクリート台、V字の支持材と上の鋼材を一組ずつ共用する。
   // 配置は正射画像の列から。架台の高さ、台座の断面、金物の幅は映像からの推定。
   positions.length=colors.length=uv.length=indices.length=0

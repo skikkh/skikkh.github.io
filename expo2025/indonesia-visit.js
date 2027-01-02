@@ -2655,9 +2655,9 @@ function build(scene,light,mobile,base,sign){
   // 舞台の35面。旗竿と躯体の段は保持し、水平面だけに板の割りと木目を重ねる。
   for(let i=10486;i<=10520;i++){
    const points=[0,1,2].map(j=>get(3*i+j,.009))
-   F(0xc6a27b,points,1,1,1,points.map(([x,,d])=>[x*6,d]))
+   F(0xb4a29f,points,1,1,1,points.map(([x,,d])=>[x*6,d]))
   }
-  for(const [x,z] of [[-9.33,61.9],[-1.68,63.38]]){
+  for(const [x,z] of [[-9.61,64.91],[-1.59,65.15]]){
    cyl(x,z,.163,.784,.09,0x27252b,5,10)
    cyl(x,z,.141,.875,1.89,0x2c2826,0,8)
    cyl(x,z,.142,2.765,.022,0x665c56,5,8)
@@ -2756,7 +2756,7 @@ function hullFinish(mat){
     bool idRim=(idSlab&&idHull.y>57.95||idRamp)&&P.y<.76;`
  const finish=original.replace(tint,tint+sides+`
     if(idRoof){
-      base=mix(base,vec3(.809,.798,.744),.87)*(.943+.113*sampleGrit.x);
+      // 屋根の色は ext-c-indonesia-roof.js の淡い灰色のまま。ここで黄みを重ねると、近づいた時だけ屋根がクリーム色に変わっていた。
       gloss=.047;
     }
     if(idFence||idStern){
@@ -2776,7 +2776,7 @@ function hullFinish(mat){
       float idDirt=smoothstep(.0,.25,P.y);
       base=mix(base,idShade,.96)*(.79+.2*idDirt+.06*(sampleGrit.g-.5));
       if(idSide)base*=1.-.078*idJoint;
-      if(idRim)base=mix(base,vec3(1.,.925,.775),1.-smoothstep(.016,.026,abs(P.y-.264)));
+      if(idRim)base=mix(base,vec3(1.,.925,.775),1.-smoothstep(.016,.026,abs(P.y-.555)));
       gloss=.095;
     }
     if(idStock){
@@ -2788,7 +2788,7 @@ function hullFinish(mat){
     }
  `).replace(light,light+sides+`
     if(idRim){
-      float idLine=abs(P.y-.264);
+      float idLine=abs(P.y-.555);
       fixtures+=vec3(1.,.826,.59)*(2.71*(1.-smoothstep(.015,.022,idLine))+.2*exp(-17.*idLine));
     }
     if(building==15.&&idHull.y>53.45&&idHull.y<64.78&&P.y<4.27){

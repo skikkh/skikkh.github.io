@@ -77,6 +77,7 @@ function surface(scene,light,raw){
     if(j===1){
       const start='vec3 base=tint*col;'
       material.fragmentShader=material.fragmentShader.replace(start,start+`
+        if(P.z< -45.&&base.g>base.b*1.2)base=vec3(.455,.400,.335)*(1.+.30*(texture2D(grain,P.xz*.9).r-.5)+.45*(texture2D(grain,P.xz*.11).g-.5));
         if(P.z> -33.){
           vec2 local=P.xz-vec2(277.5865,-19.968);
           float aa=clamp(.55*length(fwidth(P.xz)),.001,.08);
@@ -236,7 +237,11 @@ function stage(scene,light,level,blocks,mobile){
   }
   const sky=light.material(9,null,[1,1,1],true)
   // 真下からはわずかに上端が透け、浅い入射角では濃くなる。地表や背景を網の上に重ねない。
-  sky.transparent=true;sky.depthWrite=false;sky.forceSinglePass=true
+  // 奥行きを書かないと、下の客席の隅の陰が網の上にまだらに出る
+  sky.transparent=true;sky.depthWrite=true;sky.forceSinglePass=true
+  // 上から見える面は、むらのない白い網（空中写真）。地面用の汚れの模様を外す。
+  if(!sky.fragmentShader.includes('gloss=.168;'))throw new Error('舞台の屋根の素材')
+  sky.fragmentShader=sky.fragmentShader.replace('gloss=.168;','base=mix(base,vec3(.95,.945,.94),smoothstep(P.y+.3,P.y+2.5,cameraPosition.y));gloss=.168;')
   sky.fragmentShader=sky.fragmentShader.replace('if(any(isnan(result))',`
     vec2 stageUV=mat2(${cs},${-sn},${sn},${cs})*(P.xz-vec2(${X},${Z}));
     float facingMesh=clamp(abs(dot(n,view)),.0,1.);
@@ -251,6 +256,9 @@ function stage(scene,light,level,blocks,mobile){
     vec3 moonMesh=vec3(.873,.825,.668)*(.70+.64*soft-.21*topEdge)+result*.08;
     float through=clamp(.752+.209*(1.-facingMesh)+.051*power+.085*topEdge,.73,.983);
     result=mix(dayMesh,moonMesh,power)*woven;
+    float above=smoothstep(P.y+.3,P.y+2.5,cameraPosition.y);
+    result=mix(result,vec3(dot(vec3(.95,.945,.93),vec3(1.))/3.)*(1.-.7*after),above*(1.-power));
+    through=mix(through,.985,above);
     if(any(isnan(result))`).replace('haze(result,P),0.,16.),1.);','haze(result,P),0.,16.),through);')
   basin.mesh(scene,sky,'東内・雲の器の防風メッシュ')
   const up=V(0,1,0)

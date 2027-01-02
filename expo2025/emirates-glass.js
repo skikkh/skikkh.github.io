@@ -1,3 +1,4 @@
+import {colorPassOnly} from './light.js'
 // P18　東角の連続する二面。測量面の位置を保ったまま原画の代わりに透過面を置く。
 import * as T from './lib/three.module.min.js'
 import {wallKit,facade} from './glazing.js'
@@ -220,11 +221,18 @@ function create(light,source){
     vec3 ray=reflect(-view,n);
     vec3 env=mix(vec3(.214,.187,.146)*mix(1.,.16,power),
         atmosphere(ray)*mix(.6,.126,power),smoothstep(-.05,.19,ray.y));
-    result=mix(result,env,.26+.25*pow(1.-sat(dot(n,view)),4.));
+    vec2 eye18=cameraPosition.xz-vec2(${pose[0]},${pose[1]});
+    eye18=vec2(-.900891*eye18.x-.4340454*eye18.y,.4340454*eye18.x-.900891*eye18.y);
+    float out18=(1.-power)*(1.-step(-8.46,eye18.x)*step(eye18.y,0.)*step(-41.03+.26919*(eye18.x+8.4),eye18.y));
+    float open18=out18*smoothstep(14.2,17.2,P.y+40.*ray.y/max(.05,length(ray.xz)));
+    env=mix(env,mix(atmosphere(ray),vec3(.60,.70,.78)*(1.-.85*power),.55),open18*step(0.,ray.y));
+    result=mix(result,env,.26+.25*pow(1.-sat(dot(n,view)),4.)*(1.-open18*.4)+open18*.42);
     result=mix(result,vec3(.76,.805,.83)*(.87-.68*night)+env*.11,film18*.87);
     if(any(isnan(result))`).replace('haze(result,P),0.,16.),1.);',
-    'haze(result,P),0.,16.),mix(.31+.64*pow(1.-sat(dot(n,view)),5.),.97,film18));')
+    'haze(result,P),0.,16.),mix(mix(.31+.64*pow(1.-sat(dot(n,view)),5.),max(.52,.31+.64*pow(1.-sat(dot(n,view)),5.)),open18),.97,film18));')
   skin.depthWrite=false
+  skin.allowOverride=false
+  colorPassOnly(skin) // 深度を書かないガラスには影の作成時だけ触れない。
   skin.side=T.FrontSide
   const film=new T.Mesh(skinGeometry,skin);film.name='P18 ガラス';root.add(film)
   return root

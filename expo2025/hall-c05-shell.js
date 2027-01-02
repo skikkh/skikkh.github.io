@@ -1,4 +1,5 @@
 // 三区画を結ぶ通路、待機する通路、鉄骨と屋根裏。床上3.65mまでの灰色の内張りと、その上のベージュの外壁面を分ける。
+import {commonsDoor} from './ext-d-commons-f.js'
 import {M} from './hall-c05-kit.js'
 import {R,inkSize} from './hall-c05-print.js'
 import {lining,facade,line,end,doors,walls,queue} from './hall-c05-route.js'
@@ -125,7 +126,7 @@ export function shell(k){
  // 左の戸口の扉。会期中は外へ開き、右の葉の内側に「入口」の紙が貼られていた。
  for(const [h,s] of [[doors[0][0]-.045,-1],[doors[0][1]+.045,1]]){
    const a=.06*s,q=[h+a,-1.13],c=[(h+q[0])/2,(-.0+q[1])/2],g=Math.atan2(q[1],q[0]-h)
-   k.turned(c[0],1.632,c[1],1.13,3.21,.045,g,0x4b515c,M.steel)
+   k.turned(c[0],1.632,c[1],1.13,3.21,.045,g,commonsDoor,M.steel)
    for(const y of [.24,1.65,2.95])k.box(h-.03,h+.03,y-.07,y+.07,-.055,-.005,0x9a9a96,M.steel)
    const n=[-Math.sin(g),Math.cos(g)],d=n[0]*s>0?-1:1
    k.tube([[q[0]+d*n[0]*.03,1.02,-1.0],[q[0]+d*n[0]*.085,1.02,-1.0],[q[0]+d*n[0]*.085,1.32,-1.0],[q[0]+d*n[0]*.03,1.32,-1.0]],.012,0xa8a9a8,M.steel,8)

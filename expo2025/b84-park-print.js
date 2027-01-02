@@ -1,5 +1,7 @@
 // SUNTORY PARK CAFE の壁画・番号表示・品書き・案内の印刷面。会期中の写真で読めた文字だけを組み、読めない文は行の濃淡に留める。
 // 壁画は写真を貼らず、見えた図柄の輪郭を簡略にして描き起こした。写らない範囲は地の色だけ。二次元コード・個人の番号・支払いの画面は作らない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 import {blob,curve} from './b84-park-kit.js'
@@ -14,7 +16,7 @@ function words(g,s,x,y,size,to,color,font=latin,weight=600,align=0){
 }
 const box=(g,c,x,y,w,h,r=0)=>{g.fillStyle=c;g.beginPath();if(r)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);g.fill()}
 const disc=(g,x,y,r,c,line,w)=>{g.beginPath();g.ellipse(x,y,Array.isArray(r)?r[0]:r,Array.isArray(r)?r[1]:r,0,0,2*PI);if(c){g.fillStyle=c;g.fill()}if(line){g.strokeStyle=line;g.lineWidth=w;g.stroke()}}
-const rows=(g,x,y,w,n,step,h,c)=>{for(let i=0;i<n;i++)box(g,c,x,y+i*step,w*(1-.13*((i*5)%4)),h)}
+const rows=(g,x,y,w,n,step,h,c)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
 // 点列の面と線。soft なら点を通る曲線。
 function area(g,p,c,line,w=.05,soft=true){const q=soft?blob(p,6):p;g.beginPath();q.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();if(c){g.fillStyle=c;g.fill()}if(line){g.strokeStyle=line;g.lineWidth=w;g.lineJoin='round';g.stroke()}}
 function stroke(g,p,c,w=.05,soft=true){const q=soft&&p.length>2?curve(p,8):p;g.beginPath();q.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.stroke()}
@@ -113,7 +115,7 @@ const screen=numbers=>(g,w,h)=>{
  box(g,'#fbfdff',0,h*.76,w,h*.24);words(g,'番号が表示されましたらカウンターまでお越しください',w*.5,h*.83,h*.062,w*.72,'#3a4f86',jp,700,.5);words(g,'Please pick up at the offer counter',w*.42,h*.925,h*.044,w*.40,'#5d70a4',latin,500,.5);rows(g,w*.67,h*.912,w*.18,1,1,h*.028,'#a9b8d6')
 }
 const menu=(list,font)=>(g,w,h)=>{box(g,'#f4f7fb',0,0,w,h);let y=0;for(const [head,n,tone,span] of list){const q=h*span;if(tone)box(g,'#cfe0f3',0,y,w,q);let t=y+h*.032;for(const s of head){words(g,s,w*.045,t,h*.046,-w*.91,'#1f4fa8',font,700);t+=h*.045}
-  rows(g,w*.045,t+h*.004,w*.60,n,h*.0365,h*.013,'#9fb2d0');for(let i=Math.max(0,n-2);i<n;i++)box(g,'#8aa3ca',w*.80,t+h*.004+i*h*.0365,w*.155,h*.013);y+=q}}
+  const [list,cost]=n,m=list.length;list.forEach((s,i)=>words(g,s,w*.045,t+h*.0105+i*h*.0365,h*.027,-w*.64,'#3c5c94',font,500));cost.forEach((s,i)=>words(g,s,w*.955,t+h*.0105+(m-cost.length+i)*h*.0365,h*.025,-w*.27,'#3c5c94',font,600,1));y+=q}}
 const cone=(g,x,y,s,a,b)=>{g.save();g.translate(x,y);g.scale(s,s);box(g,'#9b8f93',-.012,1.52,.024,.42);disc(g,0,1.96,[.30,.055],'#c9c3d6','#8d8494',.02);area(g,[[-.30,.36],[.30,.36],[.03,1.62],[-.03,1.62]],'#c9803a','#a3602a',.02,false);for(let i=0;i<4;i++){stroke(g,[[-.24+i*.12,.40],[-.02+i*.03,1.30]],'#a9662c',.014,false);stroke(g,[[.24-i*.12,.40],[.02-i*.03,1.30]],'#e0a35c',.012,false)}disc(g,0,.34,[.31,.24],b);disc(g,0,.08,[.33,.30],a);g.restore()}
 const cells={
  mural:[1080,340,mural],lion:[640,348,lion],left:[600,299,left],peaks:[760,100,peaks],man:[236,362,man],right:[200,300,right],
@@ -130,22 +132,22 @@ const cells={
  order:[420,297,(g,w,h)=>{box(g,'#2e86ab',0,0,w,h);box(g,'#1f6f98',0,0,w,56);wave(g,14,10,46,'#fff');words(g,'HOW TO ORDER',74,20,24,140,'#fff','"Arial Black",'+latin,900);words(g,'モバイルオーダーのご利用方法',74,42,12,140,'#e6f3f8',jp,600);rows(g,232,12,172,4,11,4,'#bcdcea')
   const s=[['QRコードの','読み取り'],['アプリの認証'],['ご注文・決済'],['ご注文の完了'],['料理・ドリンクの完成','商品の受け取り']];s.forEach((t,i)=>{const x=12+i*80;box(g,'#f3f8fa',x,66,74,206,4);disc(g,x+37,84,12,i===4?'#c22a56':'#1f6f98');words(g,String(i+1),x+37,85,17,0,'#fff',latin,800,.5);t.forEach((q,j)=>words(g,q,x+37,104+j*9,8,Math.min(68,q.length*8),'#1d4d68',jp,700,.5));box(g,i===4?'#c22a56':'#d3e6ec',x+9,124,56,i===4?62:74,3);rows(g,x+7,i===4?196:206,60,6,11,4,'#aebfc7')});rows(g,40,281,330,1,1,5,'#cfe6ef')}],
  ice:[280,270,(g,w,h)=>{box(g,'#a9b9e2',0,0,w,h*.6);box(g,'#d0cdea',0,h*.58,w,h*.42);disc(g,40,20,[30,13],'#fff');words(g,'Häagen-Dazs',40,20,11,50,'#7b2c3a',slab,700,.5);for(const [x,s,a,b,c] of [[.24,'GREEN TEA','#9ccf24','#8fc21f','#7fb2a0'],[.50,'VANILLA','#f6e6bd','#efd9a4','#ffffff'],[.75,'STRAWBERRY','#f3d3d3','#ecc2c6','#cf5bb0']]){cone(g,w*x,h*.27,70,a,b);arc(g,s,w*x,h*.31,44,PI*1.24,PI*1.76,11,c,false,latin)}
-  disc(g,w*.78,h*1.0,[w*.32,h*.25],'#f7f7fb');rows(g,w*.56,h*.83,w*.32,3,10,4,'#a7a9b8');words(g,'¥700',w*.97,h*.945,24,58,'#33343c',latin,500,1)}],
- menuJ:[200,335,menu([[['ドリンク'],6,0,.30],[['ハーゲンダッツ アイスクリーム','フロート'],4,1,.29],[['サンドウィッチ'],2,0,.19],[['ハーゲンダッツ アイスクリーム'],2,1,.22]],jp)],
- menuE:[190,330,menu([[['DRINK'],6,0,.31],[['Häagen-Dazs Ice Cream','Float'],4,1,.29],[['SANDWICH'],2,0,.19],[['Häagen-Dazs Ice Cream'],2,1,.21]],latin)],
+  disc(g,w*.78,h*1.0,[w*.32,h*.25],'#f7f7fb');[['ハーゲンダッツ アイスクリーム',.846,8.5,jp],['ダブル（コーン）',.878,8.5,jp],['Double Ice Cream Cone',.910,8,latin],['グリーンティー / バニラ / ストロベリー',.940,5.5,jp],['Green Tea / Vanilla / Strawberry',.965,5.5,latin]].forEach(([s,y,q,f])=>words(g,s,w*.555,h*y,q,-w*.195,'#4b4d5c',f,500));words(g,'¥700',w*.97,h*.945,24,58,'#33343c',latin,500,1)}],
+ menuJ:[200,335,menu([[['ドリンク'],[['サントリー BOSS アイスコーヒー','ペプシコーラ','サントリー なっちゃんオレンジ','サントリー C.C.レモン','サントリー POP メロンソーダ','サントリー 烏龍茶'],['REGULAR ¥500','LARGE ¥700']],0,.30],[['ハーゲンダッツ アイスクリーム','フロート'],[['BOSS アイスコーヒーフロート','ペプシコーラフロート','C.C.レモンフロート','POP メロンソーダフロート'],['REGULAR ¥800','LARGE ¥1,000']],1,.29],[['サンドウィッチ'],[['まい泉 ヒレかつサンド（3切）','まい泉 ポケットサンド'],['¥780','¥880']],0,.19],[['ハーゲンダッツ アイスクリーム'],[['ダブル（コーン）','グリーンティー / バニラ / ストロベリー'],['ALL ¥700']],1,.22]],jp)],
+ menuE:[190,330,menu([[['DRINK'],[['Suntory BOSS Coffee (Ice)','Pepsi','Suntory "Natchan" Orange','Suntory C.C.Lemon','Suntory POP Melon Soda','Suntory Oolong Tea'],['REGULAR ¥500','LARGE ¥700']],0,.31],[['Häagen-Dazs Ice Cream','Float'],[['BOSS Ice Coffee Float','Pepsi Float','C.C.Lemon Float','POP Melon Soda Float'],['REGULAR ¥800','LARGE ¥1,000']],1,.29],[['SANDWICH'],[['"Maisen" Fillet Cutlet Sandwich','"Maisen" Pocket Sandwich'],['¥780','¥880']],0,.19],[['Häagen-Dazs Ice Cream'],[['Double Ice Cream Cone','Green Tea / Vanilla / Strawberry'],['ALL ¥700']],1,.21]],latin)],
  logo:[270,284,(g,w,h)=>{box(g,'#4fb0de',0,0,w,h);wave(g,w*.27,h*.17,w*.47,'#fff');script(g,w*.31,h*.36,w*.42,'#fff',.055);words(g,'SUNTORY',w*.5,h*.44,10,w*.17,'#fff',latin,900);
   g.save();g.scale(w/630,h/640);const b='#1c59b8';area(g,[[60,640],[70,500],[150,430],[260,450],[330,520],[320,640]],'#7fb4e6',b,11);area(g,[[560,640],[560,520],[480,430],[380,430],[320,470],[330,560],[430,590]],'#f59a43',null,0);area(g,[[380,640],[420,560],[560,560],[540,640]],'#fff',null,0)
   area(g,[[370,410],[370,370],[430,350],[500,350],[540,400],[560,430],[565,500],[500,520]],'#7fb4e6',b,11);for(const [x,y,e] of [[210,410,1],[420,415,-1]]){area(g,[[x-46,y-40],[x,y-58],[x+44,y-40],[x+72*e+(e<0?-8:0),y-10],[x+38,y+14],[x+8,y+62],[x-30,y+40],[x-58,y+4]],'#fff',b,10);stroke(g,[[x-9,y-24],[x-9,y+10]],b,9,false);stroke(g,[[x+11,y-24],[x+11,y+10]],b,9,false)}
   disc(g,110,455,44,'#fff');disc(g,520,480,44,'#fff');box(g,'#fff',235,525,70,115);box(g,'#fff',325,525,72,115);stroke(g,[[318,524],[398,524],[398,640]],b,11,false);stroke(g,[[60,640],[66,520],[120,450]],b,11);stroke(g,[[540,640],[560,560],[555,520]],b,11);g.restore()}],
  sando:[256,274,(g,w,h)=>{box(g,'#f6cf2e',0,0,w,h);disc(g,22,20,12,null,'#7a4a1c',2.4);for(let i=0;i<4;i++)disc(g,22+5*cos(PI*i/2+.8),20+5*sin(PI*i/2+.8),4,null,'#7a4a1c',1.4);words(g,'まい泉',52,25,18,36,'#5a3c1c','"Hiragino Mincho ProN","Yu Mincho",serif',600);arc(g,'SANDWICH',w*.36,h*.36,56,PI*1.28,PI*1.72,13,'#5a3c1c',false,latin)
   disc(g,w*.51,h*.54,[w*.39,h*.235],'#fbfbf6','#e3dcc6',3);disc(g,w*.35,h*.42,[w*.165,h*.13],'#f7e6c0','#ddc391',2);disc(g,w*.36,h*.42,16,null,'#8b4a22',1.6);for(let i=0;i<4;i++)disc(g,w*.36+7*cos(PI*i/2),h*.42+7*sin(PI*i/2),6,null,'#8b4a22',1.4);for(let i=0;i<3;i++){const x=w*(.44+i*.105),y=h*(.62-i*.055);area(g,[[x,y],[x+22,y-14],[x+46,y+14],[x+24,y+34]],'#f3e3c4','#d3b98c',1.6,false);area(g,[[x+5,y+1],[x+18,y-6],[x+32,y+9],[x+21,y+17]],'#c98a55','#8a3a1c',2.2)}
-  disc(g,w*.80,h*1.0,[w*.36,h*.24],'#fbfbf6');rows(g,w*.51,h*.83,w*.27,2,8,4,'#b8b2a4');rows(g,w*.51,h*.93,w*.27,2,8,4,'#b8b2a4');words(g,'¥780',w*.985,h*.86,19,46,'#33302a',latin,500,1);words(g,'¥680',w*.985,h*.955,19,46,'#33302a',latin,500,1)}],
+  disc(g,w*.80,h*1.0,[w*.36,h*.24],'#fbfbf6');[['まい泉 ヒレかつサンド（3切）',.846,8,jp],['"Maisen" Fillet Cutlet Sandwich',.876,7,latin],['まい泉 ポケットサンド',.941,8,jp],['"Maisen" Pocket Sandwich',.971,7,latin]].forEach(([s,y,q,f])=>words(g,s,w*.52,h*y,q,-w*.27,'#4a453b',f,500));words(g,'¥780',w*.985,h*.86,19,46,'#33302a',latin,500,1);words(g,'¥880',w*.985,h*.955,19,46,'#33302a',latin,500,1)}],
  ...Object.fromEntries([0,1].map(i=>['pepsi'+i,[200,150,(g,w,h)=>{box(g,'#e4eaec',0,0,w,h);box(g,i?'#16244e':'#8a7468',6,6,88,92);disc(g,50,52,24,'#fff');g.save();g.beginPath();g.arc(50,52,24,0,2*PI);g.clip();box(g,i?'#d0303a':'#e07a52',26,28,48,15);box(g,i?'#2350a8':'#e9b9a0',26,61,48,16);g.restore();words(g,'PEPSI',50,52,15,38,i?'#101a38':'#c0492e','"Arial Black",'+latin,900,.5)
   const c=['#4a79c8','#8fc6e0','#e8d84a','#a9d05a','#f0b23c','#6cc0a4'];for(let y=0;y<3;y++)for(let x=0;x<3;x++)disc(g,114+x*30,22+y*30,11,c[(x*2+y+i)%6]);for(let x=0;x<6;x++)disc(g,22+x*31,124,12,c[(x*5+2+i)%6])}]]))
 }
 export function prints(mobile){
  const q=mobile?.5:1,canvas=document.createElement('canvas');canvas.width=W*q;canvas.height=H*q
- const g=canvas.getContext('2d');g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,W,H)
+ const g=pen(canvas.getContext('2d'),letters);g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,W,H)
  const at={};let foot=0,free=[[0,0,W,H]]
  for(const [key,[w,h,draw]] of Object.entries(cells).sort((a,b)=>b[1][1]-a[1][1]||b[1][0]-a[1][0])){
   const e=w+8,f=h+8,spot=free.filter(q=>q[2]>=e&&q[3]>=f).sort((a,b)=>a[1]+f-(b[1]+f)||a[0]-b[0])[0]

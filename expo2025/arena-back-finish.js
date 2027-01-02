@@ -1,5 +1,6 @@
 // FOH棟の仕上げ。配光・影・天候は会場共通の式を使い、この棟に固有の凹凸と灯具だけを足す。
 import * as T from './lib/three.module.min.js'
+import {pile} from './ext-arena-lawn.js'
 import {air,vert,varying} from './light.js'
 const nan='if(any(isnan(result))'
 const swap=(m,pairs)=>{
@@ -75,7 +76,7 @@ export function turf(light){
     float fohPatch=noise2(fohTurf*.43)*.6+noise2(fohTurn*1.27)*.4;
     // 巻き芝の敷き幅は写真で読めないため帯は入れない。粒は画素より細かくなる距離で平均へ戻す。
     float fohFar=1.-smoothstep(.02,.09,fwidth(fohTurf.x)+fwidth(fohTurf.y));
-    base=col*clamp(1.+.16*fohCut+.19*fohPatch+.34*fohTuft*fohFar+.42*fohFibre*(1.-smoothstep(3.5,13.,dist)),.62,1.34);`],
+    base=col*vec3(1.,1.,1.1)*(1.+.16*fohCut)*${pile('fohTurf','(fwidth(fohTurf.x)+fwidth(fohTurf.y))')};`],
     ['gloss=.14;','gloss=.02;']
   ])
 }

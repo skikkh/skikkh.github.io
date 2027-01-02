@@ -2,6 +2,7 @@
 // 331-3・331-4・334-1・334-2・312-0・312-1・313-0。塀の支柱は左右同じ角度に並ぶ。
 import {at,centre,half,inside,mound,rings,yardAngle} from './arena-back-plan.js'
 import {sheetAreas} from './arena-back-print.js'
+import {slopeBox} from './ext-arena-cover.js'
 const rad=Math.PI/180
 // 3m幅6枚と無地の1枚。隣の支柱までの角度は2.45°。
 export const posts=[9.95,12.4,14.85,17.3,19.75,22.2,24.65,26.35].map(a=>a*rad)
@@ -38,7 +39,7 @@ export function earth(kit){
     for(let i=0;i<=16;i++)row.push(point(r,e*(i/8-1)))
     return row
   }),turfHex)
-  const far=[...rows];for(const r of [64.2,65.4,66.6,67.8,69,70,71.4,73,74.7,rings.turf])far.push(r)
+  const far=[...rows];for(const r of [64.2,65.4,66.6,67.8,69,70,71.1,rings.crest,73,74,74.8,rings.turf-.01])far.push(r)
   for(const side of [-1,1]){
     // 頂部とゲート側の斜面は一本の稜線で折れる（施設紹介No.27の空撮）。頂点を分けて角を残す。
     const upper=[],slope=[]
@@ -51,10 +52,11 @@ export function earth(kit){
     kit.sheet('turf',upper,turfHex);kit.sheet('turf',slope.slice(1),turfHex)
     const tip=slope[1],from=slope[0][0]
     kit.fan('turf',from,tip,turfHex)
-    // 広場側はほぼ垂直。芝を巻いた面で、板や箱に見せない。
+    // 裾の小さな縁。斜面は上の面が裾まで続く。
     const edge=[...upper.at(-1),...slope.at(-1).slice(1)],out=(rings.turf+.05)/rings.turf
     const high=edge.map(p=>[...p]),low=edge.map(([u,,v])=>[u*out,-.02,centre+(v-centre)*out])
     kit.sheet('turf',[high,low],turfHex)
+    if(side<0){const a=-9.92*rad,[u,v]=at(74.27,a);slopeBox(kit,[u,v],mound(u,v)+.06,[Math.sin(a),-Math.cos(a)])}
   }
 }
 export function screen(kit,near){

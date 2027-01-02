@@ -1,3 +1,5 @@
+import {thirdFloor} from './s16-community-plan.js'
+import {boarding} from './s16-ride.js'
 // S16-1 ミシュカ キッチン&バー（ハンガリー館 2階）。位置・寸法・歩ける範囲・昇降機の動き。立体と通行判定が同じ数値を使う。
 // 店の座標: a は東（コモンズ館側）が正、b は大屋根リング側の通りが正、y は会場の高さ（m）。棟の傾き 4.25 度に沿う。
 // 階段室の芯・2階の窓の折れ線は棟の測量面から、什器と建具は2025年7〜9月の来場者写真12枚の撮影位置を解いて求めた。
@@ -30,7 +32,7 @@ export const flights=[
 export const upFlight={a0:core.mid1,a1:core.e,b:12.76,steps:13,rise:4/26}
 export const landings=[[core.w,core.e,core.s,core.land,G+1.5],[core.w,core.e,core.start,core.n,G+3],[core.w,core.e,core.s,core.land,G+4.5]]
 
-// ---- 来客用の昇降機（地上と2階） ----
+// ---- 来客用の昇降機（地上・2階・催事時の3階） ----
 export const lift={a0:.33,a1:1.73,b0:15.2,b1:16.6,door0:.5,door1:1.55,top:2.13}
 
 // ---- 2階の待合 ----
@@ -215,7 +217,7 @@ function recessAt(a,b,X,Z){
  return within([recess.left,[-2.35,recess.back],[-.5,recess.back],[-.5,14.95],recess.out,[-2.91,15.38],[-3.13,14.23]],a,b)||h===undefined?G:h
 }
 // 昇降機。前に立つと来て、乗り切ると動く。
-const still=()=>({y:G,door:0,phase:'rest',hold:0,wait:0,going:G,served:false,rider:false,fresh:true})
+const still=()=>({y:G,door:0,phase:'rest',hold:0,wait:0,going:G,served:false,rider:false,fresh:true,from:G})
 export const car=still()
 // 人が乗っている間の最後の状態。棟が載せ直されても（resetCar）残し、かごの中へ戻った人の向きに使う。
 let ride=null
@@ -223,37 +225,37 @@ export function resetCar(){Object.assign(car,still())}
 // かごの前の両脇は扉の袖なので、敷居の幅だけを通す。
 const inCar=(a,b)=>b>core.n+.28&&b<lift.b1-.22&&(b>lift.b0+.2?a>lift.a0+.2&&a<lift.a1-.2:a>lift.door0+.18&&a<lift.door1-.18)
 const inThroat=(a,b)=>a>lift.door0+.18&&a<lift.door1-.18&&b>core.n-.201&&b<=core.n+.28
-export const floors=[G,F2]
-const level=foot=>foot>(G+F2)/2?F2:G
+export const floors=[G,F2,F3]
+const level=foot=>foot>(F2+F3)/2?F3:foot>(G+F2)/2?F2:G
 // 目の前の階で扉が開き切っているときだけ、敷居を越えられる。
 const openAt=y=>car.door>.94&&abs(car.y-y)<.004
 // 扉を通らずにかごの中へ現れた人（載せ直し、再読込、地図からの戻り）へ、かごを合わせる。足の高さは動かさない。
 function rejoin(foot){
- const y=min(F2,max(G,foot)),at=y-G<.02?G:F2-y<.02?F2:null,near=ride&&abs(foot-ride.y)<.6,moving=ride?.phase==='run'
+ const y=min(F3,max(G,foot)),nearest=level(y),at=abs(nearest-y)<.02?nearest:null,near=ride&&abs(foot-ride.y)<.6,moving=ride?.phase==='run'
  if(at===null||near&&moving&&ride.going!==at){
-  // 階の途中は、乗っていた時の向きへ続ける。向きの記録がない再読込では、地上の間際だけ地上へ、ほかは2階へ。
-  Object.assign(car,{y,door:0,phase:'run',hold:0,served:false,going:moving?ride.going:y-G<.3?G:F2})
+  // 階の途中は、乗っていた時の向きへ続ける。向きの記録がない再読込だけは、地上の間際は地上へ、他は直上の階へ向かう。
+  Object.assign(car,{y,door:0,phase:'run',hold:0,served:false,from:near&&moving?ride.from:y,going:near&&moving?ride.going:y-G<.3?G:y>F2?F3:F2})
  }else Object.assign(car,{y:at,door:1,phase:'open',hold:0,going:at,served:near&&!moving?ride.served:true})
 }
 export function stepLift(dt,a,b,foot){
- const aboard=inCar(a,b)&&foot>G-.6&&foot<F2+.6
+ const aboard=inCar(a,b)&&foot>G-.6&&foot<F3+.6
  if(aboard){
   // 歩いて乗る時は、扉が開き、足とかごの高さが同じ。
   if(car.rider?abs(foot-car.y)>.6:car.fresh||car.door===0||abs(foot-car.y)>.02)rejoin(foot)
- }else if(car.rider?car.door>0:car.fresh&&foot<F2+.3)ride=null // 扉から降りた。または、載せ直した時に外や別の階を歩いている。
+ }else if(car.rider?car.door>0:car.fresh&&foot<F3+.3)ride=null // 扉から降りた。または、載せ直した時に外や別の階を歩いている。
  car.fresh=false;car.rider=aboard
  const throat=inThroat(a,b)&&abs(foot-car.y)<.6
- const at=!aboard&&!throat&&a>lift.door0-.05&&a<lift.door1+.05&&b>13.95&&b<core.n&&(abs(foot-G)<.4||abs(foot-F2)<.4)?level(foot):null
+ const at=!aboard&&!throat&&a>lift.door0-.05&&a<lift.door1+.05&&b>13.95&&b<core.n&&abs(foot-level(foot))<.4?level(foot):null
  car.wait=at===null?0:car.wait+dt
  if(!aboard)car.served=false
  if(car.phase==='rest'){
   if(aboard){car.phase='opening'}
-  else if(car.wait>.45){if(abs(at-car.y)<.01)car.phase='opening';else{car.going=at;car.phase='run'}}
+  else if(car.wait>.45){if(abs(at-car.y)<.01)car.phase='opening';else{car.going=at;car.from=car.y;car.phase='run'}}
  }else if(car.phase==='opening'){
   car.door=min(1,car.door+dt/1.5);if(car.door===1){car.phase='open';car.hold=0}
  }else if(car.phase==='open'){
   car.hold=throat||at===car.y?0:car.hold+dt
-  if(aboard&&!car.served){if(car.hold>1.2){car.phase='closing';car.going=car.y===G?F2:G}}
+  if(aboard&&!car.served){if(car.hold>1.2){car.phase='closing';car.from=car.y;car.going=car.y===G?(boarding()?F3:F2):G}}
   else if(!aboard&&car.hold>3)car.phase='closing',car.going=car.y
   else if(aboard)car.hold=min(car.hold,1)
  }else if(car.phase==='closing'){
@@ -261,11 +263,11 @@ export function stepLift(dt,a,b,foot){
   else{car.door=max(0,car.door-dt/1.5);if(car.door===0){if(aboard&&car.going===car.y)car.phase='opening';else car.phase=car.going===car.y?'rest':'run'}}
  }
  if(car.phase==='run'){
-  const left=abs(car.going-car.y),done=min(left,F2-G-left),v=max(.12,min(1.35,1.5*Math.sqrt(max(0,min(left,done+.02)))))
+  const left=abs(car.going-car.y),done=min(left,abs(car.going-car.from)-left),v=max(.12,min(1.35,1.5*Math.sqrt(max(0,min(left,done+.02)))))
   car.y=left<=v*dt?car.going:car.y+Math.sign(car.going-car.y)*v*dt
   if(car.y===car.going){car.phase='opening';car.served=aboard}
  }
- if(aboard)ride={y:car.y,phase:car.phase,going:car.going,served:car.served}
+ if(aboard)ride={y:car.y,from:car.from,phase:car.phase,going:car.going,served:car.served}
  return car
 }
 // 会場XZと目の高さから床を返す。false は遮断、undefined は既存の判定に任せる。
@@ -280,14 +282,15 @@ export function access(X,Z,eye){
  }
  if(b>core.n-.201&&a>lift.door0-.2&&a<2.3&&b<lift.b1+.3){
   if(inCar(a,b)){
-   if(foot<G-1.3||foot>F2+1)return undefined
+   if(foot<G-1.3||foot>F3+1)return undefined
    // 乗っている人にはかごの床。載せ直しや地図からの戻りでは、stepLift がかごを合わせるまで、足の高さをそのまま床とする。
-   return car.rider&&abs(foot-car.y)<.6?car.y:min(F2,max(G,foot))
+   return car.rider&&abs(foot-car.y)<.6?car.y:min(F3,max(G,foot))
   }
   if(inThroat(a,b)){const y=level(foot);if(abs(foot-y)<1.35)return openAt(y)?y:false}
-  if(foot>G-1.3&&a>-.6&&b>core.n-.2)return foot>F2+2?undefined:false
+  if(foot>G-1.3&&a>-.6&&b>core.n-.2)return foot>F3+2?undefined:false
  }
- if(foot>F2+2.2)return undefined
+ if(foot>F3+1.4)return undefined
+ if(foot>F2+2.2)return thirdFloor(a,b)?F3:false
  if(foot>F2-1.2&&b<22.6){
   if(b<core.start&&b>core.s-.3&&a>core.w-.1&&a<core.e+.1){const y=stairAt(a,b,foot);return y===undefined?false:y}
   if(upstairs(a,b))return F2

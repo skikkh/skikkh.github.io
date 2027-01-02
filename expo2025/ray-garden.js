@@ -4,6 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {rays,steps,section,hill,foot,tilt,approach,along,bank,rows,firstPiers,innerPiers} from './ray-garden-way.js'
 
+import {rayShell,rayShellFar,ledgeSeats} from './ext-h-ray-shell.js'
 export function removeEnvelope(g,under,local,info){
  if(g.index.count!==10035||under.index.count!==2124)return
  const cut=[[],[]]
@@ -87,6 +88,8 @@ function batch(parent,light,info,net=false){
     float reveal75=abs(fract((rp75.x+.34)/2.166+.5)-.5)*2.166;
     float joint75=(1.-smoothstep(.002,.004+texel75.x*.63,reveal75))*(1.-smoothstep(.012,.063,texel75.x));
     result=(result+.037*(1.-illum75))*(1.-joint75*.385);
+    // 白い縁と灰色の壁。731-0と807-1のどちらでも、日陰の面が空と床の照り返しで明るい。
+    result+=base*vec3(.30,.31,.33)*(1.-.85*direct)*(1.-illum75);
     result+=vec3(.063,.051,.036)*illum75;
   }else if(U.x>2.5&&U.x<3.5){
     float val75=.5+.5*abs(n.y);
@@ -117,7 +120,7 @@ function batch(parent,light,info,net=false){
 const lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
 const add=(a,v)=>[a[0]+v[0],a[1]+v[1],a[2]+v[2]]
 const raised=(q,h)=>[q[0],q[1]+h,q[2]]
-const silver=0xa0adb4,shadow=0x52616e,pale=0xe4e4df,ink=0x505662,walk=0xd2b58c,wood=0xaf754b
+const silver=0xa0adb4,shadow=0x52616e,pale=0xe4e4df,ink=0x505662,walk=0xaeaba5,wood=0xaf754b
 export function rayGarden(parent,light,info){
  if(!info.rayGarden)return
  const solid=batch(parent,light,info),mesh=batch(parent,light,info,true),{quad}=solid
@@ -332,11 +335,11 @@ export function rayGarden(parent,light,info){
    beam([l,h+.062,c],[r,H+.062,c],width,.136,0x645139,0,true)
    for(const t of [v,V])beam([l,h+.095,t],[r,H+.095,t],.021,.165,0x7b8787,3,true)
   }
-  const m=Math.max(1,Math.floor((b-a)*Math.max(3.8,11.4*width)))
+  const m=Math.max(1,Math.floor((b-a)*Math.max(3.8,11.4*width)*(light.mobile?1:3.3)))
   for(let j=0;j<m;j++){
    const u=a+(b-a)*(j+.83*rand())/m,z=c+(rand()-.5)*width*.79
    const wave=.7+.165*Math.sin(u*1.52+c*5.54)+.17*Math.cos(.344*u+.6*c)
-   grass(u,z,y(n,u)+.122,height*wave*(.72+.63*rand()))
+   grass(u,z,y(n,u)+.122,1.2*height*wave*(.72+.63*rand()),rand()<.4)
   }
   if(lamps)for(let u=a+1.14;u<b-.36;u+=5.93)post(u,c,y(n,u)+.12)
  }
@@ -353,7 +356,7 @@ export function rayGarden(parent,light,info){
  for(const [n,a,b,v,V] of [[0,-20,21,24.815,26.794],[1,-33.3,23.87,21.93,24.27],[3,-12,42,17.115,19.32],[5,-10,44,9.992,14.203]]){
   for(let u=a+.21;u<b;u+=11.36){
    const H=y(n,u)+.003
-   quad([u-.11,y(n,u-.11)+.004,v],[u-.11,y(n,u-.11)+.004,V],[u+.11,y(n,u+.11)+.004,V],[u+.11,y(n,u+.11)+.004,v],0xb99877)
+   quad([u-.11,y(n,u-.11)+.004,v],[u-.11,y(n,u-.11)+.004,V],[u+.11,y(n,u+.11)+.004,V],[u+.11,y(n,u+.11)+.004,v],0x9d9a95)
    for(const z of [v+.103,V-.103])beam([u-.05,H,z],[u+.05,H,z],.103,.006,0x8c8172,3)
   }
  }
@@ -381,7 +384,7 @@ export function rayGarden(parent,light,info){
   for(let j=1;j<L;j++){
    const a=trace(route,j-1,-.982),b=trace(route,j,-.982),c=trace(route,j,.982),d=trace(route,j-1,.982)
    // 第一斜路にかかる部分は舗装を下で止め、交差部の二重面を避ける。
-   slab(a,b,c,d,.196,0xcfb495,5)
+   slab(a,b,c,d,.196,0xafaca6,5)
    if(up){
     if(j>1&&j<L-2)shoulder(d,c)
     if(j===L-2)shoulder(d,lerp(d,c,.19))
@@ -397,10 +400,10 @@ export function rayGarden(parent,light,info){
  {
   const [x,z,X,Z,n,h]=foot,w=Math.hypot(X-x,Z-z)
   const p=(i,Y,s)=>[x+(X-x)*i/n+(Z-z)*s/w,Y,z+(Z-z)*i/n+(x-X)*s/w]
-  slab(p(-1.76,.008,-.973),p(0,.008,-.973),p(0,.008,.973),p(-1.76,.008,.973),.083,0xc5b59d)
+  slab(p(-1.76,.008,-.973),p(0,.008,-.973),p(0,.008,.973),p(-1.76,.008,.973),.083,0xaca9a3)
   for(let i=0;i<n;i++){
    const Y=(i+1)*h/n
-   slab(p(i,Y,-.968),p(i+1,Y,-.968),p(i+1,Y,.968),p(i,Y,.968),.197,0xc4af92)
+   slab(p(i,Y,-.968),p(i+1,Y,-.968),p(i+1,Y,.968),p(i,Y,.968),.197,0xaca9a3)
    beam(p(i,Y+.005,-.95),p(i,Y+.005,.95),.039,.011,0x665b49)
   }
   for(const s of [-.96,.96])shoulder(p(0,.08,s),p(n,h+.04,s))
@@ -518,7 +521,7 @@ export function rayGarden(parent,light,info){
  }
  // 西端の劇場上方へ回り込む屋根。南の吹抜けと干渉する海側の屋根は原位置を保持。
  const west=x=>12.806+(x+13.58)*.074
- slab([-39.29,west(-39.29),9.62],[-13.58,west(-13.58),9.62],[-13.58,west(-13.58),14.68],[-40.92,west(-40.92),14.68],.55,0xbdbea2)
+ slab([-39.29,west(-39.29),9.62],[-13.58,west(-13.58),9.62],[-13.58,west(-13.58),14.68],[-40.92,west(-40.92),14.68],.55,0xaeaba5)
  for(const v of [9.665,14.653]){
   const x=v<10?-39.27:-40.84
   rim([x,west(x),v],[-13.56,west(-13.56),v])
@@ -528,6 +531,7 @@ export function rayGarden(parent,light,info){
   }
  }
  rim([-39.29,west(-39.29),9.62],[-40.92,west(-40.92),14.68])
+ rayShell({quad,beam,grass,y,mobile:light.mobile})
  solid.finish();mesh.finish()
 }
 
@@ -648,6 +652,7 @@ export function rayDistant(lo){
  span(5,-13.58,47.34,9.622,14.681,.545)
  slab([47.34,9.622,y(5,47.34)],[47.92,9.622,y(5,47.92)],[53.43,14.681,17.746],[47.34,14.681,y(5,47.34)],.545)
  slab([-39.29,9.62,10.903],[-13.58,9.62,12.806],[-13.58,14.68,12.806],[-40.92,14.68,10.783],.55)
+ rayShellFar(quad,y);ledgeSeats.shell=shell
  fence(0,-25.4,24.31,27.485,true)
  fence(0,-26.52,24.31,26.837);fence(0,-33.47,24.31,24.76)
  rail([24.31,26.837,5.283],[24.77,26.837,5.283]);rail([24.77,26.837,5.283],[27.21,24.334,5.283])

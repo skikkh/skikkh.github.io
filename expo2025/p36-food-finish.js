@@ -22,6 +22,12 @@ export function finish(light,ink,glass=false,maps={},mobile=false){
    varying vec3 P,Q;varying vec4 tone36,soft36;varying vec2 panel;
    void main(){
     P=(modelMatrix*vec4(position,1.)).xyz;Q=vec3(position.xy,-position.z);panel=uv;tone36=finish;soft36=bend;
+    // 板の長手と、それに直交する二方向の和。上面から小口まで座標を連続させる。
+    if(bend.w<0.){
+     vec3 axis=normalize(bend.xyz);
+     vec3 side=normalize(cross(axis,abs(axis.y)>.9?vec3(0.,0.,1.):vec3(0.,1.,0.)));
+     soft36.xy=vec2(dot(Q,axis),dot(Q,side+cross(side,axis)));
+    }
     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
    }`,
   fragmentShader:air+`
@@ -156,8 +162,9 @@ export function finish(light,ink,glass=false,maps={},mobile=false){
      base*=(.50+.80*plank)*(.80+.40*hash36(vec2(id,floor(face.x/2.4))))*(1.-.55*line36(face.y/.15,.014));
      N=bump36(N,(plank.g*.0016-.004*smoothstep(.44,.5,abs(e)))*(1.-far));gloss=terrace>.5?(k==16.?1.15:.75):.25;
     }else if(k==8.){// 無垢の木の家具
-     vec3 plank=texture2D(wood,face*vec2(.6,2.1)).rgb;base*=.74+.40*plank+.12*(grit.g-.5);
-     N=bump36(N,plank.g*.0007*(1.-smoothstep(.002,.012,fwidth(face.y))));gloss=.30;
+     vec2 boardUV=soft36.w<0.?soft36.xy:face;
+     vec3 plank=texture2D(wood,boardUV*vec2(.6,2.1)).rgb;base*=.74+.40*plank+.12*(grit.g-.5);
+     N=bump36(N,plank.g*.0007*(1.-smoothstep(.002,.012,fwidth(boardUV.y))));gloss=.30;
     }else if(k==0.){gloss=.45;
     }else if(k==18.){// 軒裏の格子。目は奥行き方向に約7.5cm、間は奥まって暗い。
      // 斜めから見ると、間から上の段の側面がのぞく。
@@ -228,6 +235,11 @@ export function finish(light,ink,glass=false,maps={},mobile=false){
      colour=mark.rgb*base*lit;
     }else if(k==9.||k==15.){// 帆布。9 は束ねた幕、15 は傘。日の当たる面の光は裏へ抜ける。
      float weave=.965+.035*sin(face.x*900.)*(1.-smoothstep(.0006,.003,fwidth(face.x))),f=dot(N,S),pass=max(0.,-f);
+     // 幕の谷だけを薄く暗くする。裏から見たときは山と谷が入れ替わる。
+     if(k==9.&&soft36.w>.5){
+      float relief=(soft36.w*127.-96.)/30.*sign(dot(soft36.xyz,E));
+      weave*=1.-.14*smoothstep(.05,.95,-relief);
+     }
      vec3 through=vec3(1.,.90,.74);
      if(k==15.){
       float c=S.y>.03?wall36(Q,S)*step(.02,S.y):0.;

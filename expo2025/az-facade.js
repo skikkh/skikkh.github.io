@@ -112,7 +112,16 @@ void main(){
  float side=abs(dot(n.xz,vec2(-.16132155,.98690190)));
  float shade=mix(1.,.835,smoothstep(.3,2.7,min(-v,13.79+v))*smoothstep(.04,1.,u)*(1.-smoothstep(18.,20.,u)));
  float bounce=.885+.115*smoothstep(0.,7.,P.y);
- vec3 day=vec3(.739,.747,.76)*shade*bounce+vec3(.355,.32,.264)*sat(dot(sun,n))*shade;
+ // 日陰の格子は、日なたの舗装の約4割の明るさ。日なたでは白く光る。
+ // 撮影者の違う昼の写真5枚（HETGALLERY 1・4枚目、Wikimedia Commons 2025-06-20 12:57、2025-08-31 12:51、2025-09-01）の比から決めた。
+ vec3 day=vec3(.540,.547,.556)*shade*bounce+vec3(.86,.83,.76)*sat(dot(sun,n))*shade;
+ // 撮影者5人の昼の写真で、格子の板は明るく、穴の奥は暗い（板と穴の明るさの比は約2〜5倍）
+ // azInner 骨組の箱の裏側を見ている面。中は光が回らず、格子の穴から暗く見える
+ float ribN=floor((u+.7)/2.8),ribM=ribN<.5?.55:.65+2.8*ribN,eyeU=dot(eye.xz,vec2(-.16132155,.98690190)),eyeV=dot(eye.xz,vec2(-.98690190,-.16132155));
+ float azOut=u>19.?(u>28.?1.:-1.):sign(u-ribM),azAcross=step(.7,abs(dot(n.xz,vec2(-.16132155,.98690190)))),azInner=0.;
+ if(part<.5)azInner=abs(n.y)>.7?step(eye.y,0.)*step(9.,P.y):mix(step(eyeV*(v>-6.9?1.:-1.),0.),step(eyeU*azOut,0.),azAcross);
+ day*=mix(1.36,.42,azInner);
+ day*=mix(1.,.90,smoothstep(1.4,3.,u)*(1.-smoothstep(18.5,19.4,u))*(part<.5?azAcross:.5)*smoothstep(.3,1.2,min(-v,13.79+v))); // 弧の奥の面は空から遠く、正面の約半分の明るさ
  // 夜景の照り返し。弧の天端と脚元で色が変わる。
  float glow=exp(-.42*abs(P.y-.7))+.31*exp(-.64*abs(P.y-10.2));
  float index=clamp(floor((u+1.)/2.8),0.,6.);
@@ -128,6 +137,9 @@ void main(){
  spots+=vec3(.47,.51,.087)*(spillA+.53*spillB)+vec3(.457,.27,.122)*high;
  vec3 evening=mix(lamps,spots,arch);
  if(part>.5)evening=mix(lamps,mix(tint,opposite,smoothstep(-8.,-4.,v))*(.89+.167*glow+.25*spillA+.18*high)+.124,weight);
+ // 夜、外側の格子そのものは照らされず灰色に沈む。暖かい灯りは柱の列と正面の両端だけ（HETGALLERY 25・28枚目、Wikimedia Commons 2025-06-18 19:35）。
+ float dimFront=(1.-smoothstep(.30,.60,u))*smoothstep(1.0,1.7,min(-v,13.79+v)),dimShop=smoothstep(19.75,20.15,u);
+ if(part<.5)evening=mix(evening,vec3(.118,.114,.113)+vec3(.10,.072,.040)*exp(-.55*max(P.y,0.)),max(dimFront,dimShop));
  vec3 color=mix(day,evening,max(after,night));
  float rim=pow(1.-abs(dot(n,eye)),4.);
  color=(color+.07*rim)*(1.-.25*joint-.27*edge);
@@ -166,13 +178,13 @@ void main(){
  if(P.y<captureFloor)discard;
  vec3 n=normalize(cross(dFdx(P),dFdy(P))),V=normalize(cameraPosition-P);
  float power=max(after,night),spec=pow(sat(dot(reflect(-V,n),sun)),32.);
- vec3 day=vec3(.575,.594,.622)*(.81+.39*sat(dot(sun,n)));
+ vec3 day=vec3(.575,.594,.622)*(.62+.88*sat(dot(sun,n)));
  vec3 dark=vec3(.23,.174,.125);
- if(part<.5){day*=.53;dark*=.5;}
- else if(part<1.5){day*=1.18;dark=vec3(.59,.547,.565);}
+ if(part<.5){day*=.8;dark*=.5;}
+ else if(part<1.5){day*=1.18;dark=vec3(.59,.547,.565);if(P.y>10.5&&dot(P.xz-vec2(69.757835,-234.61142),vec2(-.16132155,.9869019))>19.9)dark=vec3(.155,.150,.150);} // 店の側の窓の上の帯も、格子と一緒に夜は沈む
  else if(part<2.5){day=vec3(.105,.113,.128);dark=vec3(.061,.058,.054);}
  else if(part<3.5){day=vec3(.262,.283,.321);dark=vec3(.053,.066,.093);}
- else if(part<4.5){day=vec3(.885,.89,.91);dark=vec3(1.44,1.54,1.76);}
+ else if(part<4.5){day=vec3(1.,1.01,1.02)+.1*sat(dot(sun,n));dark=vec3(1.44,1.54,1.76);}
  else if(part<5.5){day=vec3(.89,.86,.76);dark=vec3(2.,1.57,.87);}
  else if(part<6.5){day=vec3(.345,.36,.39);dark=vec3(.125,.109,.099);}
  else if(part<7.5){day=vec3(.2,.244,.295);dark=vec3(.027,.042,.068);}
@@ -208,12 +220,24 @@ function structure(frame){
  }
 }
 
+// 館名の字を手前へ厚くし、輪郭の縁から黒い側面を作る。
+function deepLetters(frame,letters,depth=.10){
+ const name=p=>p.map(x=>Math.round(x*1000)).join(),edges=new Map(),out=(p,w)=>[p[0]+w[0]*depth,p[1],p[2]+w[1]*depth]
+ for(const [a,w] of letters){
+  frame.face(4,a.map(p=>out(p,w)))
+  for(let i=0;i<3;i++){
+   const p=a[i],q=a[(i+1)%3],k=[name(p),name(q)].sort().join('|')
+   edges.set(k,edges.has(k)?null:[p,q,w])
+  }
+ }
+ for(const e of edges.values())if(e)frame.face(2,[e[0],e[1],out(e[1],e[2]),out(e[0],e[2])])
+}
 // 3-4-1 の三角形から曲線を拾い、見込みは鉛直投影せず弧長で展開する。
 function splitShell(base,panels,frame,pools,curve){
  const g=base.geometry,idx=g.index.array,p=g.attributes.position
  if(idx.length!==8680*3||p.count!==10608)return
  const pts=Array.from({length:p.count},(_,j)=>local([p.getX(j),p.getY(j),p.getZ(j)]))
- const keep=[],runs=Array.from({length:10},()=>[])
+ const letters=[],keep=[],runs=Array.from({length:10},()=>[])
  function panel(k){
   if(!panels.has(k))panels.set(k,new Parts())
   return panels.get(k)
@@ -229,7 +253,8 @@ function splitShell(base,panels,frame,pools,curve){
   const [x,y,z]=[0,1,2].map(i=>Math.min(a[0][i],a[1][i],a[2][i]))
   const [r,h,v]=[0,1,2].map(i=>Math.max(a[0][i],a[1][i],a[2][i]))
   if(y>9.8&&(x<-.01||v>.01||r>37.84)){
-   frame.face(x<-.046&&r<-.046||z>.046||x>37.877?4:2,a)
+   const way=x<-.046&&r<-.046?[-1,0]:z>.046?[0,1]:x>37.877?[1,0]:null
+   if(way)letters.push([a,way]);else frame.face(2,a)
    continue
   }
   const dx=r-x,dy=h-y,dz=v-z
@@ -288,6 +313,7 @@ function splitShell(base,panels,frame,pools,curve){
    }
   }
  }
+ deepLetters(frame,letters)
  g.setIndex(keep)
  return runs.map(line=>line.length)
 }
@@ -305,10 +331,17 @@ export function azFacade(meshes,light,ring,renderer,ground){
  const glass=glazing(context,frame)
  const m=frame.mesh('骨組・館名',material(light,frameShader))
  m.userData.arcs=arcs
- meshes.push(m,court(context,pools),glass)
+ const yard=court(context,pools)
+ meshes.push(m,yard,glass)
  screens(light,meshes,panels)
  const faces=meshes.filter(m=>/^C07 透かし (東|西)$/.test(m.name))
- let prev,request,reflection,interior,upper,teaJob,tea
+ let prev,request,reflection,interior,upper,teaJob,tea,figures,figureJob
+ // 七像は正面の広場やリングの上からも見える。館内とは別に、遠くから読み込む。
+ function dropFigures(){
+  if(!figures)return
+  figures.abort();figures=null;reflection=null;figureJob=undefined;meshes.azFine=undefined
+  releaseChildren(yard,renderer)
+ }
  function dropTea(){
   if(!tea)return
   tea.abort();tea=null
@@ -323,31 +356,35 @@ export function azFacade(meshes,light,ring,renderer,ground){
  }
  function drop(){
   if(!request)return
-  request.abort();request=null;reflection=null
+  request.abort();request=null
   dropUpper();dropTea();interior=null
   releaseChildren(m,renderer)
-  meshes.azReady=meshes.azFine=undefined
+  meshes.azReady=figureJob
  }
- m.geometry.addEventListener('dispose',drop)
+ m.geometry.addEventListener('dispose',()=>{drop();dropFigures()})
  meshes.azView=(pos,seconds=0)=>{
   const v=(pos.x-X)*s+(pos.z-Z)*b
   const u=(pos.x-X)*b-(pos.z-Z)*s
   const d=Math.hypot(Math.max(-u,u-37.83,0),Math.max(0,v,-13.79-v),Math.max(0,pos.y-12))
+  if(!figures&&d<95){
+   figures=new AbortController()
+   const signal=figures.signal
+   meshes.azReady=figureJob=sculpture({...context,signal}).then(part=>{
+    if(!part)return
+    if(signal.aborted){part.geometry.dispose();part.material.dispose();return}
+    reflection=part
+    attachDetail(yard,part)
+    light.refresh()
+    return meshes.azFine=part.azView(pos,seconds,d<13&&pos.y<8&&u<29)
+   }).catch(e=>{if(!signal.aborted)console.warn('C07 七像',e)})
+  }else if(figures&&d>105)dropFigures()
   if(!request&&d<32){
    request=new AbortController()
    const signal=request.signal
    const inside=hall({...context,signal})
    interior=inside.mesh
    attachDetail(m,interior)
-   const statues=sculpture({...context,signal}).then(part=>{
-    if(!part)return
-    if(signal.aborted){part.geometry.dispose();part.material.dispose();return}
-    reflection=part
-    attachDetail(m,part)
-    light.refresh()
-    return meshes.azFine=part.azView(pos,seconds,d<13&&pos.y<8&&u<29)
-   }).catch(e=>{if(!signal.aborted)console.warn('C07 七像',e)})
-   meshes.azReady=Promise.all([statues,inside.ready])
+   meshes.azReady=Promise.all([figureJob,inside.ready])
   }else if(request&&d>40)drop()
   if(request){
    const range=Math.hypot(Math.max(25.55-u,u-37.42,0),Math.max(v+.42,-7.79-v,0),Math.max(7.23-pos.y,pos.y-10.16,0))

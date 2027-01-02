@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // 夢洲駅・南東出入口。原点は PLATEAU 0-7 の水平外接矩形の中心。
 // +z は正面からエレベーター側。太陽工業の施工寸法で膜の外周を拘束する。
 import * as T from './lib/three.module.min.js'
@@ -15,12 +16,38 @@ const floor=z=>z< -37.53?Math.max(0,z-toe)*drainSlope:
  .018+.364*T.MathUtils.clamp((z+37.53)/4.53,0,1)
 const frontPiers=[5.08,-2.49]
 
-// 通行は正面の踊り場と背面のエレベーター前まで。地下・可動部へは進入させない。
+// 駅の組立中も会場の大階段を歩ける。踏面と踊り場は stairwell、曲線は stationBank と共用。
+const pitch=.309,flight=14*pitch+1.47,lip=-26.43,foot=lip+3*flight+14*pitch
+// 会期の南改札は大階段の左手。屋外と改札階が共有する側壁を駅内座標で指定。
+// 床の端からの奥行き・開口寸法は、写真の見通しと既存の柱割りを使った近似。
+export const court={z:-17.46,wall:-8.73,foot:82,from:66,to:78,head:3.6,back:82-(28.21-foot)}
+const upperComb=-26.18+.7,lowerComb=foot-1.48
+const mainBelt=handrailPath({h:9.6,comb:0,exit:lowerComb-upperComb})
+const profile=[mainBelt.low,...mainBelt.lengths,mainBelt.top].map(d=>mainBelt.point(d))
+export function stationDrop(distance,belt=false){
+ if(belt){
+   const q=lowerComb-lip-distance
+   for(let i=1;i<profile.length;i++){
+     const [x,y]=profile[i-1],[u,v]=profile[i]
+     if(q<=u)return 9.6-y-(v-y)*Math.max(0,q-x)/(u-x)
+   }
+   return 0
+ }
+ if(distance<0)return 0
+ const k=Math.min(3,Math.floor(distance/flight))
+ return .16*(15*k+Math.min(15,1+Math.floor((distance-k*flight)/pitch)))
+}
+function stairLane(t,d){
+ return d>=-26.95&&d<foot+.4&&(
+   t>=-2&&Math.abs(t-1.25)>=.23&&Math.abs(t-4.81)>=.23&&t<8.2||
+   d< -26.13&&Math.abs(t-(-8.73+3.5*1.6225))<=.28)
+}
 export function stationLevel(x,z){
  const a=x-cx,b=z-cz
  if(Math.abs(a)>41||Math.abs(b)>42)return
  const t=-a*u-b*v,d=a*v-b*u
  if(Math.abs(t)<8.22&&d>=toe&&d< -26.95)return floor(d)
+ if(stairLane(t,d))return .382-stationDrop(d-lip,t< -2)
  if(d>33.33&&d<35.36&&Math.abs(t+5.075)<2.22)return d<34.36?.024:0
 }
 function block(x,z){
@@ -33,6 +60,7 @@ function block(x,z){
    const center=-7.91875+1.6225*Math.floor((t+8.73)/1.6225)
    if(Math.abs(t-center)>.38)return true
  }
+ if(stairLane(t,d))return false
  if(d< -26.95)return Math.abs(t)>=8.22||frontPiers.some(q=>Math.abs(t-q)<.48&&Math.abs(d+32.58)<.53)
  if(d>33.33&&Math.abs(t+5.075)<2.22)return false
  return d<28.16?Math.abs(t)<10.52:t>=-10.4&&t<=10.69
@@ -290,7 +318,7 @@ function lettering(S,name,x,y,z,w,h,paint){
  // 印刷面の文字のみ作図する。
  const canvas=document.createElement('canvas')
  canvas.width=2048;canvas.height=Math.round(canvas.width*h/w)
- const c=canvas.getContext('2d')
+ const c=record(canvas)
  c.scale(2048/w,2048/w)
  function text(label,left,baseline,width,height,color){
    c.font='bold 140px "Hiragino Sans",Arial,sans-serif'
@@ -301,11 +329,11 @@ function lettering(S,name,x,y,z,w,h,paint){
  }
  paint(c,text)
  const tex=new T.CanvasTexture(canvas);tex.anisotropy=8
- const mat=S.light.material(10,tex,[1,1,1])
+ const mat=follow(S.light.material(10,tex,[1,1,1]),tex)
  mat.side=T.FrontSide
  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))','result+=base*(.189+.78*power); if(any(isnan(result))')
  const m=new T.Mesh(new T.PlaneGeometry(w,h),mat);m.position.set(x,y,z)
- m.name=name;S.near.add(m)
+ m.name=name;S.near.add(m);return m
 }
 
 function entrance(S){
@@ -409,8 +437,7 @@ export const stationCut=`
 function stationBank(S,high,low,start,stop,end){
  const {sheet,glass,rod,slim,near,light}=S
  // 地下と地上の取付板を除いた移動区間。寸法は映像と隣の60段からの近似。
- const upper=stop+.7,lower=end-1.48
- const route=handrailPath({h:high-low,comb:0,exit:lower-upper})
+ const upper=upperComb,lower=lowerComb,route=mainBelt
  // 40.8〜44.9秒に櫛歯を通過した6段の間隔の中央値は0.8秒。所要は約42秒。
  const run=route.top-route.low,pitch=run/52,velocity=pitch/.8
  const n=Math.ceil(run/pitch)+2, lanes=[1,1,1,-1]
@@ -570,15 +597,63 @@ function stationBank(S,high,low,start,stop,end){
  return height
 }
 
+// 正面の松文字。会期中の正面写真と9月映像2:34を基に、枝の位置と輪郭だけを簡略化。
+// 第三者写真、周囲の広告・ロゴ・マスコットは画像として使わない。
+function pineWall(S,low){
+ const w=17.35,h=5.35
+ lettering(S,'吹き抜け正面・松の夢洲',0,low+6.38,28.17,w,h,(c,text)=>{
+   c.fillStyle='#bdbeb9';c.fillRect(0,0,w,h)
+   c.save();c.scale(w/960,h/300)
+   c.lineJoin=c.lineCap='round'
+   function line(path,color,size){
+     c.beginPath();c.moveTo(path[0],path[1])
+     for(let i=2;i<path.length;i+=2)c.lineTo(path[i],path[i+1])
+     c.strokeStyle=color;c.lineWidth=size;c.stroke()
+   }
+   const branches=[
+    [225,65,317,64,356,54,413,55,446,47],[293,39,314,85],[401,25,385,86],
+    [231,111,269,86,389,91,424,100,412,125,303,128,270,113,269,99],
+    [314,93,310,115,297,124],[363,93,355,118,348,128],
+    [177,182,206,150,295,148,359,144,422,157,404,177,373,182],
+    [327,144,277,165,235,175],[275,171,342,170,375,182,326,208,301,232,235,246,174,251],
+    [234,185,278,211,318,223],[549,102,524,103,507,113,501,136,514,144],
+    [524,155,505,173,499,196],[543,159,508,219,486,256],
+    [577,240,613,198,615,157,629,100,622,85,600,92],
+    [544,185,565,168,571,148],[660,194,665,167,655,142,633,135],
+    [662,119,688,96,697,139,691,173,678,206,677,239],
+    [726,190,729,166,712,138],[740,108,755,89,772,84,780,123,768,153,785,199,795,241]]
+   for(const p of branches){line(p,'#363831',13);line(p,'#705b4c',7)}
+   const foliage=[[232,54,32],[266,45,29],[303,30,34],[364,43,30],[414,32,28],[445,51,26],[266,91,27],[347,83,35],[411,93,33],[182,154,36],[244,146,29],[345,142,32],[421,146,32],[226,182,30],[357,172,31],[204,225,32],[172,241,30],[505,94,21],[519,151,20],[587,78,31],[637,75,23],[574,143,24],[648,142,24],[691,91,27],[746,103,28],[780,75,29],[760,156,27]]
+   for(const [x,y,r] of foliage)for(let i=0;i<6;i++){
+     c.beginPath();c.ellipse(x+(i%3-1)*r*.64,y-(i<3?0:7)+Math.sin(x+i)*4,r*.66,r*.34,0,0,2*pi)
+     c.fillStyle=['#214738','#305641','#416955'][Math.floor(i/2)];c.fill()
+   }
+   c.restore()
+   Array.from('YUMESHIMA').forEach((a,i)=>text(a,.83+i*1.82,5.23,a==='I'?.13:.74,.71,'#e6e7e2'))
+ }).rotation.y=pi
+}
 function stairwell(S){
  const {box,sheet,rod,deck}=S
- const start=-26.43,high=floor(start),rise=.16,depth=.309
+ const start=lip,high=floor(start),rise=.16,depth=pitch
  const grade=14*depth,rest=1.47,low=high-60*rise
  // 段鼻の輝度ピーク58本と上端の2本。勾配と踊り場の奥行は投影からの近似。
- const end=start+4*grade+3*rest,stop=-26.18
+ const end=foot,stop=-26.18
  for(const s of [-1,1]){
    const x=8.73*s
-   sheet([x,high,start],[x,high,28.21],[x,low,28.21],[x,low,start],0xe6e4dd)
+   const side=(a,b,bottom)=>sheet([x,high,a],[x,high,b],[x,bottom,b],[x,bottom,a],0xe6e4dd)
+   if(s<0)side(start,28.21,low)
+   else{
+     const a=foot+court.foot-court.to,b=foot+court.foot-court.from
+     side(start,a,low);side(a,b,low+court.head);side(b,28.21,low)
+     // 駅を準備する前にも穴の奥に空や地面の裏を見せない。壁は室内カメラより外。
+     // 開口の両端から壁を直角に延ばすと、改札から振り返った際の斜めの視線を遮る。
+     // 背面は合成中の視点の範囲（駅内 x=20〜80）の外に置く。
+     const far=x+17.46,p=foot+court.foot-81,q=foot+court.foot-19
+     sheet([x,low,p],[x,low,q],[far,low,q],[far,low,p],0x595559)
+     sheet([x,low+court.head,q],[x,low+court.head,p],[far,low+court.head,p],[far,low+court.head,q],0x4d4948)
+     for(const t of [p,q])sheet([x,low,t],[far,low,t],[far,low+court.head,t],[x,low+court.head,t],0x4d4948)
+     sheet([far,low,p],[far,low,q],[far,low+court.head,q],[far,low+court.head,p],0x303136)
+   }
    box(x+s*.44,.211,.88,.88,.422,54.65,steel)
  }
  sheet([-8.73,high,28.21],[8.73,high,28.21],[8.73,low,28.21],[-8.73,low,28.21],white)
@@ -586,6 +661,11 @@ function stairwell(S){
  const escalator=stationBank(S,high,low,start,stop,end)
 
  sheet([-8.73,low,end],[8.73,low,end],[8.73,low,28.21],[-8.73,low,28.21],0x8c8782)
+ // 点字ブロックの分岐を、開口内の誘導と合わせる。9月の映像 2:42 と改札外の写真。
+ const across=foot+court.foot-(court.from+court.to)/2
+ box(.0,low+.004,across,17.46,.008,.30,0xe6ae2e)
+ box(-7.28,low+.004,(end+across)/2,.30,.008,across-end-.30,0xe6ae2e)
+ pineWall(S,low)
  for(let i=0;i<4;i++){
    const z=start+i*(grade+rest),y=high-i*rise*15
    for(let j=0;j<15;j++){
@@ -650,7 +730,9 @@ function rear(S){
  }
  for(const [a,b] of [[-10.16,-7.55],[-2.60,10.48]]){
    box((a+b)/2,1.63,33.472,b-a,3.26,1.464,white)
-   box((a+b)/2,.234,34.214,b-a,.468,.026,steel)
+   // 幅木は施工写真の角の比（壁高5.06に対し0.67と0.75）。板の目地は幅木の上で止まる。
+   box((a+b)/2,.335,34.214,b-a,.67,.026,steel)
+   box((a+b)/2,.71,34.216,b-a,.08,.034,sill)
  }
  box(x,2.838,33.472,4.95,.844,1.464,white)
  box(x,1.215,32.762,4.95,2.402,.051,0xd4d1bf)
@@ -678,7 +760,7 @@ function rear(S){
 
  for(const z of [32.96,33.22])for(const s of [-1,1])slim(x+s*2.476,1.211,z,.018,2.353,.012,sill)
  for(const a of [-8.6,-7.1,-5.61,-4.11,-2.61,-1.1,.4,1.9,3.4,4.9,6.4,7.9,9.4]){
-   const low=a> -7.55&&a< -2.6?2.55:.47
+   const low=a> -7.55&&a< -2.6?2.55:.75
    slim(a,(low+5.06)/2,34.207,.014,5.06-low,.011,0xb9b8b1)
  }
  box(x,2.475,34.917,5.89,.15,1.43,sill)
@@ -714,8 +796,15 @@ function rear(S){
    const t=s===1?10.48:10.16
    rod((t+.093)*s,1.88,29.455,.099,3.76,.099,sill)
    box((t+.093)*s,3.832,29.455,.14,.268,.141,sill)
-   for(let j=1;j<7;j++)slim((t+.004)*s,2.807,28.195+j*.861,.009,4.49,.013,0xb9b8b1)
+   for(let j=1;j<7;j++)slim((t+.004)*s,2.905,28.195+j*.861,.009,4.31,.013,0xb9b8b1)
+   box((t+.006)*s,.335,31.2,.026,.67,6.03,steel)
+   box((t+.008)*s,.71,31.2,.034,.08,6.03,sill)
  }
+ // 背面の西の角に近い点検口。地上と上空の施工写真で、幅約1m、高さ約2.1m。
+ box(8.08,1.14,34.222,.99,2.02,.04,white)
+ for(const s of [-1,1])slim(8.08+s*.51,1.14,34.236,.026,2.07,.03,sill)
+ for(const y of [.117,2.163])slim(8.08,y,34.236,1.046,.026,.03,sill)
+ rod(8.46,1.05,34.258,.028,.15,.028,lead)
 }
 export function yumeshima(scene,light){
  const group=new T.Group(),near=new T.Group()

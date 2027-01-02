@@ -51,7 +51,8 @@ function westBank(scene,light){
 
 // 西の倉庫の裏側は道路の海側まで陸。リング前の既存の段床と歩行範囲はそのまま。
 const westQuay=[[-536.6,57.6],[-462,80.8],[-328,119.8],[-323,120.3],front(-315)]
-const opposite=[[301,313],[301,322],[332,328],
+// 道の南のコンクリートの台の西の縁（大阪市の2025年の空中写真）。
+const opposite=[[320.8,313.4],[321.2,316.5],[318.8,319.6],[321.6,322.4],[325.4,324.9],[332,328],
  [129,646],[-359,607],[-385,564],[-407,572],[-422,554],[-629,187]]
 const [westLawn,eastLawn,road]=southRim
 export const inlet=[...westQuay,...westLawn,...eastLawn,...road,...opposite]
@@ -330,7 +331,7 @@ export function shoreline(scene,light){
  const rim=[[road.at(-1),...opposite,...westQuay,westLawn[0]],[westLawn.at(-1),eastLawn[0]],[eastLawn.at(-1),road[0]]]
  const wall=light.material(5,null,[.47,.47,.46])
  for(const lines of [[coast],rim]){
-  const g=edging(lines.map((points,i)=>({points,width:.28,top:i===1?-.03:.06,bottom:-2.44,closed:points===coast})))
+  const g=edging(lines.map((points,i)=>({points,width:.28,top:i?-.03:.06,bottom:-2.44,closed:points===coast})))
   const edge=new T.Mesh(g,wall)
   edge.name=lines===rim?'内水面の護岸':'夢洲外周の護岸'
   scene.add(edge)

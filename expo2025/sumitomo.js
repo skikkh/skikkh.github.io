@@ -832,7 +832,7 @@ function material(light){
    }
    #endif
    if(k==11.){
-     float d=(P.y-.123)*17.6;
+     float d=(P.y-.131)*17.6;
      float f=exp(-d*d-.76*pow(abs(st.x/.11-.5),2.));
      rgb=mix(vec3(.75,.068,.007),C*1.64,f);
      #ifdef USE_INSTANCING
@@ -4892,105 +4892,310 @@ function court(B,mobile){
 }
 // 2025/3/27発表 p.3 と会期中の棚（69.67秒）。四角錐台の裾、菱の二重枠、山形の吊り手。
 // 中心を原点とした一灯の形状だけを棚・手持ちで共有する。寸法は映像比による近似。
-function lantern(B,mobile){
+// fine は手元で間近に見る一灯。輪郭は同じで、角の面取りと吊り手の丸みを細かく割る。
+function lantern(B,mobile,fine=false){
  const copper=0xd75a2d,lip=0x97381b,frame=0x762814,handle=0x4a3a31
  const pt=(i,r,y)=>V(r*Math.cos(i*pi/2+pi*.25),y,r*Math.sin(i*pi/2+pi*.25))
- const band=(y,h,r,t,col,k=casework)=>{
-   for(let i=0;i<4;i++)B.quad(pt(i,r,y),pt(i+1,r,y),pt(i+1,t,h),pt(i,t,h),col,k)
+ // 角を落とした四角の輪。r は面取り前の角までの距離、cut は落とす長さ。
+ const ring=(r,y,cut)=>{
+   const h=r*Math.SQRT1_2,out=[]
+   for(let i=0;i<4;i++)for(const s of [-1,1]){
+     const a=i*pi/2,u=V(Math.cos(a),0,Math.sin(a)),w=V(-Math.sin(a),0,Math.cos(a))
+     out.push(u.multiplyScalar(h).addScaledVector(w,s*(h-cut)).setY(y))
+   }
+   return out
  }
- const cap=(r,y,col)=>B.quad(pt(0,r,y),pt(1,r,y),pt(2,r,y),pt(3,r,y),col,casework)
- cap(.091,0,lip)
- band(0,.005,.091,.092,lip)
- band(.005,.048,.092,.084,copper)
- cap(.084,.048,lip)
- band(.048,.198,.078,.078,0xffbd70,ember)
- band(.198,.206,.095,.095,lip)
- cap(.095,.198,lip)
- band(.206,.22,.095,.082,copper)
- band(.22,.233,.082,.061,0xc6572e)
- band(.233,.246,.061,.054,0xba4c27)
- band(.246,.253,.054,.047,copper)
- band(.253,.28,.047,.047,lip)
- band(.28,.294,.047,.009,0xc55a34)
- cap(.009,.294,lip)
+ // 同じ帯の中で角を共有し、裾と屋根の縁、携帯の吊り手へ頂点を回す。
+ const band=(lo,hi,col)=>{
+   const a=lo.map(p=>B.vertex(p,col,casework)),b=hi.map(p=>B.vertex(p,col,casework))
+   for(let i=0;i<8;i++){const j=(i+1)%8;B.face(a[i],a[j],b[j],b[i])}
+ }
+ const cap=(points,col)=>{for(let i=1;i<7;i++)B.idx.push(...[0,i,i+1].map(j=>B.vertex(points[j],col,casework)))}
+ // [高さ, 角までの距離, 色]。段の角には約1.5mmの丸みに当たる小さな面を入れる。
+ const turn=(rows,cut)=>{
+   let last
+   for(const [y,r,col]of rows){const now=ring(r,y,cut);if(last)band(last,now,col);last=now}
+   return last
+ }
+ // 高さと幅の割合は、全長を.393mと置いた説明画面（7eZzj2eoN8w 86秒、854×480）の画素から。裾は庇より広く開く。
+ const foot=[[0,.1045,lip],[.0014,.1066,lip],[.0046,.1074,lip],[.0062,.1066,lip],[.008,.1063,0xb74621],[.0538,.0982,copper],[.056,.0958,copper],[.056,.078,lip]]
+ const top=[[.206,.078,lip],[.206,.0932,lip],[.2074,.0952,lip],[.2126,.0952,lip],[.214,.0936,lip],[.2155,.0924,0xb94621],[.2276,.0823,copper],[.2292,.0806,copper],[.2402,.0618,0xc6572e],[.2418,.0605,0xc6572e],[.2534,.0545,0xba4c27],[.2548,.0532,0xba4c27],[.2602,.0478,copper],[.2616,.047,copper],[.2866,.047,lip],[.2884,.0454,lip],[.3012,.0102,0xc55a34],[.302,.009,0xc55a34]]
+ cap(ring(.1045,0,.003),lip)
+ turn(foot,.003)
+ cap(turn(top,.0026),lip)
+ for(let i=0;i<4;i++)B.quad(pt(i,.078,.056),pt(i+1,.078,.056),pt(i+1,.078,.206),pt(i,.078,.206),0xffbd70,ember)
  // 手元に向く面に並ぶスリット。365.48秒と枝に掛けた実機の近景。
  for(let i=-2;i<=2;i++){
    const z=i*.006
-   B.box(-.03332,.2665,z,.0012,.024,.0029,0x100909,casework)
+   B.box(-.03332,.2745,z,.0012,.024,.0029,0x100909,casework)
    const len=.0095-.0025*Math.abs(i)
-   B.rod(V(-.0334,.255,z),V(-.034-len*.61,.255-len,z),.00143,0x130a08,casework,4)
+   B.rod(V(-.0334,.263,z),V(-.034-len*.61,.263-len,z),.00143,0x130a08,casework,4)
  }
  // 実機は裾の一面に黒い窓。商品見本にはセンサーの動作を持たせない。
- const a=V(.061,.025,0),n=V(.99,.133,0)
- B.rod(a,a.clone().addScaledVector(n,.003),.0072,0x502819,casework,9)
- B.rod(a.clone().addScaledVector(n,.003),a.clone().addScaledVector(n,.0039),.0054,0x08090c,casework,9)
+ const a=V(.0713,.029,0),n=V(.993,.119,0),round=fine?18:9
+ B.rod(a,a.clone().addScaledVector(n,.003),.0072,0x502819,casework,round)
+ B.rod(a.clone().addScaledVector(n,.003),a.clone().addScaledVector(n,.0039),.0054,0x08090c,casework,round)
+ // 桟。前へ出る面の両脇を落とし、灯りと周りの光が縁に細く乗るようにする。
+ const bar=(p,q,across,out,wide)=>{
+   const side=across.clone().setLength(wide/2),deep=out.clone(),cut=[[-1,0],[-1,.66],[-.64,1],[.64,1],[1,.66],[1,0]]
+   const at=o=>cut.map(([s,t])=>o.clone().addScaledVector(side,s).addScaledVector(deep,t-.5))
+   const x=at(p),y=at(q)
+   for(let i=0;i<6;i++){const j=(i+1)%6;B.quad(x[i],x[j],y[j],y[i],frame,casework)}
+ }
  for(let i=0;i<4;i++){
    const at=(u,h,r=.084)=>mix(pt(i,r,h),pt(i+1,r,h),u)
-   B.rod(at(0,.047),at(0,.2),.0064,frame,casework,4)
-   // 上下の外桟は柱の中点を挟む。内桟が中点で合流し、頂点で縦桟につながる。
+   B.rod(at(0,.055),at(0,.208),.0064,frame,casework,fine?12:mobile?6:8)
+   // 上下の外桟は柱の中点を挟む。内桟が中点で合流し、頂どうし・谷どうしだけを短い縦桟がつなぐ。
+   // 桟の幅と間隔は、窓の高さ421px・桟31px・間16pxの近接写真（tameshima.com 住友03）から。
    const out=at(.5,0,.092).sub(at(.5,0))
    const span=at(1,0).sub(at(0,0))
    const end=.005/span.length()
    for(const sign of [-1,1]){
-     for(const inset of [0,.024]){
-       const h=.123+sign*(.0715-inset)
+     for(const inset of [0,.0205]){
+       const h=.131+sign*(.0675-inset)
        for(const side of [end,1-end]){
-         const a=at(side,.123+sign*(.024-inset)),b=at(.5,h)
-         const along=b.clone().sub(a)
-         const across=along.clone().cross(out).normalize().multiplyScalar(.0072)
-         B.block(mix(a,b,.5),along,across,out,frame,casework)
+         const a=at(side,.131+sign*(.0205-inset)),b=at(.5,h)
+         bar(a,b,b.clone().sub(a).cross(out),out,.0095)
        }
      }
-     B.block(at(.5,.123+sign*.06125),span.clone().setLength(.0066),V(0,.0285,0),out.clone().multiplyScalar(1.1),frame,casework)
+     bar(at(.5,.131+sign*.0465),at(.5,.131+sign*.0685),span,out.clone().multiplyScalar(1.1),.0085)
    }
  }
  // 支軸は上部の対向二面、弧の中央は枝を掛けるため高い。写真による近似形状。
- const path=[[.041,.266],[.042,.28],[.062,.302],[.071,.324],[.072,.352],[.068,.364],[.059,.372],[.039,.375],[.019,.375],[.009,.384],[0,.385]]
- for(const side of [-1,1]){
-   const p=([r,y])=>V(0,y,side*r)
-   for(let i=1;i<path.length;i++){
-     const a=p(path[i-1]),b=p(path[i])
-     const t=b.clone().sub(a).normalize()
-     B.rod(a.addScaledVector(t,-.00132),b.addScaledVector(t,.00132),.0076,handle,casework,mobile?5:8)
+ // 左右を一本の曲線で通し、節ごとの継ぎ目を出さない。
+ const path=[[.041,.274],[.042,.286],[.062,.306],[.071,.327],[.072,.352],[.068,.364],[.059,.372],[.039,.375],[.019,.375],[.009,.384],[0,.385]]
+ const curve=new T.CatmullRomCurve3([...path.map(([r,y])=>V(0,y,r)),...path.slice(0,-1).reverse().map(([r,y])=>V(0,y,-r))],false,'centripetal')
+ // 携帯の支点付近は従来の26分割を保ち、断面の角だけを細かくする。
+ const rows=fine?76:mobile?26:44,sides=fine?16:mobile?8:10
+ let prev
+ for(let i=0;i<=rows;i++){
+   const o=curve.getPointAt(i/rows),t=curve.getTangentAt(i/rows),w=V(1,0,0),u=t.clone().cross(w).normalize(),now=[]
+   for(let j=0;j<sides;j++){
+     // 面の一つを必ず真下へ向ける。枝に掛けた時の接する高さが分割数で変わらない。
+     const q=twopi*(j+.5)/sides
+     now.push(B.vertex(o.clone().addScaledVector(u,.0076/Math.cos(pi/sides)*Math.cos(q)).addScaledVector(w,.0076*Math.sin(q)),handle,casework))
    }
-   B.rod(V(0,.266,side*.032),V(0,.266,side*.043),.0096,handle,casework,9)
-   B.rod(V(0,.266,side*.043),V(0,.266,side*.0445),.0052,0x5b483e,casework,7)
+   if(prev)for(let j=0;j<sides;j++){const l=(j+1)%sides;B.face(prev[j],prev[l],now[l],now[j])}
+   prev=now
+ }
+ for(const side of [-1,1]){
+   B.rod(V(0,.274,side*.032),V(0,.274,side*.043),.0096,handle,casework,round)
+   B.rod(V(0,.274,side*.043),V(0,.274,side*.0445),.0052,0x5b483e,casework,fine?14:7)
  }
 }
 const lampCount=9,lampSpacing=.224
+// 手元の一灯だけの材質。窓の炎の揺らぎと、桟・屋根・裾の内側へ回る灯りを、灯体の座標で計算する。
+// 色の基準は従来の窓（下と端が赤く、中ほどが淡い橙）。揺らぎは「メラメラと燃えるように光る」という主催者の説明（共同通信 2025/8/19）による見当。
+function lampMaterial(mat){
+ const {handLight,guideHue,forestTime,forestLamp}=mat.uniforms
+ return new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,uniforms:{handLight,guideHue,forestTime,forestLamp,time:{value:0},heat:{value:1},around:{value:V(.1,.115,.13)}},
+ vertexShader:`
+ attribute vec2 style;
+ varying vec3 p,c,eye;
+ varying vec2 st;
+ varying float kind;
+ void main(){
+   p=position;c=color;st=uv;kind=style.x;
+   eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+ }`,
+ fragmentShader:`
+ varying vec3 p,c,eye;
+ varying vec2 st;
+ varying float kind;
+ uniform vec4 handLight,guideHue;
+ uniform float forestTime,time,heat;
+ uniform vec2 forestLamp;
+ uniform vec3 around;
+ float h(vec2 u){vec3 a=fract(u.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ float noise(vec2 x){vec2 i=floor(x),t=fract(x);t=t*t*(3.-2.*t);return mix(mix(h(i),h(i+vec2(1.,0.)),t.x),mix(h(i+vec2(0.,1.)),h(i+1.),t.x),t.y);}
+ void main(){
+   float power=clamp(handLight.w,.6,1.6);
+   vec3 rgb;
+   if(kind>10.5&&kind<11.5){
+     float u=st.x/.11-.5,d=(p.y-.131)*17.6;
+     // 炎の先は上ほど左右へ揺れ、明るい芯は下寄りに残る。
+     float rise=smoothstep(.063,.178,p.y);
+     float bend=(noise(vec2(p.y*19.-time*2.3,time*.8+7.*step(.0,p.x)))-.5)*.42*rise*heat;
+     float tip=.83+.3*(noise(vec2(time*2.1,4.7))-.5)*heat;
+     float tongue=exp(-pow(abs((u+bend)*(3.1+2.2*rise)),2.)-pow(max(0.,(p.y-.058)/.15-tip*.72)*3.4,2.));
+     float f=exp(-d*d-.76*u*u);
+     float lick=.88+.17*heat*(tongue-.42)+.07*heat*(noise(vec2(time*3.7,11.))-.5);
+     rgb=mix(vec3(.75,.068,.007),c*1.64,f)*lick;
+     // 縦筋のある半透明の板。奥の光源が縦の明線になって何本か透ける（tameshima.com 住友03）。筋の間隔は見当。
+     float thin=fwidth(st.x),rib=cos(st.x*2513.)*(1.-smoothstep(.0005,.0012,thin));
+     float strand=exp(-pow((fract(u*5.+.5)-.5)*4.6,2.))*(1.-smoothstep(.004,.012,thin));
+     rgb*=(.95+.05*noise(p.xy*310.+p.zz*170.)+.07*rib)*(.93+.3*strand*f);
+     if(forestTime>823.48&&forestTime<830.46){
+       float v=smoothstep(823.48,825.47,forestTime)*(1.-smoothstep(829.46,830.46,forestTime));
+       float dim=smoothstep(827.48,828.48,forestTime);
+       vec3 violet=mix(vec3(.46,.123,.991),vec3(.931,.878,1.),f)*(1.-.64*dim);
+       rgb=mix(rgb,violet,v*smoothstep(.039,.094,p.y));
+     }
+     if(forestTime>878.&&forestLamp.x>.0){
+       float strip=smoothstep(.047,.078,p.y);
+       float hot=exp(-pow(abs((p.y-.108)*17.),2.)-.58*u*u);
+       vec3 pane=mix(mix(vec3(.98,.16,.601),vec3(.293,.129,.908),strip),vec3(1.29,1.12,1.91),hot);
+       rgb=mix(rgb,pane*(.31+forestLamp.y*.853),forestLamp.x);
+     }
+     if(guideHue.w>.0){
+       float strip=smoothstep(.047,.078,p.y);
+       float hot=exp(-pow(abs((p.y-.108)*17.),2.)-.58*u*u);
+       rgb=mix(rgb,mix(guideHue.rgb*(.55+.5*strip),guideHue.rgb*.9+vec3(.42),hot)*(.9+.16*lick),guideHue.w);
+     }
+     rgb*=power;
+   }else{
+     vec3 n=normalize(cross(dFdx(p),dFdy(p))),v=normalize(eye-p);
+     if(dot(n,v)<0.)n=-n;
+     vec3 emit=mix(vec3(1.18,.40,.085),guideHue.rgb,guideHue.w)*power;
+     if(forestTime>878.)emit=mix(emit,vec3(.62,.4,1.2)*(.31+forestLamp.y*.853),forestLamp.x);
+     // 窓を向く面と、窓のすぐ前にある桟の側面へ回る灯り。
+     vec3 l=vec3(0.,clamp(p.y,.068,.194),0.)-p;
+     float inside=max(0.,dot(n,normalize(l)))/(1.+dot(l,l)*70.);
+     vec2 a=abs(p.xz);
+     vec3 outward=a.x>a.y?vec3(sign(p.x),0.,0.):vec3(0.,0.,sign(p.z));
+     float ahead=max(0.,max(a.x,a.y)-.0552),level=smoothstep(.046,.062,p.y)*(1.-smoothstep(.202,.218,p.y));
+     float graze=(1.-abs(dot(n,outward)))*exp(-ahead*62.)*level;
+     // 屋根の軒裏と裾の上は、窓の上下の端に近いほど明るい。
+     float eave=exp(-pow(min(abs(p.y-.206),abs(p.y-.056))*70.,2.))*max(0.,abs(n.y))*exp(-ahead*30.);
+     vec3 light=around*(.62+.38*n.y)+emit*(1.15*inside+.95*graze+.8*eave+.03);
+     float rim=pow(clamp(1.-abs(dot(n,v)),0.,1.),4.);
+     vec3 r=reflect(-v,n);
+     float sheen=pow(max(0.,dot(r,normalize(vec3(.32,.86,-.4)))),18.);
+     float tooth=noise(p.xz*420.+p.yy*330.);
+     rgb=c*light*(.94+.1*tooth);
+     rgb+=around*(.22*rim+.55*sheen)*(.5+.5*c/(.05+max(c.r,max(c.g,c.b))));
+     if(c.r<.004&&c.b<.005)rgb+=around*.5*pow(max(0.,dot(r,normalize(vec3(.6,.72,.2)))),40.);
+   }
+   gl_FragColor=vec4(rgb,1.);
+ }`})
+}
+// 手持ちの一灯を提げる腕。人の寸法は専用フォルダに資料がないので、すべて仮定（一般的な人体の長さの比と、目の高さ1.67m）。
+// 身長 1.67/.936=1.78m、肩は目の.21m下・.09m後ろ・体の中心から.23m、上腕.33m、肘から握りまで.34m。
+const gripAt=(()=>{
+ const tall=1.67/.936,upper=.186*tall,fore=.146*tall+.08,rad=pi/180
+ // 上腕を前へ上げる角、肘を曲げる角、肘を外へ開く角、前腕を内へ向ける角（度）→ 目から握りまでの [前, 右, 下] m と灯体の向き。
+ return ([lift,bend,open,turn])=>{
+   const a=lift*rad,b=(lift+bend)*rad,o=open*rad,t=turn*rad
+   return [upper*Math.sin(a)*Math.cos(o)+fore*Math.sin(b)*Math.cos(t)-.09,.129*tall+upper*Math.sin(o)-fore*Math.sin(b)*Math.sin(t),.118*tall+upper*Math.cos(a)*Math.cos(o)+fore*Math.cos(b),t]
+ }
+})()
+// 上腕45°・肘100°で、握りは肩より少し上、目の約.15m下。手首はまっすぐで、灯体は握りから真下へ垂れる。
+// 縦長の画面では肘を閉じ、前腕を内へ向けて体の前で持つ。かざす時は肘を伸ばして前へ出す。
+const carry=[45,100,20,14],carryNarrow=[45,100,0,40],holdOut=[85,25,0,20]
 function shelfLamps(root,mat,mobile,interior){
  const b=batch()
  lantern(b,mobile)
- const hand=b.finish(root,'住友館　手持ちランタン',mat)
+ const shape=b.finish(root,'住友館　棚の一灯',mat),material=lampMaterial(mat)
+ shape.removeFromParent()
+ // PCでは面取りと吊り手を細かく割った形を使う。
+ let hand
+ if(mobile){hand=new T.Mesh(shape.geometry,material);hand.name='住友館　手持ちランタン';root.add(hand)}
+ else{const f=batch();lantern(f,mobile,true);hand=f.finish(root,'住友館　手持ちランタン',material)}
  hand.visible=false
- const stock=new T.InstancedMesh(hand.geometry,mat,2*lampCount)
+ const stock=new T.InstancedMesh(shape.geometry,mat,2*lampCount)
  stock.name='住友館　棚のランタン'
  const put=(i,x,y,z)=>stock.setMatrixAt(i,new T.Matrix4().makeRotationY(pi*.25).setPosition(x,y,z))
- for(let i=0;i<stock.count;i++)put(i,14.603,i<lampCount?.796:1.359,-3.641+(i%lampCount-4)*lampSpacing)
+ const place=i=>[14.603,i<lampCount?.796:1.359,-3.641+(i%lampCount-4)*lampSpacing]
+ for(let i=0;i<stock.count;i++)put(i,...place(i))
  stock.computeBoundingSphere()
  root.add(stock)
  const glow=mat.uniforms.handLight.value
- const locator=new T.Raycaster(),direction=V()
- let taken=-1,view
- function take(camera,pointer){
-   if(taken>=0||!stock.visible)return false
-   // 棚の正面、受け渡し範囲内だけ。奥の岩や横壁を通した選択を許さない。
-   const x=U(camera.position.x,camera.position.z),z=W(camera.position.x,camera.position.z)
-   if(x<11.32||x>14.21||z< -4.56||z> -2.747||camera.position.y>2.1)return false
-   locator.setFromCamera(pointer,camera)
-   const hit=locator.intersectObject(stock,false)[0]
-   if(!hit)return false
-   view=camera
-   taken=hit.instanceId
+ const locator=new T.Raycaster(),direction=V(),centre=V(),tilt=new T.Quaternion(),turn=new T.Quaternion(),lean=new T.Euler(0,0,0,'XYZ')
+ const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+ let taken=-1,view,lent=0
+ // 腕の角度（度）と、吊り手を支点にした揺れ、歩みの拍子。
+ let arm,last,grip,raised=false,call=0,called=0
+ let gait=0,step=0,stood
+ // 切り株に下ろした一灯。laying は下ろし始めた時の手元の姿、k は手元0〜置き場1。
+ let laying
+ const swing=[0,0],rate=[0,0],pace=[0,0]
+ function hold(index,camera){
+   view=camera;taken=index;arm=last=grip=stood=undefined;raised=false;call=called=gait=step=0
+   swing.fill(0);rate.fill(0);pace.fill(0)
    mat.uniforms.vacancy.value=taken
-   const last=--stock.count
-   if(taken!==last){
+   const end=--stock.count
+   if(taken!==end){
      const m=new T.Matrix4()
-     stock.getMatrixAt(last,m)
+     stock.getMatrixAt(end,m)
      stock.setMatrixAt(taken,m)
      stock.instanceMatrix.needsUpdate=true
    }
+ }
+ const atShelf=camera=>{
+   const x=U(camera.position.x,camera.position.z),z=W(camera.position.x,camera.position.z)
+   return !(x<11.32||x>14.21||z< -4.56||z> -2.747||camera.position.y>2.1)
+ }
+ function take(camera,pointer){
+   if(taken>=0||!stock.visible)return false
+   // 棚の正面、受け渡し範囲内だけ。奥の岩や横壁を通した選択を許さない。
+   if(!atShelf(camera))return false
+   locator.setFromCamera(pointer,camera)
+   let index=locator.intersectObject(stock,false)[0]?.instanceId
+   if(index===undefined){
+     // 灯体の間の隙間や枠に触れた時は、棚の面で一番近い一灯を選ぶ。
+     let best=.15
+     for(let i=0;i<2*lampCount;i++){
+       const [u,y,v]=place(i),far=locator.ray.distanceToPoint(root.localToWorld(centre.set(u,y+.16,v)))
+       if(far<best){best=far;index=i}
+     }
+   }
+   if(index===undefined)return false
+   hold(index,camera)
    return true
+ }
+ // 館では一組に一灯が必ず渡る。棚を通らず森へ直接入った時も、手元に一灯を持たせる。
+ function lend(camera){
+   if(taken>=0||!camera)return false
+   hold((5*lent+++1)%(2*lampCount),camera)
+   return true
+ }
+ // 手元の灯体に触れたか。揺れて外れないよう、灯体を包む球で判定する。
+ function tap(camera,pointer){
+   if(taken<0||!hand.visible)return false
+   locator.setFromCamera(pointer,camera)
+   return locator.ray.distanceToPoint(hand.localToWorld(centre.set(0,.18,0)))<.14*hand.scale.x
+ }
+ function raise(){
+   raised=!raised
+   return raised?'ランタンをかざしました。もう一度触れると手元に戻します。':'ランタンを手元に戻しました。'
+ }
+ // 反応する場所への近さ（0〜1）。近づくと炎が強く揺れ、灯体が短く震える。
+ const excite=k=>{
+   if(k>.5&&call<=.5){
+     called=performance.now()
+     // 実機も震えて知らせる。振動のある携帯だけで働く。
+     if(mobile&&!still)try{navigator.vibrate?.([35,45,35])}catch{}
+   }
+   call=k
+ }
+ function away(){
+   if(taken>=0){
+     put(taken,...place(taken))
+     stock.count=2*lampCount
+     // 貸し出しで入れ替えた端の一灯も元の並びへ戻す。
+     put(stock.count-1,...place(stock.count-1))
+     stock.instanceMatrix.needsUpdate=true
+   }
+   hand.visible=raised=false
+   view=undefined;taken=-1;mat.uniforms.vacancy.value=-1
+   glow.w=0;laying=undefined
+ }
+ // 棚の空いた所へ戻す。戻した後は、別の一灯を選び直せる。
+ function restock(camera,pointer){
+   if(taken<0||!stock.visible||!atShelf(camera))return false
+   const [u,y,v]=place(taken)
+   locator.setFromCamera(pointer,camera)
+   if(locator.ray.distanceToPoint(root.localToWorld(centre.set(u,y+.16,v)))>.15)return false
+   away();return true
+ }
+ // 灯体を置き場の姿へ寄せる。k が1で、裾が切り口に着く。
+ function lower(spot,k){
+   const e=k*k*(3-2*k)
+   turn.setFromAxisAngle(Y,spot.turn)
+   hand.position.lerp(centre.set(...spot.at),e);hand.position.y+=.05*Math.sin(pi*e)
+   hand.quaternion.slerp(turn,e)
+   hand.scale.setScalar(hand.scale.x+(1-hand.scale.x)*e)
  }
  function move(x,z){
    const camera=view
@@ -4998,40 +5203,100 @@ function shelfLamps(root,mat,mobile,interior){
    const path=interior()
    // 棚へ戻すのは館の外や退場側へ出た時だけ。歩ける縁の際で視点が揺れても手元の灯りを失わない。
    const deep=!!camera&&!!path?.within(x,-z,camera.position.y)
-   if(deep&&path.deposited()){hand.visible=false;glow.w=0;return}
-   if(!camera||!deep&&(x<7.55||x>16.8||z> -2.5||z< -6||camera.position.y>3)){
-     put(taken,14.603,taken<lampCount?.796:1.359,-3.641+(taken%lampCount-4)*lampSpacing)
-     stock.count=2*lampCount
-     stock.instanceMatrix.needsUpdate=true
-     hand.visible=false
-     view=undefined; taken=-1;mat.uniforms.vacancy.value=-1
-     glow.w=0
+   const spot=deep&&path.deposited()
+   if(spot&&!spot.at){hand.visible=false;glow.w=0;arm=laying=undefined;return}
+   if(!camera||!deep&&(x<7.55||x>16.8||z> -2.5||z< -6||camera.position.y>3)){away();return}
+   const now=performance.now(),dt=last===undefined?0:clamp((now-last)*.001,0,.1)
+   last=now
+   if(spot){
+     // 手元の一灯をそのまま切り株へ下ろす。形も灯りも二重に持たない。
+     if(!laying||laying.back)laying={spot,k:0,p:hand.position.clone(),q:hand.quaternion.clone(),s:hand.scale.x}
+     laying.k=still?1:Math.min(1,laying.k+dt/.5)
+     hand.position.copy(laying.p);hand.quaternion.copy(laying.q);hand.scale.setScalar(laying.s)
+     lower(spot,laying.k)
+     arm=stood=grip=undefined;raised=false;hand.visible=true
+     shine(now,dt,hand.position,x,z,deep,path)
      return
    }
    camera.getWorldDirection(direction)
    const norm=Math.max(.01,Math.hypot(direction.x,direction.z))
    const dx=(c*direction.x-s*direction.z)/norm,dz=(s*direction.x+c*direction.z)/norm
-   // 取っ手は手元の高さに固定。壁・岩・棚の内側へ入り込まない範囲で手前へ寄せる。
-   let stride=1,u=x,v=z
-   for(let i=0;i<6;i++){
-     u=x+(.42*dx-.21*dz)*stride
-     v=z+(.42*dz+.21*dx)*stride
+   // 人は目を伏せなくても下へ70°ほど見えるが、画面は上下30°ほどしか写らない。腕の通りの位置では画面の下へ外れるため、
+   // 手元だけを広い画角で写した時の大きさと位置にする。前・右・下の比は変えず、灯体の下端を画面の下の帯の上に合わせる。
+   const lens=camera.projectionMatrix.elements,half=clamp(1/lens[5],.36,1.2),narrow=half*lens[5]/lens[0]<.62
+   const rest=narrow?carryNarrow:carry,want=raised?holdOut:rest,base=gripAt(rest)
+   const wider=clamp((base[2]+.385)/((mobile?.66:.74)*half),.7,1.5)/base[0]
+   if(!arm)arm=[...want]
+   else{const f=1-Math.exp(-dt*6);arm=arm.map((v,i)=>v+(want[i]-v)*f)}
+   let [ahead,right,below,inward]=gripAt(arm)
+   // 歩みに合わせた手のわずかな上下と左右。一歩.72m、上下7mm・左右5mm（仮定）。早足でも一秒に2.4歩まで。
+   const pass=stood&&dt?Math.hypot(x-stood[0],z-stood[1])/dt:0
+   stood=[x,z]
+   gait+=((still||pass>9?0:clamp(pass/1.1,0,1))-gait)*(1-Math.exp(-dt*5))
+   step=(step+2*pi*Math.min(pass,1.73)/.72*dt)%(4*pi)
+   below+=.007*gait*Math.cos(step);right+=.005*gait*Math.sin(step*.5)
+   // 見下ろす時は7割、見上げる時は8割半だけ腕が付いてくる（仮定）。
+   const gaze=Math.asin(clamp(direction.y,-1,1)),nod=gaze*(gaze>0?.85:.7),e=Math.sin(nod),ch=Math.cos(nod)
+   const from=(f,r,d)=>[x+(f*ch+d*e)*dx-r*dz,camera.position.y+f*e-d*ch,z+(f*ch+d*e)*dz+r*dx]
+   // 灯りの源は、腕の通りの手の位置に置く。壁や岩の内側へは入れない。
+   let hold
+   for(const k of [1,.8,.6,.4,.2]){
+     hold=from(ahead*k,right*k,below)
+     const [u,,v]=hold
      if(v> -4.61&&v< -2.71&&u<14.24&&u>7.65)break
      if(v<=-4.34&&approach(u,-v))break
-     if(deep&&path.walk(u,-v,camera.position.y)!==undefined)break
-     stride*=.62
+     if(deep&&path.reach(u,-v,camera.position.y))break
    }
-   // 段では目の高さがなめらかに上下する。足元の踏面との差が歩調の揺れを超える分だけ手元も合わせる。
-   const base=path?.floor(x,-z,camera.position.y)??height(x,z)??floor,rise=camera.position.y-1.67-base
-   hand.position.set(u,base+rise-clamp(rise,-.03,.03)+.666,v)
-   hand.rotation.y=Math.atan2(-dz,dx)
+   const small=1/wider,top=from(ahead,right*small+lens[8]/lens[0]*ahead,below*small-lens[9]/lens[5]*ahead)
+   // 吊り手から下がった灯体の遅れ。握りから重心まで約.25mの振り子で、一往復は約1秒。振れは7°まで。
+   // 壁を避けて灯りの源を寄せた分は、手の動きに数えない。
+   const wrist=from(ahead,right,below)
+   if(!grip||Math.hypot(wrist[0]-grip[0],wrist[2]-grip[2])>1.2){grip=wrist;pace.fill(0)}
+   if(dt>0&&!still){
+     const move=[(wrist[0]-grip[0])/dt,(wrist[2]-grip[2])/dt]
+     for(const i of [0,1]){
+       const push=(move[i]-pace[i])*3.5
+       pace[i]+=(move[i]-pace[i])*(1-Math.exp(-dt*3.5))
+       for(let j=0;j<3;j++){
+         rate[i]+=(-37*swing[i]-4.6*rate[i]-push*.7)*dt/3
+         swing[i]+=rate[i]*dt/3
+         if(Math.abs(swing[i])>.12){swing[i]=clamp(swing[i],-.12,.12);rate[i]=0}
+       }
+     }
+   }
+   grip=wrist
+   const age=(now-called)*.001,tremble=!still&&call>.5&&age%2.6<.5?.016*Math.sin(now*.075):0
+   turn.setFromAxisAngle(Y,Math.atan2(-dz,dx)+inward)
+   // 揺れは館の東西・南北の軸で持つ。x へ振れると z 軸回り、z へ振れると x 軸回りに傾く。
+   tilt.setFromEuler(lean.set(-swing[1]+tremble,0,swing[0]+tremble*.6))
+   hand.quaternion.copy(tilt).multiply(turn)
+   hand.scale.setScalar(small)
+   hand.position.set(0,-.385*small,0).applyQuaternion(hand.quaternion)
+   hand.position.x+=top[0];hand.position.y+=top[1];hand.position.z+=top[2]
    hand.visible=true
-   glow.set(u,hand.position.y+.123,v,1)
+   // 切り株から取る時は、置き場から手元へ上げる。離れた所へ移った時はすぐ手元へ。
+   if(laying){
+     laying.back=true;laying.k=still||hand.position.distanceTo(centre.set(...laying.spot.at))>3?0:Math.max(0,laying.k-dt/.4)
+     if(laying.k>0)lower(laying.spot,laying.k);else laying=undefined
+   }
+   shine(now,dt,hold,x,z,deep,path)
  }
- return {stock,hand,take,move,held:()=>taken>=0,get pick(){return Math.max(0,taken)},giveBack(){view=undefined;move(0,0)},dispose(){
+ // 炎のゆらぎと、灯りの源。at は握り（手元）か裾（切り株）の位置。
+ function shine(now,dt,at,x,z,deep,path){
+   const t=now*.001
+   const flicker=still?0:.035*Math.sin(t*5.3)+.03*Math.sin(t*8.9+1.3)+.025*Math.sin(t*13.7+.4)
+   material.uniforms.time.value=t%1000
+   material.uniforms.heat.value=still?.25:1+.8*call
+   const lobby=!deep||z> -5.9&&x<16&&!path.inFolds(x,-z)
+   material.uniforms.around.value.lerp(centre.set(...(lobby?[.46,.31,.23]:[.1,.115,.13])),dt?1-Math.exp(-dt*3):1)
+   if(Array.isArray(at)){centre.set(0,-.254,0).applyQuaternion(hand.quaternion);centre.x+=at[0];centre.y+=at[1];centre.z+=at[2]}
+   else centre.copy(at).add(direction.set(0,.131,0))
+   glow.set(centre.x,centre.y,centre.z,clamp((1+flicker*(1+call))*(raised?1.18:1),.7,1.5))
+ }
+ return {stock,hand,take,restock,lend,tap,raise,excite,move,held:()=>taken>=0,get raised(){return raised},get pick(){return Math.max(0,taken)},giveBack:away,dispose(){
    glow.w=0;mat.uniforms.vacancy.value=-1
    stock.removeFromParent();hand.removeFromParent()
-   stock.dispose();hand.geometry.dispose()
+   stock.dispose();shape.geometry.dispose();hand.geometry.dispose();material.dispose()
  }}
 }
 const entryEnd=14.91
@@ -5287,6 +5552,9 @@ export function sumitomo(scene,light,low,mobile){
        if(hit)return hit
      }
    }
+   // 手元の灯体に触れた時。反応する場所の前なら掛ける・置く・返す、ほかではかざす・下ろす。
+   if(lights?.tap(camera,pointer))return visit?.offer(camera,lights)??lights.raise()
+   if(lights?.restock(camera,pointer))return 'ランタンを棚へ戻しました。別の一灯も選べます。'
    return visit?.touch(camera,pointer,lights)
  }
  const plant=(camera,pointer)=>{
@@ -5296,7 +5564,8 @@ export function sumitomo(scene,light,low,mobile){
  }
  const receive=(camera,pointer)=>lights?.take(camera,pointer)??false
  const swing=entryMovement(mat.uniforms.entrySwing.value)
- let mural,outdoorInk,summer
+ // seeing は直前のコマの描画に使ったカメラ。森へ直接来た時の手元の一灯に使う。
+ let mural,outdoorInk,summer,seeing
  const drop=o=>{o.removeFromParent();o.geometry.dispose()}
  function update(pos){
    const x=U(pos.x,pos.z),z=W(pos.x,pos.z)
@@ -5341,7 +5610,6 @@ export function sumitomo(scene,light,low,mobile){
      intro.show(atHall,atHall&&!(crossing&&!folds))
      if(!near||!soon&&!crossing&&(x<3||x>32||z>2||z< -6.5)||crossing&&(x>29.1||z< -22.6)||pos.y>7){intro.dispose();intro=undefined}
    }
-   const carrying=crossing&&z> -27.39&&lights?.held()
    // 受渡しと森からは退場側の室内が見えない。白室・店舗からも棚を展開しない。
    const leaving=z< -27.5&&!crossing&&inPassage(x,z)
    const toBooth=leaving?Infinity:Math.hypot(x-7.52,z+3.65)
@@ -5427,7 +5695,12 @@ export function sumitomo(scene,light,low,mobile){
    }
    if(booth&&!rack){
      rack=make('住友館　受渡し口',b=>vestibule(b,mobile))
-     lights=shelfLamps(root,mat,mobile,()=>visit)
+     lights??=shelfLamps(root,mat,mobile,()=>visit)
+   }
+   // 案内から森へ直接来た時も、館内の全員と同じく一灯を手に持つ。
+   if(crossing&&pos.y<3&&forestWay(x,-z)&&seeing&&!lights?.held()){
+     lights??=shelfLamps(root,mat,mobile,()=>visit)
+     lights.lend(seeing)
    }
    // 斜めの壁と棚を同時に通過する範囲で生成し、館内の奥や他館へ移ったら解放する。壁の向こうの暗い折返しと森では作らない。
    if(booth&&visit&&toBooth<16&&!folds&&!mural)mural=visit.entryMural(wallTurn,muralAxis,muralOut)
@@ -5436,13 +5709,15 @@ export function sumitomo(scene,light,low,mobile){
      if(toBooth>19||pos.y>7||!near||crossing&&z< -9.6){mural.dispose();mural=undefined}
    }
    if(boards)boards.visible=benches.visible=near
-   if(rack){
-     rack.visible=lights.stock.visible=booth
+   if(lights){
+     lights.stock.visible=booth&&!!rack
      lights.move(x,z)
-     if(!booth&&!carrying&&(pos.y>10||toBooth>(mobile?29:46))){
-       lights.dispose();drop(rack)
-       rack=lights=undefined
-     }
+   }
+   if(rack)rack.visible=booth
+   if((rack||lights)&&!booth&&!(crossing&&z> -27.39&&lights?.held())&&(pos.y>10||toBooth>(mobile?29:46))){
+     lights?.dispose()
+     if(rack)drop(rack)
+     rack=lights=undefined
    }
    if(boards&&gap>(mobile?55:86)){
      drop(boards);drop(benches);boards=benches=undefined
@@ -5577,6 +5852,7 @@ export function sumitomo(scene,light,low,mobile){
  const gate=new T.Box3(V(7.16,-.56,-5.61),V(7.92,3.27,-1.59))
  const sight=new T.Frustum(),viewClip=new T.Matrix4(),eyeToHall=new T.Matrix4(),rayPoint=V(),paused=[]
  function enclosure(camera,renderer,target){
+   seeing=camera
    if(!visit||!rack?.visible||!boards?.visible||!intro?.visible||!mural?.plane.visible||camera.isArrayCamera)return false
    const eye=camera.position,y=eye.y,x=U(eye.x,eye.z),z=W(eye.x,eye.z)
    if(x<=5.56||x>=14.1||z>=-2.67||z<=-5.9||y<.23||y>2.04)return false

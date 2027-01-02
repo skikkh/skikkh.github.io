@@ -1,6 +1,7 @@
 // P18・大屋根リング側から見て左。外の通路とレストランの引戸。
 // 4月29日の角の案内、現地40・41の同じ2面、現地8・20・26・43の戸と庇。
 import * as T from './lib/three.module.min.js'
+import {record,follow} from './ext-l-ink.js'
 import {batch} from './scenery.js'
 import {diningJambs,opening,diningLocal,waySigns,pathLights,sidePots,rightLights} from './emirates-dining-way.js'
 
@@ -95,7 +96,7 @@ function boards(root,light,box){
   if(typeof document==='undefined')return
   const cv=document.createElement('canvas')
   cv.width=768;cv.height=704
-  const c=cv.getContext('2d')
+  const c=record(cv)
   c.fillStyle='#eee8de';c.fillRect(0,0,768,704)
   c.fillStyle='#242629';c.textAlign='right'
   const text=(x,y,l,sz,rtl=false)=>{
@@ -117,14 +118,11 @@ function boards(root,light,box){
   c.fillStyle='#242629'
   text(489,172,'المطعم',27,true);text(489,254,'レストラン',26);text(489,338,'Restaurant',26)
   text(742,122,'المطعم',30,true);text(742,245,'レストラン',29);text(742,353,'Restaurant',29)
-  // 小さな行は実写で位置のみ判別。読めない小字・コードの内容は追加しない。
+  // 小さな行とコードの中身は読めないため描かない（未確認）。
   c.fillStyle='#8f8a82'
   for(const [x,y,w] of [[272,273,64],[650,462,74]]){
     c.fillStyle='#b7b1a8';c.fillRect(x,y,w,w)
-    c.fillStyle='#7d786f'
-    for(let j=0;j<8;j++)c.fillRect(x+3,y+5+j*(w-9)/8,w-6,1.3)
   }
-  for(const [y,w] of [[569,82],[587,129],[603,103]])c.fillRect(732-w,y,w,3)
   const p=[],uv=[]
   for(const [j,[i,d,y,w,h]]of entries.entries()){
     const [t,n]=waySigns[i]
@@ -139,7 +137,7 @@ function boards(root,light,box){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.computeVertexNormals()
   const tex=new T.CanvasTexture(cv);tex.anisotropy=4
-  const m=light.material(0,tex,[1,1,1])
+  const m=follow(light.material(0,tex,[1,1,1]),tex)
   m.side=T.FrontSide
   m.fragmentShader=clean(m).replace('if(any(isnan(result))',`
     result=mix(result,base*vec3(.84,.78,.68),.25+.28*night);

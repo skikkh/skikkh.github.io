@@ -1,3 +1,5 @@
+import {mirageFar,mirageNear} from './ext-w-mirage-far.js'
+import {guideBoard,mirageMap,mirageSize} from './ext-w-guide-maps.js'
 import {buildVenueNormals} from './normal-fast.js'
 import {readModel} from './resources.js'
 // ウォータープラザ側トイレ7。構成は竣工時の配置図、幅は建物形状と点群から。
@@ -61,37 +63,13 @@ function pictogram(kit,k,u,h,z,m=1,c=black){
     }
   }
 }
-function plan(kit,text,ink){
-  const x=.523,h=1.529,z=.031
+function plan(kit,group,light){
+  const x=.523,h=1.529,z=.031,r=.283
   kit.panel(x,h,z,.568,.568,.031,0xc4c4bd)
   kit.panel(x,h,z+.002,.558,.558,.002,0xe7e7df)
-  const {line,dot,curve}=lines(kit,x-.266,h+.261,z+.003,.001,graphite)
-  const trace=(points,w=1.85,c=graphite)=>curve(w,points.map(([a,b])=>[a,-b]),c)
-  trace([[5,0],[527,0],[527,58],[5,58],[5,0]],2.1,rim)
-  // 平面図の間仕切り。南北の入口・通り抜け口は分けたまま。
-  trace([[239,98],[187,78],[103,143],[154,195],[221,151],[278,168],[314,205],[422,205],[423,82],[379,116],[283,83],[253,88],[251,136]])
-  trace([[238,95],[236,131]])
-  trace([[424,148],[377,148],[377,118],[347,149],[377,175],[377,205]])
-  trace([[286,181],[286,205],[316,205]])
-  trace([[154,251],[184,302],[254,307],[290,270],[290,243],[250,197]])
-  trace([[98,200],[134,233],[152,222],[126,183],[73,188],[53,279],[114,381],[159,416],[193,356],[172,339],[192,301]])
-  trace([[102,256],[149,265],[150,277],[52,289]])
-  trace([[183,359],[243,375],[296,344],[309,334],[331,353],[353,335],[316,288],[292,300],[310,333]])
-  trace([[257,315],[314,284],[348,221],[364,227]])
-  for(let i=0;i<4;i++)trace([[117+i*19,130-i*16],[145+i*18,161-i*15]],1.1)
-  for(let i=0;i<5;i++)trace([[266+i*19,90+5*i],[260+i*18,121+5*i]],1.2)
-  for(let i=0;i<6;i++)trace([[60+i*12,297+i*19],[94+i*12,291+i*17]],1.25)
-  const red=0xad3048,blue=0x26558f
-  for(const [a,b,c]of [[190,157,red],[122,323,blue],[355,275,blue],[355,304,red]]){
-    dot(a,-b,5,c);line([a,-b-8],[a,-b-22],9,c)
-    for(let j of [-1,1])line([a+j*2,-b-16],[a+j*4,-b-28],4,c)
-  }
-  dot(393,-211,4.5,red)
-  for(let j=0;j<5;j++)pictogram(kit,j%4,x+.089,h-.087-j*.034,z+.0038,.207)
-  for(const [a,b]of [[401,111],[402,167],[330,320],[286,137],[103,207]])pictogram(kit,a===402?0:4,x-.266+a*.001,h+.261-b*.001,z+.0037,.232)
-  for(const [title,u,y,w,t]of [['案内図',.055,449,.054,.021],['GUIDE MAP',.066,465,.076,.012],['夢の蜃気楼',.092,20,.086,.014],['Mirage in YUMESHIMA',.34,20,.161,.014],['現在地',.392,231,.035,.009],['入口',.126,80,.025,.011],['出口',.062,193,.025,.011]]){
-    text(title,V(x-.266+u,h+.261-y*.001,z+.0026),V(0,0,1),w,t,.00094,ink)
-  }
+  // 字、間取り、図記号は、案内図の昼の写真から読んで描く。
+  const o=z+.0062
+  group.add(guideBoard(light,[[x-r,h-r,o],[x+r,h-r,o],[x+r,h+r,o],[x-r,h+r,o]],mirageSize,mirageMap,'トイレ7の案内図'))
   for(let sx of [-1,1])for(let sy of [-1,1])kit.bolt(x+sx*.269,h+sy*.268,z+.002,.0052,.003,.0052,steel,0,pi/2)
 }
 function openings(container,light,letters,row){
@@ -197,7 +175,7 @@ function openings(container,light,letters,row){
     const num=first?1:2
     type('バリアフリー'+num,V(u,1.297,.004),V(0,0,1),.273,.039,.0013,ink)
     type('ACCESSIBLE'+num,V(u,1.249,.004),V(0,0,1),.272,.035,.0013,ink)
-    if(first)plan(kit,type,ink)
+    if(first)plan(kit,group,light)
     if(first)for(const a of [.42,1.965])for(let j=0;j<9;j++)for(let k=0;k<4;k++){
       pipe(a+(j-4)*.069,.0041,.083+k*.07,.023,.006,.023,0xb1b2a9)
       pipe(a+(j-4)*.069,.0077,.083+k*.07,.016,.002,.016,0xdddcca)
@@ -210,7 +188,7 @@ function openings(container,light,letters,row){
 }
 
 // 積層樹脂のパネルは、曲げた薄板の表裏・頂部を作り、積層線は投影面積で減衰。
-function cladding(root,light,arr){
+function cladding(root,light,arr,far){
   const metal=light.material(10,null,[1,1,1])
   const bolt=batch(root,metal,new T.CylinderGeometry(.5,.5,1,10))
   const bar=batch(root,metal)
@@ -225,23 +203,38 @@ function cladding(root,light,arr){
         float facing=abs(dot(n,eye));
         float rim=pow(1.-facing,3.7);
         vec3 ray=reflect(-eye,n);
-        vec3 sky=mix(vec3(.702,.773,.89),vec3(.222,.397,.673),smoothstep(-.08,.75,ray.y));
+        vec3 sky=mix(vec3(.74,.755,.79),vec3(.40,.455,.545),smoothstep(-.08,.75,ray.y));
         float roof=1.-smoothstep(.005,.016,min(abs(P.y-2.21),abs(P.y-1.225)));
         float rib=.921+.079*sin(29.*U.x);
         float vis=smoothstep(.0,.64,P.y);
         float grain=1.-smoothstep(.022,.215,fwidth(U.x));
         float layer=sin(P.y*1704.+.34*sin(U.x*16.))*(1.-smoothstep(.0007,.0036,fwidth(P.y)));
         float mirror=smoothstep(.046,.19,ray.y);
-        vec3 env=mix(vec3(.247,.236,.237),sky,mirror);
-        vec3 scatter=mix(vec3(.356,.372,.431),vec3(.618,.611,.691),vis);
+        vec3 env=mix(vec3(.30,.305,.308),sky,mirror);
+        vec3 scatter=mix(vec3(.43,.445,.455),vec3(.655,.675,.685),vis);
+        // 内側の横の梁が板ごしに揺れて透ける。1.45〜1.62mの明るい帯と、その下のくもり。
+        float seenY=P.y+.05*sin(U.x*13.8+1.7*sin(U.x*2.3));
+        float beam=smoothstep(1.42,1.455,seenY)*(1.-smoothstep(1.60,1.635,seenY));
+        scatter*=mix(.90,1.05,smoothstep(1.40,1.46,seenY))*(1.+.13*beam);
         scatter*=.724+.269*abs(dot(sun,n))+.152*vis;
         vec3 day=mix(scatter,env,.235+.62*rim)*(.927-.19*roof)*rib;
-        day+=vec3(1.17,1.04,.89)*pow(sat(dot(ray,sun)),158.)*.83;
+        // 積層の横すじで、太陽の映り込みが縦に長く伸びる。向きの水平の成分だけで、波の稜線に細い白い筋を出す。
+        vec2 half2=normalize(normalize(eye.xz)+normalize(sun.xz)+vec2(1e-4)),n2=normalize(n.xz+vec2(1e-5));
+        float turn=1.-abs(dot(n2,half2)),fine=max(fwidth(turn),1e-5);
+        float streak=(1.-smoothstep(.0012,.0012+max(.0030,fine*1.4),turn))*min(1.,.012/fine)+.16*exp(-turn*42.);
+        day+=vec3(1.,.985,.96)*streak*(.62+.38*sin(P.y*3.1+U.x*2.7))*1.05;
+        // 空の明るさも稜線と谷に細い筋で映る。太陽の筋より弱い。
+        float glint=1.-abs(dot(n2,normalize(eye.xz+vec2(1e-5)))),fine2=max(fwidth(glint),1e-5);
+        day+=vec3(.95,.985,1.)*(.30*(1.-smoothstep(.0010,.0010+max(.0024,fine2*1.4),glint))*min(1.,.012/fine2)+.05*exp(-glint*30.))*(.55+.45*sin(P.y*2.3-U.x*3.9));
         float sill=smoothstep(0.,.66,P.y)*(.76+.24*vis);
+        // 室内の側の面は、外の光を白くにじませる。太陽や空の筋は出ない（uvの縦が負の面）。
+        float inside=step(U.y,-.5);
+        vec3 glow=vec3(.70,.715,.725)*(.84+.16*abs(dot(n2,normalize(vec2(.6,.8)))))*mix(.94,1.04,vis)*(1.-.05*roof);
+        day=mix(day,glow,inside);
         vec3 warm=vec3(.375,.348,.294)*sill*(.58+.412*facing)-.056*roof;
         warm+=vec3(.087,.135,.21)*rim+vec3(.425,.352,.275)*smoothstep(2.3,2.759,P.y);
         vec3 outColor=mix(day,warm,max(after,night));
-        outColor+=(.12+.26*rim)*pow(.5+.5*cos(U.x*87.6),12.)*grain;
+        outColor+=(1.-inside)*(.02+.20*rim)*pow(.5+.5*cos(U.x*87.6),12.)*grain;
         outColor*=.85+.15*smoothstep(0.,.17,P.y)+.094*layer;
         gl_FragColor=vec4(haze(max(vec3(.003),outColor),P),1.);
       }`
@@ -251,22 +244,24 @@ function cladding(root,light,arr){
     const a=Math.atan2(nx,nz)
     const pt=(u,y,v)=>V(x+u*nz+nx*v,y,z-u*nx+nz*v)
     const count=Math.max(1,Math.round(w/.456))
-    const step=w/count,cycles=26
+    const step=w/count,cycles=far?10:32
     for(let j=0;j<count;j++){
       function position(i,r,d){
         const t=i/cycles
-        const wave=2*pi*(t-.082+.037*Math.sin(r*pi*1.61+k+j*.34))
-        const offset=-.069+.076*Math.cos(wave)+.034*Math.cos(wave*2+.52)+.018*Math.cos(r*pi*.87+j)
+        // 板ごとに、稜線が高さで寄ったり離れたりする（納入事例と動画の光の筋の形から）。板の両端では隣とそろえる。
+        const free=Math.sin(pi*t),sway=free*(.075*Math.sin(r*5.1+j*2.4+k)+.035*Math.sin(r*11.3+j*4.1))
+        const wave=2*pi*(t-.082+.037*Math.sin(r*pi*1.61+k+j*.34)+sway)
+        const offset=-.069+.076*Math.cos(wave)+.034*Math.cos(wave*2+.52+1.1*free*Math.sin(r*4.3+j*1.7))+.018*Math.cos(r*pi*.87+j)
         const f=Math.min(1,Math.min(j+t,count-j-t)*7)
         return pt((j+t)*step,.004+r*(h-.004),offset*f-.039*(1-f)+d)
       }
-      const start=vertices.length/3,stride=cycles+1,levels=11
-      for(let side=0;side<2;side++){
+      const start=vertices.length/3,stride=cycles+1,levels=far?7:14
+      for(let side=0;side<(far?1:2);side++){
         for(let l=0;l<=levels;l++)for(let i=0;i<=cycles;i++){
           const v=position(i,l/levels,side?-.014:0)
           const b=vertices.length/3
           vertices.push(...v.toArray())
-          uv.push((i/cycles+j)*step,l/levels)
+          uv.push((i/cycles+j)*step,l/levels-side*2)
           if(i&&l){
             const a=b-1,c=b-stride,d=c-1
             if(side)idx.push(d,c,b,d,b,a)
@@ -275,7 +270,7 @@ function cladding(root,light,arr){
         }
       }
       const gap=stride*(levels+1)
-      function seal(a,b){idx.push(a,b,b+gap,a,b+gap,a+gap)}
+      function seal(a,b){if(!far)idx.push(a,b,b+gap,a,b+gap,a+gap)}
       for(let i=0;i<cycles;i++){
         seal(start+i,start+i+1);seal(start+levels*stride+i+1,start+levels*stride+i)
       }
@@ -283,7 +278,7 @@ function cladding(root,light,arr){
         const b=start+l*stride
         seal(b+stride,b);seal(b+cycles,b+cycles+stride)
       }
-      for(let y of [.174,1.225,h-.154]){
+      if(!far)for(let y of [.174,1.225,h-.154]){
         const u=position(1,y/h,.004)
         bolt(...u.toArray(),.017,.024,.017,rim,a,pi*.5)
       }
@@ -298,10 +293,10 @@ function cladding(root,light,arr){
   const wall=new T.Mesh(geo,sheet)
   wall.name='トイレ7　湾曲樹脂壁'
   root.add(wall)
-  bolt.add()
+  if(!far)bolt.add()
   bar.add()
 }
-export async function terrace(scene,light,letters){
+export async function terrace(scene,light,letters,byGroup){
   const info=await readModel('model/terrace.json')
   for(const row of info){
     const group=new T.Group()
@@ -309,6 +304,10 @@ export async function terrace(scene,light,letters){
     for(const item of row.openings)openings(group,light,letters,item)
     cladding(group,light,row.resin)
     row.group=group
+    // 離れて見る時も、同じ波形の板を少ない分割で出す。
+    const far=row.far=new T.Group();far.name='トイレ7の離れて見る形';scene.add(far)
+    mirageFar(row.key,byGroup[row.key].lo,light,far,row.openings)
+    cladding(far,light,row.resin,true)
   }
   return {
     split(key,meshes){
@@ -323,9 +322,10 @@ export async function terrace(scene,light,letters){
         idx.array[i+2]=idx.array[i+1]=idx.array[i]
       }
       idx.needsUpdate=true
+      if(mirageNear(key,mesh,light,slot.near?null:slot.group))slot.near=true
     },
     update(groups){
-      for(const row of info)row.group.visible=!!groups.find(g=>g.key===row.key)?.hi
+      for(const row of info)row.far.visible=!(row.group.visible=!!groups.find(g=>g.key===row.key)?.hi)
     }
   }
 }

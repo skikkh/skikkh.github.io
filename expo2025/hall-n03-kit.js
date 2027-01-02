@@ -30,7 +30,9 @@ export function frame(B,p,b){
 // 一枚の大きな壁の三角形から、長方形の範囲だけを抜く。外側は元の画像座標のまま張り直すので、上階や隣の区画の見え方は変わらない。
 // walls: [{k:面に垂直な軸(0=s,2=t), v:位置, x0,x1:沿う軸の範囲, y0,y1}]
 export function punch(mesh,walls){
+  // 壁に上張りした板（userData.clad）があれば、同じ範囲を一緒に切る。
   const g=mesh?.geometry;if(!g?.index)return []
+  if(mesh.userData.clad)punch(mesh.userData.clad,walls)
   const p=g.attributes.position,names=Object.keys(g.attributes),ix=Array.from(g.index.array),extra=names.map(()=>[]),count=walls.map(()=>0)
   const read=i=>names.map(n=>{const a=g.attributes[n];return Array.from({length:a.itemSize},(_,j)=>a.array[i*a.itemSize+j])}),at=names.indexOf('position')
   const mix=(a,b,f)=>a.map((q,i)=>q.map((x,j)=>x+(b[i][j]-x)*f))

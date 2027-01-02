@@ -1,6 +1,8 @@
 // S18 団体休憩所。公式862-1/2・880-1、TSP太陽の外観、06OC95884C・95980Cの地表の四辺。
 // 水平の芝に誤った植樹床と草が重なるところだけを除外。誘導、標高、遊具の形と幹は従来のまま。
-const sides=[[-0.177148,0.9841842,-21.306274],[-0.9640557,-0.2657001,74.1654576],[0.2837776,-0.9588901,-68.2758332],[0.9908985,0.1346113,-108.6149203]]
+import {edgeStones} from './ext-f-commons-floor.js'
+// 南の縁（3つ目）は、協会の360度実写862と遊具の位置から0.2m通りの側。
+const sides=[[-0.177148,0.9841842,-21.306274],[-0.9640557,-0.2657001,74.1654576],[0.2837776,-0.9588901,-68.4758332],[0.9908985,0.1346113,-108.6149203]]
 const inside=(x,z)=>sides.every(([u,v,k])=>u*x+v*z>=k)
 // 06OC95980B/C・95981B/C。S19の軒先から舗装まで広がる芝。北端は西から東へ開く。
 function south(x,z){
@@ -25,6 +27,8 @@ export function restLawn(plaza,cells){
       t.x+8>=-403&&t.x<=-356&&t.z+8>=-235&&t.z<=-199?west:null
     if(!test)continue
     for(let i=0;i<1600;i++){
+      // 前の植樹床の盛土（数cm）が、芝の中に段のある台として残る。団体休憩所の前だけ平らにする。
+      if(test===inside&&t.data[4*i+2]&&inside(t.x+(i%40)/5,t.z+Math.floor(i/40)/5))t.data[4*i+2]=0
       if(!t.data[4*i]||t.interior[i]===2)continue
       const x=t.x+(i%40)/5,z=t.z+Math.floor(i/40)/5
       if(test(x,z))t.interior[i]=2
@@ -52,9 +56,11 @@ export function restLawn(plaza,cells){
       float restLawnEdge=smoothstep(-fw,fw,edge);
       float tuft=textureLod(grass,P.xz*.69,clamp(log2(max(.5,dist*.33)),0.,5.)).g-.379;
       // 緑の敷材。座面と屋根の投影は照明側に任せ、測量時の暗部は焼き込まない。
-      vec3 lawn=vec3(.344,.424,.168)*(1.+.63*tuft+.17*(sampleGrit.r-.466));
+      // 協会の360度実写 862-1。日なたの芝は、同じ画面の舗装に比べて赤と青が残る、くすんだ黄緑。
+      vec3 lawn=vec3(.285,.330,.183)*(1.+.63*tuft+.17*(sampleGrit.r-.466));
       base=mix(base,lawn,restLawnEdge);
       vitrified*=1.-restLawnEdge;
+      ${edgeStones('min(-strip.z,min(strip.x,min(strip.y,strip.w)))','.095+strip.z','dot(P.xz,vec2(.9588901,.2837776))')}
     }
     if(P.x> -132.&&P.x< -96.&&P.z>59.&&P.z<98.&&abs(P.y)<.004){
       vec2 q=P.xz-vec2(-115.8647,82.5191);
@@ -63,7 +69,7 @@ export function restLawn(plaza,cells){
       float edge19=min(12.44-abs(uv19.x),min(uv19.y+21.72+.165*uv19.x,11.3-uv19.y));
       float cover19=smoothstep(-width19,width19,edge19);
       float grain19=textureLod(grass,P.xz*.69,clamp(log2(max(.5,dist*.33)),0.,5.)).g-.379;
-      base=mix(base,vec3(.344,.424,.168)*(1.+.63*grain19+.17*(sampleGrit.r-.466)),cover19);
+      base=mix(base,vec3(.285,.330,.183)*(1.+.63*grain19+.17*(sampleGrit.r-.466)),cover19);
       vitrified*=1.-cover19;
     }
     if(P.x> -403. &&P.x< -356.&&P.z> -235.&&P.z< -199.&&abs(P.y)<.004){
@@ -75,7 +81,11 @@ export function restLawn(plaza,cells){
       float width=clamp(.6*length(soilWidth),.018,.21);
       float westLawnEdge=smoothstep(-width,width,min(min(front,back),min(left,right)));
       float stem=textureLod(grass,P.xz*.69,clamp(log2(max(.5,dist*.33)),0.,5.)).g-.379;
-      vec3 turf=vec3(.332,.455,.123)*(1.+.61*stem+.17*(sampleGrit.r-.466));
+      // 毛足の粒と、敷いた向きのゆるい濃淡。協会の360度実写962（曇り）の明るさのむら（約1割）に合わせる。
+      float pile=textureLod(grass,mat2(.8,.6,-.6,.8)*P.xz*2.63,clamp(log2(max(.5,dist*.3)),0.,6.)).g-.379;
+      float lay=textureLod(grass,mat2(.28,.96,-.96,.28)*P.xz*.071,2.5).g-.379;
+      // 色は962と大阪市の2025年の空中写真の両方が、前の値より青の残る緑を示す。
+      vec3 turf=vec3(.343,.430,.205)*(1.+.61*stem+1.5*pile+.34*lay+.17*(sampleGrit.r-.466));
       base=mix(base,turf,westLawnEdge);
       vitrified*=1.-westLawnEdge;
     }

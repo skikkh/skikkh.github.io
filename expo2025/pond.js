@@ -1,8 +1,10 @@
+import {westPondBed} from './west-pond-bed.js'
 import {reflectiveInterface,residualDrops} from './micro.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap,shade} from './light.js'
 import {batch} from './scenery.js'
 import {incandescent} from './fixtures.js'
+import {pathLamps} from './ext-common-q-path-lamp.js'
 
 export const distanceToPond=(x,z)=>Math.hypot(x-10.61,z+103.85)
 const tau=2*Math.PI
@@ -126,14 +128,10 @@ export function pond(scene,light,mirror,field){
      if(rand()<.77)rock(x,y+.311,z,.63,.329,.51,angle+.073,color())
    }
  }
- const box=batch(bank,rockMat),bulb=batch(bank,incandescent(light,[1.,.742,.348],1.64,.39))
- for(const [x,z,dx,dz] of plan.lights){
-   const y=ground(x,z),angle=Math.atan2(dx,dz)
-   box(x,y+.173,z,.067,.362,.073,0x343530,angle)
-   box(x,y+.346,z,.099,.059,.119,0x282a26,angle)
-   bulb(x+.05*dx,y+.318,z+.05*dz,.071,.028,.024,0xffd68c,angle,-.27)
- }
- for(const shape of [...stones,box,bulb])shape.add()
+ // 園路の灯は、実写と同じ細い柱と円い笠の型（共通部品Q）
+ pathLamps(bank,plan.lights,ground,rockMat,incandescent(light,[1.,.742,.348],1.64,.39),0x343534)
+ for(const shape of stones)shape.add()
+ westPondBed(bank,light,field)
  water.visible=false
  const api={water,level,patches,update(p){
    bank.visible=distanceToPond(p.x,p.z)<178&&p.y<114

@@ -6,7 +6,8 @@ const red='#d6283b',yellow='#f0bf2c',teal='#3f9f86',coral='#df4a55',ink='#33363a
 const fill=(c,w,h,k)=>{c.fillStyle=k;c.fillRect(0,0,w,h)}
 function say(c,s,x,y,px,k=ink,{bold=600,align='left',font=JP,wide}={}){c.fillStyle=k;c.font=`${bold} ${px}px ${font}`;c.textAlign=align;c.textBaseline='middle';wide?c.fillText(s,x,y,wide):c.fillText(s,x,y)}
 // 読めない小さな字の行
-function rows(c,x,y,w,n,gap,k='#6d6f72',h=2){c.fillStyle=k;for(let i=0;i<n;i++)c.fillRect(x,y+i*gap,w*(i===n-1?.62:.93+.07*((i*7)%3)/2),h)}
+// 読めない文の場所の控え。線や点で文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。
+function rows(){}
 // しずく形。丸い頭 (x,y,r) から angle の向きへ尖る。
 function drop(c,x,y,r,angle,len,k,bend=.25){
  c.save();c.translate(x,y);c.rotate(angle);c.fillStyle=k;c.beginPath();c.arc(0,0,r,PI*.42,PI*1.58);const a=[r*cos(PI*1.58),r*sin(PI*1.58)]

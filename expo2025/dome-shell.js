@@ -44,36 +44,26 @@ export function domeSurface(g,mat,info){
    vec3 checkNormal=n;
    float offsetForShell=0.;
    if(U.x>.9 && U.x<1.1){
-     checkNormal=shellFace*sign(dot(shellFace,n));
-     offsetForShell=.018;
+     // 膜は細かく割ってあるので、面ごとの向きでなく滑らかな向きで日なたと日陰を分ける。
+     checkNormal=n;
+     offsetForShell=.17;
    }
    float vis=lightAt(P+offsetForShell*checkNormal,checkNormal);
+   if(U.x>.9 && U.x<1.1)vis*=smoothstep(.02,.30,dot(n,sun));
  `)
  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
    float domeNight=max(after,night);
    float domeX=-P.z-306.0856;
    float domeZ=P.x+710.8302;
-   // 291-4で追える正面側のうち、白い外膜の継目が読める3本。裏側へ外挿せず斜視と遠距離で減衰。
-   float dF0=domeX+5.36;
-   float seamY=P.y+.015*dF0*dF0;
-   float width=max(fwidth(seamY),.001);
+   // 膜の継ぎ目。協会の360度実写 290-4・291-4・292-4・293-4 で読めた約20本の線を断面の式へ当て、平面の通り番号にした（残差の平均0.11m）。
    if(U.x>.9 && U.x<1.1){
-     float seam=min(abs(seamY-1.034),min(abs(seamY-2.162),abs(seamY-3.233)));
-     float nearSeam=(1.-smoothstep(.017,.062,width))*(1.-smoothstep(14.,22.,dist));
-     float loc=smoothstep(-9.72,-7.96,domeX)*(1.-smoothstep(-1.84,.18,domeX))*smoothstep(-5.43,-3.9,domeZ);
-     float thread=(1.-smoothstep(.003,.009+.67*width,seam))*nearSeam*loc;
-     result*=1.-.171*thread;
-     // Kaze-45の南面。Kaze-46の推定と交差しない区間だけ。遠く・斜めの縫い合わせは薄くする。
-     // 面の傾きと継ぎ目が平行になる断面を避け、横と奥行の両方から高さを決める。
-     float u52=domeZ+7.+.25*(domeX+10.);
-     vec3 curve52=vec3(.79624,1.76160,2.68717)+u52*(vec3(.26187,.34404,.37516)-u52*vec3(.00651,.02808,.02414));
-     vec3 gap52=P.y-curve52;
-     vec3 dx52=max(fwidth(gap52),vec3(.001));
-     vec3 line52=(1.-smoothstep(vec3(.003),.009+.67*dx52,abs(gap52)))*(1.-smoothstep(vec3(.017),vec3(.062),dx52));
-     vec3 loc52=smoothstep(vec3(-12.36,-12.14,-11.61),vec3(-11.93,-11.88,-11.32),vec3(domeX));
-     loc52*=smoothstep(vec3(-8.14,-8.74,-9.17),vec3(-7.73,-8.39,-8.83),vec3(domeZ));
-     float south52=(1.-smoothstep(-6.15,-5.45,domeZ))*(1.-smoothstep(-8.7,-8.18,domeX));
-     result*=1.-.156*dot(line52,loc52)*south52*(1.-smoothstep(14.,24.,dist));
+     vec2 s=(P.xz-vec2(-719.93,-304.25))/9.;
+     float row=7.6475+6.887*s.x+2.7545*s.y+.5501*s.x*s.x-.9499*s.x*s.y+.6418*s.y*s.y+1.1907*s.x*s.x*s.x+.0879*s.x*s.x*s.y+2.0431*s.x*s.y*s.y+1.2592*s.y*s.y*s.y;
+     vec3 rise=vec3(6.887+1.1002*s.x-.9499*s.y+3.5721*s.x*s.x+.1758*s.x*s.y+2.0431*s.y*s.y,0.,2.7545-.9499*s.x+1.2836*s.y+.0879*s.x*s.x+4.0862*s.x*s.y+3.7776*s.y*s.y)/9.;
+     rise-=n*dot(n,rise);
+     float away=abs(fract(row+.5)-.5)/max(.02,length(rise)),px=max(.0006,fwidth(row)/max(.02,length(rise)));
+     float thread=(1.-smoothstep(max(0.,.008-.6*px),.010+.6*px,away))*min(1.,.018/px);
+     result*=1.-.26*thread*step(.12,P.y);
    }
    if(U.x>1.85){
      // No.16、2頁の低部からの回り込み。既設の中央一点の細い照りを抑え、左右の面へ段階的に移す。

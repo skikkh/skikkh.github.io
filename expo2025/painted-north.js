@@ -274,13 +274,13 @@ function northWall(g){
 }
 
 // 既存の面を開口で切り欠いた後に、同じ頂点へ測量基準の座標を付ける。
-export function paintedFace(shape,light,group){
+export function paintedFace(shape,light,group,far=false){
   const pos=shape.attributes.position,uv=shape.attributes.uv
   for(let i=0;i<pos.count;i++)uv.setXY(i,(26.5+pos.getX(i))/52.5,(pos.getY(i)+.1)/8.6)
   const tex=new T.Texture()
   function prepare(){
     const c=document.createElement('canvas')
-    const small=light.uniforms.shadow.value.image.width<=2048
+    const small=far||light.uniforms.shadow.value.image.width<=2048
     c.width=small?2048:3968
     c.height=small?336:650
     const g=c.getContext('2d',{alpha:false})

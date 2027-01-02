@@ -1,5 +1,10 @@
 // 西の付属棟。外接長辺を u、短辺を v とする。左右の正面は同じ仕上げと断定しない。
 import {workbench} from './facility-kit.js'
+import {kuraYard} from './ext-kura-yard.js'
+import {westShelter} from './ext-west-shelter.js'
+import {nomoYardWords} from './ext-l-nomo-yard.js'
+import {westPosts} from './ext-l-west-posts.js'
+import {futurePlaza,westSign,windFixtures} from './ext-future-plaza.js'
 const edge=0x8c8b87,ink=0x3c3b3d
 function wall(n,X,Z,c,s,sign,plane,L,draw){
  const point=(u,v)=>[X+c*u-sign*s*v,Z+s*u+sign*c*v]
@@ -41,7 +46,8 @@ function wall(n,X,Z,c,s,sign,plane,L,draw){
  function vertical(p,i,j,k){return Math.max(p.getY(i),p.getY(j),p.getY(k))-Math.min(p.getY(i),p.getY(j),p.getY(k))>.015}
  return {groups:[26],build,...(plane?{replaces,vertical}:{})}
 }
-export const windEdges=[
+import {seaPassage} from './ext-sea-passage.js'
+export const windEdges=[seaPassage,
  wall(157,-554.453,-483.173,-0.5536465742,0.8327517462,1,6.125,14.68,(f,panel,inset)=>{
   inset(5.18,2.94,4.131)
   panel(-14.54,-12.77,5.18,1.95,2.69,0x9f9d98,0xbcbcb9,2)
@@ -77,5 +83,5 @@ export const windEdges=[
    f(a-.013,a+.913,5.659,.756,.798,.516,0x8a8984)
    f(a+.621,a+.817,5.898,.155,.703,.04,0x979792)
   }
- })
+ }),kuraYard,westShelter,futurePlaza,westSign,windFixtures,...westPosts,nomoYardWords
 ]

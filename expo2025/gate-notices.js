@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 import {modules} from './sign-modules.js'
 // 西口の時間別の予約と赤い注意板だけ。東口・再入場・決済・撮影の案内とは区別する。
 const westAudio=[136592440447,69821797185,100016563293,100299745373,100114131549,70177191233,136723125631,86573312,37828186864,16389651860,65331699411,17814444167,61877708631,56845669669,33798027609,128325507214,64026171599,4784891049,2911131382,20623134755,121891778898,30288459802,1583045186,55620840967,95494934337,5469886263,32986268388,87464535452,59877112691,13267402496,65809994623,90531964225,68467170653,29246856797,35895082589,53695598145,136502125695]
@@ -220,7 +221,7 @@ function steelBase(mobile,ratio){
  const a=document.createElement('canvas')
  const k=ratio===1?(mobile?1.5:2):.25
  a.width=716*k;a.height=540*k
- const c=a.getContext('2d');c.scale(k,k)
+ const c=pen2d(a);c.scale(k,k)
  c.fillStyle='#3c4354';c.fillRect(0,0,716,540)
  const {text}=lettering(c)
  function triangle(x,hot){
@@ -255,7 +256,7 @@ function print(draw,mobile,ratio){
  const a=document.createElement('canvas')
  const k=ratio===1?(mobile?2:3):.5
  a.width=360*k;a.height=1098*k
- const c=a.getContext('2d');c.scale(k,k)
+ const c=pen2d(a);c.scale(k,k)
  c.fillStyle='#384354';c.fillRect(0,0,360,1098)
  draw(c)
  return a
@@ -377,7 +378,7 @@ function stationFork(S,mobile){
    updates.push(rangePrint(tex,face,ratio=>{
      const canvas=document.createElement('canvas'),scale=ratio===1?(mobile?2:3):.5
      canvas.width=420*scale;canvas.height=297*scale
-     const c=canvas.getContext('2d')
+     const c=pen2d(canvas)
      c.scale(scale,canvas.height/297)
      draw(c)
      return canvas
@@ -469,7 +470,7 @@ function stationPass(S,frame,body,mobile){
    const canvas=document.createElement('canvas')
    const scale=ratio===1?(mobile?1.5:2.5):.25
    canvas.width=872*scale;canvas.height=626*scale
-   const c=canvas.getContext('2d');c.scale(scale,canvas.height/626)
+   const c=pen2d(canvas);c.scale(scale,canvas.height/626)
    passAndWalk(c)
    return canvas
  },6.6,9)
@@ -620,8 +621,9 @@ export function inspectionNotices(S,east=true){
  patch.position.set(bx,1.634,bz);patch.rotation.y=turn;near.add(patch)
  bases.push(rangePrint(badge,patch,()=>{
   const a=document.createElement('canvas');a.width=99;a.height=72
-  const c=a.getContext('2d');c.fillStyle='#fafaf7';c.fillRect(0,0,99,72)
-  marks(c,0,0,99,72,33,24,entranceMarks[3],'#202a42')
+  const c=pen2d(a);c.fillStyle='#fafaf7';c.fillRect(0,0,99,72)
+  // 楕円の中の社名は読めないので、輪だけにする（未確認）。
+  c.strokeStyle='#202a42';c.lineWidth=5;c.beginPath();c.ellipse(49.5,36,42,28,0,0,Math.PI*2);c.stroke()
   return a
  },4,5))
  return (u,v,y)=>{
@@ -706,7 +708,9 @@ function gateEntry(c,id){
   text('現金は使えません',117,y+31,132,15.5)
   text('Cash Not Accepted',117,y+51,134,12.6)
   rect(46,y+83,271,.9);rect(46,y+133,271,.9)
-  marks(c,46,y+91,234,36,129,17,entranceMarks[2],off)
+  // 上の和文1行は読めない（未確認）。英文2行は写真で読める。
+  text('Please visit the website for more information on',47,y+104,200,8.6)
+  text('cashless payment methods available at the Expo site.',47,y+114.5,219,8.6)
   rect(282,y+91,36,36,.4)
   marks(c,284,y+93,32,32,21,21,entranceMarks[1],ink)
  }
@@ -1022,30 +1026,17 @@ function westInspection(S){
  }
 }
 
-// 判読できない文字は、写真で数えられる行と字数・濃淡だけを残す。文言は作らない。
-function unread(c,x,y,w,h,n,alpha){
- c.save();c.fillStyle='#e4e6ec'
- const step=h/n
- for(let i=0;i<n;i++){
-  c.globalAlpha=alpha
-  c.fillRect(x,y+i*step+step*.09,w,step*.8)
-  c.globalAlpha=alpha*.42
-  c.fillRect(x+w*.2,y+i*step+step*.3,w*.6,step*.12)
- }
- c.restore()
-}
 function returnGuide(c){
+ const {text,rect}=lettering(c)
  c.fillStyle='#353541';c.fillRect(0,0,360,1098)
- unread(c,232,62,38,392,10,.62)
- unread(c,166,62,36,612,18,.62)
- unread(c,112,62,17,632,38,.44)
+ // 青い札は協会の360度実写94（VRの方位52度、約9m）で読んだ。下の白い紙は字が読めないので地と黒い帯だけ。
+ rect(47,99,245,173,0,'#1683d2')
+ text('再入場口',59,140,214,52,700);text('Re-entrance',70,204,196,24,600)
+ rect(47,281,245,346,0,'#e9ecee');rect(52,290,235,27,0,'#2b2f36')
 }
 function exitGuide(c){
  c.fillStyle='#2b3350';c.fillRect(0,0,360,1098)
- c.fillStyle='#e6e9f0';c.beginPath();c.roundRect(122,92,116,116,8);c.fill()
- c.fillStyle='#2b3350';c.globalAlpha=.55;c.fillRect(150,122,60,56);c.globalAlpha=1
- unread(c,160,246,70,560,8,.66)
- unread(c,118,246,18,520,34,.42)
+ // 図記号と縦2行の文面は未確認。読めるまで地だけにする。
 }
 // 退場側の可動札。東は-x端の柱の両脇に2枚、西は最前列の柱の横に3枚。位置は夜景から計算(±0.3m)。
 // 座標は門の局所系で、面は場内側(-z)を向く。kitは門の部材と通行判定をそのまま使う。
@@ -1053,7 +1044,7 @@ export function exitNotices({near,light,box,pipe,barrier},east){
  const mobile=innerWidth<800||navigator.maxTouchPoints>1
  const pages=[],w=.63
  const boards=east?
-  [[-58.6,-13.02,.2,1.5,'再入場口',c=>gateEntry(c,5)],[-57.52,-13.02,.2,1.5,'再入場の案内・文面未読',returnGuide]]:
+  [[-58.6,-13.02,.2,1.5,'再入場口',c=>gateEntry(c,5)],[-57.52,-13.02,.2,1.72,'再入場口の青い札',returnGuide]]:
   [[25.27,-13.6,.27,1.76,'退場側の札・文面未読',exitGuide],[.97,-13.6,.27,1.76,'退場側の札・文面未読',exitGuide],[-22.72,-13.6,.27,1.76,'退場側の札・文面未読',exitGuide]]
  const plane=new T.PlaneGeometry(w-.012,1)
  for(const [x,z,base,h,name,draw]of boards){
@@ -1072,7 +1063,7 @@ export function exitNotices({near,light,box,pipe,barrier},east){
   const page=rangePrint(tex,face,ratio=>{
    const a=document.createElement('canvas'),k=ratio===1?(mobile?2:3):.5
    a.width=360*k;a.height=Math.round(span*k)
-   const c=a.getContext('2d');c.scale(k,k);draw(c)
+   const c=pen2d(a);c.scale(k,k);draw(c)
    return a
   },5.5,8)
   pages.push([x,base+h*.5,z,page])

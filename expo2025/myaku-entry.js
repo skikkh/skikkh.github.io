@@ -1,3 +1,4 @@
+import {record,follow,within} from './ext-l-ink.js'
 // 062 47-4 のうちP16の入口とGMLの背面・妻。Hikari-01、2025/7/30 協会公式写真。
 // P15の表示面、P14の表示面、同じ47番の幕のグループ番号には手を入れない。
 import * as T from './lib/three.module.min.js'
@@ -16,7 +17,7 @@ export function myakuSideBlocked(x,z){
 function houseNotes(){
  const page=document.createElement('canvas')
  page.width=480;page.height=1024
- const c=page.getContext('2d'),ink='#171b1c',body='#45494c'
+ const c=record(page),ink='#171b1c',body='#45494c'
  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
  function type(s,x,y,w,h,weight=600,col=ink,latin=false){
   c.fillStyle=col
@@ -72,7 +73,7 @@ function houseNotes(){
 function nameplate(){
  const c=document.createElement('canvas')
  c.width=1536;c.height=864
- const ctx=c.getContext('2d')
+ const ctx=record(c)
  ctx.scale(1.536,1.536)
  const h=562.5
  ctx.fillStyle='#fffcf6';ctx.fillRect(0,0,1000,h)
@@ -164,14 +165,25 @@ export function myakuEntry(meshes,light){
   box(u,1.49,.101,w,2.803,.049,u<2?paper:0xd42731)
   for(const x of [u-w/2+.018,u+w/2-.018])box(x,1.49,.129,.02,2.801,.012,0xb1aaaa)
  }
- // 右下の白い円、原画の内側は描かない。
- for(let j=0;j<60;j++){
-  const pts=[]
-  for(const [i,r] of [[0,.859],[1,.859],[1,.746],[0,.746]]){
-   const t=(j+i)*Math.PI/30
-   pts.push(v(9.57+r*Math.cos(t),1.49+r*Math.sin(t),.132))
+ // 右下の赤い面。波形の縁の白い輪と、「脈」を二つ並べた白い切り絵。公式167（方位29度）と168（方位303.5度）を
+ // 重ねて線を読んだ。右下に重なる黒い札の文字は読めないため描かない（未確認）。
+ {const at=(x,y,d)=>v(9.57+.859*x,1.49+.859*y,d),n=180
+  const edge=(r,j,d)=>{const t=j*Math.PI*2/n,q=r+.011*Math.cos(45*t);return at(q*Math.cos(t),q*Math.sin(t),d)}
+  for(let j=0;j<n;j++){
+   face([edge(.985,j,.132),edge(.985,j+1,.132),edge(.767,j+1,.132),edge(.767,j,.132)],paper)
+   face([edge(.70,j,.132),edge(.70,j+1,.132),at(0,0,.132)],paper)
   }
-  face(pts,paper)
+  const cut=(w,...p)=>{for(let i=2;i<p.length;i+=2){
+   const [x,y,X,Y]=p.slice(i-2,i+2),l=Math.hypot(X-x,Y-y),a=(Y-y)/l*w/2,b=-(X-x)/l*w/2
+   face([at(x+a,y+b,.134),at(X+a,Y+b,.134),at(X-a,Y-b,.134),at(x-a,y-b,.134)],0xd42731)}}
+  cut(.045,0,.72,0,-.72)
+  cut(.025,-.40,.59,-.40,-.59);cut(.025,0,.525,-.22,.435,-.22,-.68)
+  cut(.025,-.53,.23,-.53,.14);cut(.025,-.53,.04,-.53,-.05)
+  cut(.025,-.64,-.33,-.54,-.18,-.51,-.31);cut(.03,0,.27,-.07,.18)
+  cut(.035,-.045,-.03,-.045,-.14,-.02,-.40);cut(.025,-.11,-.44,-.07,-.70)
+  cut(.025,.335,.63,.335,-.62);cut(.025,.215,.33,.215,.205);cut(.025,.215,.05,.215,-.09)
+  cut(.025,.12,-.36,.07,-.70);cut(.025,.61,.36,.48,.355,.48,-.52)
+  cut(.025,.55,.15,.69,.15);cut(.035,.565,-.03,.70,-.03);cut(.025,.53,-.16,.57,-.30)
  }
  for(const u of [3.18,5.67,8.17])box(u,1.49,.061,.095,2.98,.103,metal)
  for(const u of [4.375,6.97]){
@@ -216,7 +228,7 @@ export function myakuEntry(meshes,light){
  sheets.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
  sheets.setIndex(order);sheets.computeVertexNormals();sheets.computeBoundingSphere()
  const map=new T.CanvasTexture(null);map.anisotropy=4
- const note=light.material(10,map,[1,1,1]),draw=note.onBeforeRender
+ const note=follow(light.material(10,map,[1,1,1]),map),draw=note.onBeforeRender
  note.onBeforeRender=function(...args){
   map.image=houseNotes();map.needsUpdate=true;note.onBeforeRender=draw
   return draw.apply(this,args)
@@ -285,6 +297,7 @@ export function myakuEntry(meshes,light){
     base=mix(vec3(.243,.285,.318),vec3(.59,.653,.737),smoothstep(-.18,.3,ray.y));
     gloss=.122;
    }`)
+ within(mat,'letterPanel',tex.image)
  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
  mat.fragmentShader=mat.fragmentShader.replace(end,`
   if(U.x>7.5){

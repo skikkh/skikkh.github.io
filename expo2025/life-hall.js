@@ -531,6 +531,11 @@ function cloth(light,open){
      nightfall+=caustic*(1.687*under*cone+.139*wash*wash+streak*.375)*outer;
      nightfall+=auburn*westGate*(.144+.149*water+.365*pow(max(0.,1.-foot),1.6))*(.52+.34*outer);
      nightfall+=caustic*outer*(.24+.38*sharpLight+.072*stripe)*(.412+.438*cone)*foot;
+     // 下の帯は炭素繊維の網だけ。水の伝う筋は光って奥を隠し、乾いた筋からは待ち列と赤い壁が透ける（昼と夜の来場者の写真）。
+     float lane=floor(u),wetLane=smoothstep(.38,.62,rnd2(vec2(lane,3.71))+.13*sin(time*.043+lane*2.4));
+     opacity=clamp(opacity*mix(mix(.62,.34,e),mix(.92,1.,e),wetLane),.04,1.);
+     nightfall*=mix(vec3(.17,.16,.24),vec3(.86,.84,1.16),wetLane);
+     day*=mix(.72,1.,wetLane);
      colour=mix(day,nightfall,e)*(1.-.433*wire-.35*knot);
    }else{
      // 円筒形の塔屋は主外壁よりも縦の繋ぎが細かく、水を流さない。

@@ -66,6 +66,8 @@ function create(light,r){
 }
 const groups=new Map()
 for(const r of records){
+ // 27群の門2棟は ext-arena-east.js が全体を受け持つ。
+ if(r.id==='171'||r.id==='172')continue
  const [l,h,b,t]=r.bounds
  if(!groups.has(r.group))groups.set(r.group,[])
  const select=panel(...r.pose,l-.004,h+.004,b-.004,t+.004,r.count,.009)

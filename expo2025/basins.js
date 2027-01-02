@@ -136,7 +136,7 @@ const poolShader=air+waterLight+feed+seaColour+`
      float fw=max(fwidth(rings.y)*9.3,.003);
      float joint=(1.-smoothstep(.002,.009+fw*.56,seam))*min(1.,.013/fw);
      vec3 wet=clamp((board*.581+thread*.419-vec3(.605,.466,.333))*2.04+vec3(.682,.512,.398),.045,.94);
-     c=wet*(1.-.34*joint)*mix(1.,.164,power)+vec3(.105,.052,.026)*power;
+     c=wet*(1.-.16*joint)*mix(vec3(.66,.60,.63),vec3(.164),power)+vec3(.105,.052,.026)*power;
      f=clamp(.019+.971*reflectance,.02,.977);
    }
    if(kind==4.){

@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js'
+import {record,within} from './ext-l-ink.js'
 import {air,shade,vert,varying,wrap} from './light.js'
 
 const X=-21.232,Z=110.809,Y=.778,deg=Math.PI/180
@@ -7,7 +8,7 @@ const X=-21.232,Z=110.809,Y=.778,deg=Math.PI/180
 function lettering(){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=1152
-  const ctx=canvas.getContext('2d')
+  const ctx=record(canvas)
   ctx.fillStyle='#000'
   ctx.fillRect(0,0,1024,1152)
   ctx.translate(512,512)
@@ -161,6 +162,7 @@ export function jellyClock(scene,light){
       gl_FragColor=vec4(haze(mix(day,nightColor,on),P),1.);
     }`
   })
+  within(material,'ink',material.uniforms.ink.value.image)
   const clock=new T.Mesh(makeClock(),material)
   clock.name='クラゲ館 セイコー クラゲ日時計'
   clock.position.set(X,0,Z)

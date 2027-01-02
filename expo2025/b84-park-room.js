@@ -93,7 +93,15 @@ export function lounge({B,C,P,at,mobile}){
   tile(B,P,at,a,q,F+.42,t+.2)}
  // 透明に膨らんだ座。
  const skin=M(0xc3d6ea,2,.17),seam=M(0xd6e4f0,2,.34)
- for(const [a,q] of BUBBLES){const R=BUBBLE_R;C.lathe([a,F,q],[[R*.52,.004],[R*.86,.05],[R,.17],[R*.95,.29],[R*.70,.385],[R*.40,.415],[.02,.405]],skin,mobile?16:28);C.lathe([a,F,q],[[R*.40,.418],[R*.33,.414]],seam,mobile?16:28);C.lathe([a,F,q],[[R*.62,.03],[R*.60,.20],[R*.44,.33],[.02,.36]],seam,mobile?12:20)}
+ // 側面はほぼ垂直。上面の丸みが始まる肩に合わせ目を置き、外皮と頂点を共有する。
+ for(const [a,q] of BUBBLES){
+  const R=BUBBLE_R,o=[a,F,q],segments=mobile?16:28
+  const lower=[R*.985,.243],upper=[R*.985,.248]
+  C.lathe(o,[[R*.87,.004],[R,.036],lower],skin,segments)
+  C.lathe(o,[lower,upper],seam,segments)
+  C.lathe(o,[upper,[R*.91,.323],[R*.73,.38],[R*.42,.415],[.02,.405]],skin,segments)
+  C.lathe(o,[[R*.62,.03],[R*.60,.20],[R*.44,.33],[.02,.36]],seam,mobile?12:20)
+ }
  // 吊り籠。細い枠に茶の布。
  const cloth=M(0x5c4038,K.cloth)
  for(const [a,q,t] of BASKETS)B.at(a,q,t,b=>{for(const z of [-.12,.12]){b.path([[-.18,F+.01,z],[-.18,F+.33,z],[.18,F+.33,z],[.18,F+.01,z]],.005,black,4)}

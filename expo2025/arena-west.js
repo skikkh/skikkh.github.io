@@ -3,6 +3,7 @@ import {axisU,local} from './arena-back-plan.js'
 import {bands,ends,edge,screens,westLevel,hoarding,meshLine,blocks,halfBlock} from './arena-west-plan.js'
 import {sheetAreas} from './arena-back-print.js'
 import {frontArea,sideArea} from './arena-west-print.js'
+import {arenaEastScreen} from './arena-east-screen.js'
 
 const grass=0x7a8c3e,iron=0x36383b,wire=0x17191c,pipe=0x9ea5ad,white=0xe9e9e8
 const norm=Math.hypot(...axisU)
@@ -109,5 +110,6 @@ function stones(kit){
   }
 }
 export function arenaWest(kit,near){
+  arenaEastScreen(kit,near,span,fabric,frontArea)
   bank(kit,near);meshFence(kit,near);curtain(kit,near);stones(kit)
 }

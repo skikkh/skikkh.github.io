@@ -7,7 +7,7 @@ const stamp=t=>two(Math.floor(t/60))+':'+two(Math.floor(t%60))
 export function photoScene({nav,clock,show,chart,spots,cameras,flight,train}){
   const url=new URL(home),set=(key,value)=>url.searchParams.set(key,value)
   const {active,time,index}=show
-  if(active==='day'||active==='night'){
+  if(active==='day'||active==='night'||active==='blue'){
     const at=Number.isFinite(time)?Math.max(0,Math.floor(time*1000)/1000):0
     // 自由視点では建物に遮られない正面で再生する。
     set('show',active)
@@ -52,22 +52,23 @@ export function photoScene({nav,clock,show,chart,spots,cameras,flight,train}){
 // どの案も3Dで撮影した一枚だと分かる文にする。場所や時間の情報はゲーム内に限る。
 export function postDrafts(scene,en){
   const {act,h,magic,trip,stamp,kind,name,link}=scene
-  const night=act==='night'
+  const night=act==='night',blue=act==='blue'
   const when=magic?'幻想の夜':h<8?'朝':h>=19.25?'夜':h>=16.5?'夕暮れ':'昼'
   const where=kind==='roof'?'大屋根リングの上':kind==='sky'?'夢洲の空':name||'万博会場'
   const point=trip==='flight'?'空飛ぶクルマ':trip==='train'?'夢洲とコスモスクエアを結ぶ中央線':when+'の'+where
   const time=stamp?Number(stamp.slice(0,2))+'分'+stamp.slice(-2)+'秒':''
-  const title=night?'アオと夜の虹のパレード':'水と空気のシンフォニー'
+  const title=blue?'ブルーインパルス':night?'アオと夜の虹のパレード':'水と空気のシンフォニー'
   const words=act?[
     '何度でも見たい、この一瞬。\n万博の「'+title+'」を3Dで。'+time+'から。',
     '万博のショー、どこから見てた？\n3Dで見返す「'+title+'」の'+time+'。',
+    blue?'夢洲の空に、ブルーインパルス。\n7月13日の展示飛行を3Dで。'+time+'から再生できます。':
     'この続きを見に行こう。\n大阪・関西万博の'+(night?'夜の水上':'昼の噴水')+'ショー、3Dで'+time+'から再生できます。'
   ]:[
     point+'。\n大阪・関西万博を3Dで巡って撮った一枚。',
     '万博にもう一度行けたら、最初にどこへ行く？\n3Dで見つけた'+point+'。',
     '一緒にもう一度、夢洲へ。\n3Dで巡る大阪・関西万博。写真は'+point+'。'
   ]
-  const sceneEn=act?(night?'the evening water show':'the fountain show')+' at '+stamp:
+  const sceneEn=act?(blue?'the Blue Impulse display':night?'the evening water show':'the fountain show')+' at '+stamp:
     trip==='flight'?'a flight over Yumeshima':trip==='train'?'the Chuo Line':
     kind==='roof'?'the Grand Ring':kind==='sky'?'Yumeshima from above':name||'the Expo grounds'
   const english=[

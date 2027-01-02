@@ -1,5 +1,7 @@
 // B35-0 まねき食品　店内の組立部品。形と通行域を同じ座標で作る。
 // 店の座標: u は正面へ向かって右、v は正面から外向き（店内は負の側へ深くなる）、y は会場の高さ。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -126,7 +128,7 @@ export function kit(mobile){
  const SIZE=2048
  function pack(){
   const scale=mobile?.5:1,canvas=document.createElement('canvas');canvas.width=canvas.height=SIZE*scale
-  const c=canvas.getContext('2d');c.scale(scale,scale)
+  const c=pen(canvas.getContext('2d'),letters);c.scale(scale,scale)
   const rows=[];let y=0
   for(const r of [...prints].sort((a,b)=>b.h-a.h)){
    const w=r.w+4,h=r.h+4

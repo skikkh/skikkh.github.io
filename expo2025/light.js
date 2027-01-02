@@ -5,18 +5,32 @@ import {shellJoints} from './globe-surfaces.js'
 import {westFinish} from './west-court.js'
 import {uploadLighting} from './static-memory.js'
 import {layered} from './volume-layers.js'
+import {seaFloor} from './ext-sea-passage.js'
 import {readModel,calm,modelSignal} from './resources.js'
 import {reflectedIris} from './irisLight.js'
 import {areaRig,localLight} from './linear-light.js'
+import {plazaGround,plazaPaving,plazaRows} from './ext-east-plaza.js'
+import {nomoPaving} from './ext-i-nomo-floor.js'
 import {microSurface,reflectiveInterface,residualDrops} from './micro.js'
 import {displayFilter,buildingInput,receiveLight,lighting} from './lighting.js'
 import {wallLight} from './cascades.js'
+import {saunaRims} from './ext-sauna-shore.js'
 import {timberShader} from './timber.js'
+import {blackHallGLSL} from './ext-h-black-hall.js'
+import {rayShellGLSL} from './ext-h-ray-shell.js'
+import {austriaGLSL} from './ext-h-austria.js'
+import {restHallGLSL} from './ext-h-rest-hall.js'
+import {empoweringGLSL} from './ext-h-empowering.js'
+import {canadaRearGLSL} from './ext-h-canada-rear.js'
 import {stains} from './wet.js'
 import {dayCurve,cloudShader,cloudClock} from './weather.js'
+import {savingPaving} from './ext-saving-paving.js'
+import {forestPaving} from './ext-d-forest-paving.js'
 import {heavens} from './mirage.js'
+import {westFloor,westLines,westRow} from './ext-west-floor.js'
 import * as T from './lib/three.module.min.js'
 import {texture,voxel} from './data.js'
+import {hikariNorth} from './ext-hikari-north.js'
 const v3=(...a)=>new T.Vector3(...a)
 const wrap=value=>({value})
 const varying=`
@@ -155,6 +169,10 @@ float lightAt(vec3 p,vec3 n){
   if(max(abs(v.x-.5),abs(v.y-.5))>.498)return 1.;
   return visibility(shadow,v,.00012,.46);
 }`
+// 特定の館だけの塗りに付ける条件。書き足しのある外壁の式では区画の番号が定数なので、当たらない館の式から塗りごと落ちる。
+// 番号の無い面（-1）と、起動時に形が空の区画64は、これまでどおり位置で判断する。
+// 区画は、面の外接の範囲が塗りの位置の範囲から6m以内にある物を全部入れる。館を足したり動かしたりしたら見直す。
+const spot=(...groups)=>'(venueGroup<0||venueGroup==64||'+groups.map(g=>'venueGroup=='+g).join('||')+')'
 const surfaceFragment=(paving,film=false,street=paving,forest=false)=>varying+air+shade+`
 uniform sampler2D tex,stone,grass,wood,island,ambient,grain,woodNormal,stoneNormal;
 uniform highp sampler3D beamVolume,skyVolume,bounce;
@@ -165,16 +183,28 @@ vec4 radiance(vec3 point){
   vec3 at=vec3((point.xz+vec2(684.,456.))/vec2(1368.,864.),clamp((point.y-.47)/3.55+.5,.5,7.5)/24.);
   if(min(at.x,at.y)<0.||max(at.x,at.y)>1.)return vec4(.056);
   vec4 day=texture(bounce,at)*1.386,late=texture(bounce,at+vec3(0.,0.,1./3.))*1.386;
+  // 照り返しの表は x=-684、z=-456 で終わり、床に明るさの段が出ていた。手前30mで表の外の一定値へつなぐ。
+  float tableEdge=min(smoothstep(0.,30.,point.x+684.),mix(1.,smoothstep(0.,30.,point.z+456.),smoothstep(540.,580.,-point.x)));
+  if(tableEdge<1.)return mix(vec4(.056),mix(day*day,late*late,dusk),tableEdge);
   return mix(day*day,late*late,dusk);
 }
-float skyAccess(vec3 p){
+float skyTable(vec3 p){
   float radius=length(p.xz);
   vec3 town=vec3((p.xz+vec2(648.,474.))/vec2(1248.,888.),p.y/30.);
   float city=texture(skyVolume,town).r;
+  // 空の明るさの表は x=-648、z=-474 で終わる。外では端の升の値（建物の影は0.13〜0.35）が帯のように伸び、
+  // 何も無い所に影が出ていた。表の外は、開けた場所の値へつなぐ（表の中の開けた升は0.94〜0.97）。
+  float beyondWest=smoothstep(.0,3.,max(-648.-p.x,min(-474.-p.z,-540.-p.x)));
+  city=mix(city,mix(.90,.97,smoothstep(.3,4.,p.y)),beyondWest);
   if(radius<300.||radius>346.)return city;
   vec3 ring=vec3(.5+atan(p.z,p.x)*.15915494,(radius-299.)/48.,p.y/24.);
   float local=texture(beamVolume,ring).r;
   return mix(city,local,1.-smoothstep(18.,23.,abs(radius-323.)));
+}
+// 空の明るさの表は X600・Z414 で終わる。その外では端の升（倉庫の陰）が帯になって伸びるので、開けた場所の値へつなぐ。
+float skyAccess(vec3 p){
+  float outside=max(smoothstep(600.,603.,p.x)*smoothstep(60.,90.,p.z),smoothstep(414.,417.,p.z)*smoothstep(390.,420.,p.x));
+  return outside<=0.?skyTable(p):mix(skyTable(p),mix(.90,.97,smoothstep(.3,4.,p.y)),outside);
 }
 vec3 surfaceNormal(sampler2D map,vec2 uv,vec3 n,vec3 view,float strength){
   vec3 dp1=dFdx(-view),dp2=dFdy(-view);
@@ -204,8 +234,10 @@ uniform int venueGroup;
 const int kind=0;
 #elif defined(PAVING)
 const int kind=1;
+const int venueGroup=-1;
 #else
 uniform int kind;
+const int venueGroup=-1;
 #endif
 uniform vec3 koreaFlux[3];
 uniform float spectacle,flying;
@@ -214,7 +246,20 @@ uniform vec3 archLight[17],quay[8];
 uniform vec4 quayCrest[11];
 uniform float innerWash[64];
 uniform bool mapped,measuredWest;
-`+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
+`+localLight+reflectiveInterface+residualDrops+stains+blackHallGLSL+rayShellGLSL+austriaGLSL+restHallGLSL+canadaRearGLSL+`
+// 屋上の床の段が見える方位（度）と高さ、斜路の下で植え床が無い方位。方位は-180〜180。
+bool within(float a,float b,float c){return a>b&&a<c;}
+bool roofStep(float h,float a){
+  if(h>12.36&&h<12.58)return within(a,59.3,99.2)||within(a,112.6,119.)||within(a,131.3,135.6)||within(a,146.4,154.4)||within(a,-178.6,-172.2)||within(a,-151.1,-146.3)||within(a,-133.,-118.)||within(a,-108.3,-98.3)||within(a,-83.1,-76.7)||within(a,-56.,-51.6);
+  return h>12.&&h<12.32&&within(a,43.,48.4)||h>11.75&&h<12.1&&within(a,-26.1,-18.9);
+}
+// 斜路は下の端（半径314.4mまで）から1度ごとにgだけ外へ離れる。その外側の縁まで。
+bool below(float a,float low,float top,float g,float r){return (a-low)*(a-top)<0.&&r<314.4+g*abs(a-low);}
+// 高い歩廊の真下の帯（柱板の前の端から奥行き2.6m）。dは低い端からの度数、gは1度ごとに外へ離れる量、cはその曲がり。
+bool strip(float a,float low,float top,float g,float c,float r){float d=abs(a-low),e=312.+g*d-c*d*d;return (a-low)*(a-top)<0.&&r>e&&r<e+2.6;}
+bool underDeck(float a,float r){return strip(a,37.,59.4,.58,.0072,r)||strip(a,111.,91.,.45,0.,r)||strip(a,160.,138.,.645,0.,r)||strip(a,171.,195.,.605,0.,r)||strip(a,-189.,-165.,.605,0.,r)||strip(a,-162.,-137.2,.545,0.,r)||strip(a,-111.8,-137.2,.545,0.,r);}
+bool underRamp(float a,float r){return below(a,37.,43.2,.52,r)||below(a,111.,105.7,.58,r)||below(a,160.,155.8,.65,r)||below(a,171.5,175.6,.6,r)||below(a,-162.,-151.1,.52,r)||below(a,-111.8,-117.8,.53,r)||below(a,-34.8,-37.4,1.05,r);}
+`+timberShader+microSurface+empoweringGLSL+lighting+wallLight+displayFilter()+`
 
 #ifdef PAVING
 ${paving&&!film?woodsPaving:''}int eastCourt(ivec2 cell){
@@ -229,10 +274,21 @@ float courseCode(int x,int y){
   return float((value>>(8*(key-3*n)))&255);
 }
 #endif
-${paving&&!film&&!forest?futureGround:''}void main(){
+${paving&&!film&&!forest?futureGround+plazaGround+westLines:'float gateFloor(vec2 p){return 0.;}'}
+#ifdef PAVING
+// 進歩の広場の通りは骨材アスファルト。877-0、879-2、895-1で粒が見え、大阪市の2025年の空中写真でもなめらかな床より暗い。
+// 東の境は X-108（水辺）、X-55（館の東端）、X-46（北の通り）。値は北側の店先と同じ。
+float streetTone=1.;
+#define walkFine (walkFine*streetTone)
+#endif
+void main(){
   if(P.y<captureFloor)discard;
   #ifdef PAVING
     float futureSmooth=0.;
+    {
+      float east=P.z<60.?-46.:P.z<100.?-55.:P.z<142.4?-107.:-66.615-.2917*P.z;
+      streetTone=1.-.14*(1.-smoothstep(-.15,.15,P.x-east))*smoothstep(21.85,22.15,P.z)*(1.-smoothstep(311.,312.,length(P.xz)));
+    }
     if(captureFloor> -19.&&abs(captureFloor-wetLevel)<.005)discard;
   #endif
   #ifdef FACADES
@@ -270,6 +326,12 @@ ${paving&&!film&&!forest?futureFlags:''}${paving&&!film?'  float marketSky=0.,no
       float southEdge=min(48.,-1.23*(P.x-540.)-27.);
       if(P.z>northEdge&&P.z<southEdge&&localGate.y<0.)inside=1.;
     }
+    // 149-0〜4・150-2。店舗列の東の通りは、南の停留所と車路の境まで同じ灰色の舗装。
+    if(P.x>452.&&P.x<527.&&P.z>40.&&P.z<70.)inside=1.;
+    // 団体休憩所と東ゲート西棟の間。床は広場から続く同じ舗装で、下地の写真の芝の色を出さない（132番、空中写真）。
+    if(P.x>452.&&P.x<476.&&P.z> -194.&&P.z< -176.){inside=1.;green=0.;}
+    // 団体休憩所の西の通り。置場の柵から休憩所の床まで（159〜161番の床の真上図、空中写真）。
+    if(P.x>444.5&&P.z> -232.&&P.z< -168.){float lane=P.x+.41*(P.z+203.);if(lane>449.7&&lane<460.){inside=1.;green=0.;}}
     // wear.webp 全画素の成分別平均を差し引く。同じ敷材の平均が使う成分で変わらないようにする。
     const vec3 meanWear=vec3(.46555,.54802,.71501);
     // 進歩07といのちの未来の上空。2.56m周期の汚れだけを投影幅に応じて平均化。
@@ -296,12 +358,16 @@ ${paving&&!film&&!forest?futureFlags:''}${paving&&!film?'  float marketSky=0.,no
       walkRise=1.-smoothstep(.0,13.,min(max(east.x,east.y),max(south.x,south.y)));
     }
     vec3 walkChip=plaza;
+    // 協会の360度実写 33・37・172・875 ほか。会場内の舗装は、離れても細かな粒の面で、雲のような起伏はない。
+    // フランス館前だけだった細粒の仕上げを、同じ舗装の全体へ広げる。
+    if(!mapped&&!measuredWest&&abs(P.y)<.27)walkRise=max(walkRise,1.-green);
     if(walkRise>.0){
       float grainWidth=length(fwidth(P.xz));
       float nearGrain=1.-smoothstep(.005,.033,grainWidth);
       float specks=noise2(road*146.1)+.43*noise2(road*272.4);
       float flecks=texture2D(grain,P.xz*.93).g-.54802;
-      walkChip=walkFine*(1.+.185*gritDelta.r+.104*flecks*(1.-smoothstep(.018,.077,grainWidth))+.324*nearGrain*specks);
+      // 約1.4cmの骨材の粒は数mまで残す。周期2.6mの大きな濃淡は、離れるほど弱める。
+      walkChip=walkFine*(1.+mix(.06,.15,nearGrain)*gritDelta.r+.15*flecks*(1.-smoothstep(.018,.077,grainWidth))+.42*nearGrain*specks+.11*noise2(road*73.)*(1.-smoothstep(.012,.055,grainWidth)));
       plaza=mix(plaza,walkChip,walkRise*inside);
     }
     // 光の広場。200-2/3の青い面からリングへ。植え込みと遊具の立体には触れない。
@@ -337,7 +403,7 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
     // 店舗側は白い庇とコンクリートからの拡散光が続く。格子から外へ13cmで光を切らない。
     if(P.z< -187.&&r>329.&&r<359.&&abs(P.y)<.08&&!mapped&&!measuredWest){
       float along=340.4*P.x/r;
-      float rim=along>65.&&along<108.?340.66:340.40;
+      float rim=along>65.75&&along<108.?340.66:340.40;
       northDining=smoothstep(-67.,-48.,along)*(1.-smoothstep(254.,275.,along))
            *smoothstep(329.,338.,r)*(1.-smoothstep(349.,359.,r))*(1.-green);
       northApron=smoothstep(rim-.036,rim+.035,r);
@@ -355,16 +421,29 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
     if(P.z< -141.504&&r>338.&&r<341.06&&abs(P.y)<.08&&!mapped&&!measuredWest){
       float along=340.4*P.x/r;
       if(along> -54.8&&along<270.5){
-        bool stall=along>65.&&along<108.;
-        marketRim=stall?340.66:340.40;
-        marketWidth=along<255.?(stall?.21:.47):0.;
+        bool stall=along>65.75&&along<108.;
+        marketRim=stall?340.66:along<255.?340.40:340.60;
+        marketWidth=along<255.?(stall?.21:.50):0.;
         ringway=max(ringway,1.-smoothstep(-playAA,playAA,r-marketRim));
       }else if(along<= -54.8){
         // 702～714。北の客席端から西広場の小割まで。格子は既設の柱側だけ。
-        float promenade=1.-smoothstep(-playAA,playAA,r-340.4);
+        // 703番と709番の前は、砂色の細粒面が溝蓋の内側の縁に接する。
+        float promenade=1.-smoothstep(-playAA,playAA,r-(along> -98.2&&along< -68.5?340.52:along> -246.3&&along< -219.3?340.6:340.4));
         ringway=max(ringway,promenade);
         futureSmooth=max(futureSmooth,promenade);
+      }else{
+        // 689〜686。関西館の前から東も、砂色の細粒面は側溝の外側の縁（半径340.6）まで続く。
+        float beside=1.-smoothstep(-playAA,playAA,r-340.6);
+        ringway=max(ringway,beside);
+        futureSmooth=max(futureSmooth,beside);
       }
+    }
+    // 686〜682、605、603。東の方位65〜93度も、敷石の縁まで砂色の細粒面が続く。
+    // Z-34で切ると一続きの床に直線の境が出る。Z18から南は下の「リング外縁の細粒面」が受け持つ。
+    if(P.x>0.&&P.z>= -141.504&&P.z<18.&&r>338.&&r<341.06&&abs(P.y)<.08&&!mapped&&!measuredWest){
+      float beside=1.-smoothstep(-playAA,playAA,r-340.6);
+      ringway=max(ringway,beside);
+      futureSmooth=max(futureSmooth,beside);
     }
     // 705-1・4、706-0・1・4、707-2。待機列の灰色面は隣の両階段と、青い坂・花壇の手前まで。
     if(P.z< -280.&&P.x< -125.&&P.x> -188.&&r>340.3&&r<350.&&abs(P.y)<.08&&!mapped&&!measuredWest){
@@ -386,6 +465,9 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
       vec3 warmGrey=ringFine*(.95+.073*wear);
       float aggregate=clamp(pebble.r-.42,-.15,.244);
       vec3 strip=warmGrey*(.786+.45*aggregate+.16*fines.g+.25*sampleGrit.b);
+      // 543・531。リング下も同じ細粒面。大きなむらを弱め、近くでは粒を分ける。
+      float ringPix=length(fwidth(P.xz));
+      strip=mix(strip,ringFine*(1.+.15*gritDelta.g+.36*noise2(P.xz*143.)*(1.-smoothstep(.005,.033,ringPix))),.72);
       // 469-2手前。粗い骨材の代わりに、細かな粒を近くでだけ分離。
       if(eastRim>0.){
         float part=eastRim*(1.-smoothstep(307.30,309.8,r));
@@ -419,9 +501,7 @@ ${forest?`    // 森北の歩道3か所。361-2・350-4・368-2、06OC95882D/E�
     float endDepth=.96*(202.+.292*P.x-P.z);
     bool sideWalk=abs(P.y)<.08&&endDepth> -5.73&&endDepth<12.55
       &&((endRun>=-177.8&&endRun<=-147.15)||(endRun>=157.6&&endRun<=186.94));
-    if(!sideWalk && abs(P.z-.292*P.x-195.)<6. && (P.x< -206.||P.x>94.) && !(P.x>200. && r>305. && r<344.)){
-      plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
-    }
+    // 水辺の岸に木の床は無い（協会の360度実写894・46-0〜4、2025年の空中写真、会場の測量点群）。リングの東の外の歩道も舗装（実写669、空中写真）。
     float footpath=0.,leafCover=0.;${paving&&!film?`
     vec3 woodland=woodsFinish(P);`:''}
     if(mapped){
@@ -435,6 +515,8 @@ ${forest?`    // 森北の歩道3か所。361-2・350-4・368-2、06OC95882D/E�
       vec3 bank=texture2D(grass,P.xz*.269).rgb*vec3(1.18,1.05,.904);
       vec3 leaves=mix(vec3(.329,.273,.161),vec3(.205,.284,.159),smoothstep(.26,.83,dust.b));
       vec3 loam=mix(leaves*.93,bank,.567)*(.788+.36*dust.g+.191*stoneGrit.g);
+      // 立体の下草が届かない距離では、落葉の茶色を下草の緑で覆う。大阪市の空中写真と公式VR 360・369で、森の地面は下草に覆われている。
+      loam=mix(loam,vec3(.196,.246,.138)*(.72+.42*dust.g+.20*stoneGrit.g),.86*smoothstep(16.,38.,dist));
       vec3 track=vec3(.844,.71,.618)*(.789+.21*dust.r+.265*clamp(stoneGrit.r,.295,.75));
       float stepCut=abs(fract((P.x*.314-P.z*.812)*.53)-.5);
       track*=.939+.061*smoothstep(.0,.012,stepCut);
@@ -548,7 +630,7 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
       float closeUp=1.-smoothstep(.002,.015,aa);
       float chip=noise2(P.xz*128.7)+.49*noise2(P.xz*241.3);
       float wave=.859+.328*speck.r+.162*(speck.g-.5)+.307*chip*closeUp;
-      vec3 grey=walkFine*wave;
+      vec3 grey=walkFine*(.80+.19*speck.r+.10*(speck.g-.5)+.34*(chip-.745)*closeUp);
       vec3 ochre=ringFine*wave;
       vec3 coating=mix(grey,ochre,inner);
       bool stoneBand=P.z>58.05&&P.z<100.89&&frontArc> -.126&&frontArc<1.27;
@@ -608,7 +690,7 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
             bright+=gritStep*weight*(.89*(tone-.46)+slope+.113-.60*gap);
           }
         }
-        vec3 brokenStone=vec3(.365,.391,.452)*max(.22,bright)*(.85+.295*speck.r);
+        vec3 brokenStone=vec3(.385,.391,.414)*max(.22,bright)*(.85+.295*speck.r);
         coating=mix(coating,brokenStone,gravelSide);
       }
       if(japanSlope&&P.x>416.){
@@ -622,7 +704,7 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
         float line=min(abs(q-1.7642+.0169*t)-.0555,abs(q-2.1255+.0002*t)-.0481);
         line=min(line,min(abs(q-4.9013+.0312*t)-.0567,abs(q-7.6709+.0600*t)-.0622));
         float ink=1.-smoothstep(-foot,foot,line);
-        coating=mix(coating,mix(vec3(.138,.146,.178),vec3(.665,.672,.711),ink)*wave,street);
+        coating=mix(coating,mix(vec3(.146,.146,.163),vec3(.665,.672,.711),ink)*wave,street);
       }
       if(apronZone>0.){
         // 境の細い明線。広場側の粒を軒下まで引き込まない。
@@ -639,7 +721,7 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
       // 平行な暗い開口と細い縦桟。溝底の深さ、製品と横桟のピッチは未確認。
       float edge=abs(fract((across>0.?turn:delta)*47.+.5)-.5);
       float rail=(1.-smoothstep(0.,.105+aa*47.,edge))*(1.-smoothstep(.003,.014,aa));
-      vec3 band=mix(vec3(.177,.222,.273),vec3(.446,.521,.63),rail);
+      vec3 band=mix(vec3(.187,.222,.250),vec3(.471,.521,.576),rail);
       // 溝の外縁を薄くし、実測幅の中で暗い部分だけ後退させる。
       float oblique=smoothstep(.004,.016,aa);
       band=mix(band,vec3(.637,.646,.688),japan*(.074+.44*oblique+.445*smoothstep(.019,.039,abs(delta))));
@@ -666,7 +748,7 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
       }
       base=mix(base,vec3(.944,.962,1.)*wave,stone*support);
       base=mix(base,band,eastDrain*(1.-.53*smoothstep(.014,.053,across>0.?crossAA:aa)));
-      base=mix(base,vec3(.436,.533,.659)*wave,channel);
+      base=mix(base,vec3(.460,.533,.603)*wave,channel);
       eastDrain=max(eastDrain,channel);
       ringway=max(ringway,track*inner);
       footpath=max(footpath,route*(1.-inner));
@@ -675,7 +757,7 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
         float passage=smoothstep(-5.05-acrossWall,-5.05+acrossWall,v);
         float pale=smoothstep(-3.15-acrossWall,-3.15+acrossWall,v);
         passage*=1.-smoothstep(-2.65-acrossWall,-2.65+acrossWall,v);
-        vec3 face=mix(vec3(.327,.341,.386),vec3(.807,.822,.882),pale);
+        vec3 face=mix(vec3(.345,.341,.353),vec3(.807,.822,.882),pale);
         base=mix(base,face*wave,passage);
         footpath=max(footpath,passage);
         eastDrain=max(eastDrain,pale*passage);
@@ -688,7 +770,7 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
       float front=dot(site-vec2(-9.255,46.274),vec2(.46938,.882994));
       float edge=site.x-13.902;
       float y=site.y;
-      if(site.x> -10.613&&front<9.751&&edge<21.096&&y>7.324&&max(edge,front)>-1.758){
+      if(site.x> -10.613&&front<12.3&&P.x< -300.4&&y>7.324&&max(edge,front)>-1.758){
         vec2 v=vec2(dot(site,vec2(.882994,-.46938)),front);
         vec2 q=vec2(v.x/.438,v.y/.223);
         // 段ごとの半枚ずらしが隣の画素との差に加わらないようにする。
@@ -698,13 +780,20 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
         float h=fract(17.31*fract(dot(id,vec2(.06127,.138989)))*fract(.1119*id.x+.6691*id.y));
         float lig=mod(id.x+.5*id.y,4.);
         float lightTile=step(3.4,lig)*step(2.9,mod(id.y,4.));
-        float reg=step(4.81,front)+step(19.,y)*step(4.73,edge);
-        vec3 terracotta=mix(vec3(.638,.475,.347),vec3(.818,.693,.547),.19+.231*h);
-        float v2=floor(v.y*1.096)+floor(v.x*.16);
-        if(reg>.5&&mod(v2*3.71,6.)>3.472)terracotta=mix(terracotta,vec3(.944,.813,.629),.759);
-        terracotta+=.158*lightTile;
+        // 960-2・3、943-3と空中写真。赤茶の石に、生成りの石が三つの区画だけで横縞に並ぶ。帯の位置は空中写真の列ごとの明るさから。
+        vec3 terracotta=mix(vec3(.605,.450,.420),vec3(.715,.555,.510),h);
+        terracotta=mix(terracotta,vec3(.690,.510,.425),.6*step(.62,fract(h*7.3)));
+        vec3 creamStone=mix(vec3(.800,.705,.635),vec3(.880,.800,.740),fract(h*5.1));
+        float rowY=(id.y+.5)*.223,cream=lightTile;
+        if(v.x< -25.4)cream=max(cream,max(max(step(abs(rowY-2.4),.92),step(abs(rowY-5.05),.56)),max(step(abs(rowY-6.2),.23),max(step(abs(rowY-8.),.45),step(abs(rowY-9.55),.45)))));
+        else if(v.x> -20.4&&v.x< -17.6)cream=max(cream,step(abs(rowY-10.4),.45));
+        else if(v.x> -8.2&&v.x<6.1)cream=max(cream,max(step(-5.2,v.x)*max(max(step(abs(rowY-2.55),.45),step(abs(rowY-4.8),.56)),step(abs(rowY-6.05),.23)),step(v.x,1.)*step(abs(rowY-9.55),.45)));
+        else if(v.x>7.6&&v.x<14.6)cream=max(cream,max(max(step(abs(rowY-4.75),.45),step(abs(rowY-5.75),.23)),max(step(abs(rowY-7.85),.4),step(abs(rowY-9.2),.34))));
+        terracotta=mix(terracotta,creamStone,cream);
         float whiteZone=1.-smoothstep(2.36,2.47,max(edge,front));
         terracotta=mix(terracotta,vec3(.861,.849,.812),whiteZone);
+        // 広場との境の白い縁石。960-3・4。
+        terracotta=mix(terracotta,vec3(.84,.835,.82),smoothstep(-.012,.012,front-12.12));
         vec2 edgeDist=abs(fract(q+.5)-.5);
         vec2 grout=vec2(.005,.010);
         vec2 halfPixel=max(aa,vec2(.001)),halfLine=max(grout,halfPixel);
@@ -730,8 +819,11 @@ ${paving&&!film&&!forest?`    // 224-4、225-1。植込み前の小割と黒い�
     float bend227=smoothstep(81.52,83.42,P.z)*(1.-smoothstep(85.43,85.81,P.z));
     futureEdge-=.165*bend227;
     if(P.z<65.55)futureEdge=-1.532-.0195*(P.z-45.)+.39*max(41.79-P.z,.0)-.181275*clamp((P.z-57.22)/8.33,.0,1.);
-${forest?'':`    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -25.&&P.z>36.12)||(P.x> -12.&&P.z>28.)||(P.x> -56.5&&P.x< -5.2&&P.z>26.8))){
+${forest?'':`    if(!mapped&&!measuredWest&&(P.x> -96.||P.x> -115.&&P.z>142.&&P.z<170.)&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -25.&&P.z>36.12)||(P.x> -12.&&P.z>28.)||(P.x> -56.5&&P.x< -5.2&&P.z>26.8))){
       vec2 coord=(road-vec2(-36.,130.))/vec2(.07524,.3);
+      // 水辺の広場の西の端（893）。境は敷石の向きと平行。割付の表より西は、表の列を繰り返して目地の段違いを続ける。
+      float plazaWest=min(road.x+63.95,165.+.275*(P.x+113.9)-P.z);
+      bool plazaOut=coord.x< -247.;if(plazaOut)coord.x=mod(coord.x+247.,1300.)-247.;
       int i=clamp(int(floor(coord.x)),-248,1094);
       vec2 pos=vec2(courseCode(i,0),courseCode(i+1,0));
       coord.x-=(mix(pos.x,pos.y,fract(coord.x))-128.)/128.;
@@ -746,6 +838,9 @@ ${forest?'':`    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<
       // 222-4、224-1・4、225-0～2、226-1。日時計の前と植穴の間へ同一列の目地をつなぐ。
       // 旧表の北端より先に各タイルの濃淡は未収録。列の端の明度を帯状に引き延ばさない。
       if(P.z<=124.)courseMix=0.;
+      bool plazaEdge=P.x< -96.||(P.z>142.&&P.z<170.&&road.x< -48.2);
+      if(plazaOut)courseMix=0.;
+      if(plazaEdge){float k=clamp(.5*fwidth(plazaWest),.001,.09);courseMix=max(courseMix,smoothstep(-k,k,plazaWest));if(onGrid<.0)level=0.;}
       float rimNorth=0.,soilNorth=0.,slot=1.,dialFace=0.,paleGap=0.;
       if(P.z<132.&&P.x> -58.6){
         // 222-1・4。西側は平場の排水蓋手前と斜路の裾で緩く折れる。
@@ -848,6 +943,15 @@ ${forest?'':`    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<
         if(onGrid<.0)level=0.;
         courseMix=max(courseMix,stones);
       }
+      // トイレ7のまわりの広場。採録の抜けた所も、同じ割付の敷石を植え床と土間の縁まで続ける（晴れの昼の動画2本と空中写真）。
+      if(P.x> -90.&&P.x< -16.&&P.z>135.){
+        float x=P.x,z=P.z;
+        float in7=min(min(z-135.7+.463*(x+55.9),z-141.4+.243*(x+68.2)),min(z-135.7-.338*(x+55.9),z-140.9-.945*(x+40.5)));
+        in7=min(in7,min(178.8-z-.845*(x+26.3),-26.3-.222*(z-178.8)-x));
+        float fill7=smoothstep(.0,.12,in7)*smoothstep(-90.,-86.,x)*(1.-max(green,leafCover));
+        if(level<.5)level=1.+floor(9.*fract(sin(dot(floor(coord),vec2(13.152,41.623)))*1379.176));
+        courseMix=max(courseMix,fill7);
+      }
       // X14の円形部。2025年点群の境界113断面を使い、周囲の歩行面と一続きにする。
       float court=0.;
       if(P.x< -62.&&P.x> -82.&&P.z>149.&&P.z<169.){
@@ -893,6 +997,7 @@ ${forest?'':`    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<
       parkWalk=max(parkWalk,southWalk);
       // 201-2/3/4。個々の小割の差だけを残す。
       float mapNorth=smoothstep(-22.75,-17.7,P.x)*(1.-smoothstep(-10.2,-6.1,P.x))*(1.-smoothstep(39.25,42.1,P.z));
+      if(plazaEdge)parkWalk=1.;
       if(parkWalk+mapNorth+parkEast>.0){
         float nTile=noise2(floor(coord)*.873);
         tone+=detail*.171*max(parkWalk,max(mapNorth,parkEast))*nTile;
@@ -901,7 +1006,7 @@ ${forest?'':`    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<
       vec3 finish=walkBlock*tone*(.784+.146*sampleGrit.r+.322*grit);
       // 229-1・4。小割の平均色を目地・凹凸から分け、上空で目地が細くなっても地色を残す。
       float westPool=smoothstep(-23.,-12.4,P.x)*smoothstep(31.,35.,P.z)*(1.-smoothstep(68.,77.,P.z));
-      finish*=mix(vec3(1.),vec3(1.088,1.023,.94),westPool);
+      finish*=mix(vec3(1.),vec3(1.045,1.023,1.044),westPool);
       // あゆみ。公式236-0と237-2/3。年号の列は東から南西へ明度と色味が変わる。
       if(P.x> -61.&&P.x< -50.&&P.z>148.&&P.z<164.&&abs(P.y)<.012){
         vec2 loc=road-vec2(-9.8056,165.1308);
@@ -932,7 +1037,7 @@ ${paving&&!film&&!forest?`      bevel*=1.-smoothstep(-aa.x,aa.x,mirrorCorner);
       float turn=(1.-smoothstep(73.4,78.85,P.z))*courseMix;
       float row227=smoothstep(-3.43,-1.89,s226)*(1.-smoothstep(1.49,2.81,s226));
       row227*=smoothstep(.13,.39,d226)*courseMix;
-      float northPath=parkWalk*courseMix;
+      float northPath=plazaEdge?0.:parkWalk*courseMix;
       futureSmooth=max(max(turn,northPath),max(apronPark,max(paving226,row227))*courseMix);
       vec3 soil=vec3(.429,.342,.292)*(.72+.34*grit+.23*sampleGrit.g);
       if(paleGap>0.){
@@ -945,12 +1050,12 @@ ${paving&&!film&&!forest?`      bevel*=1.-smoothstep(-aa.x,aa.x,mirrorCorner);
       }
       base=mix(base,soil,soilNorth);
       courseMix=max(courseMix,soilNorth);
-      vec3 rimStone=vec3(.182,.194,.235)*(.85+.32*grit);
+      vec3 rimStone=vec3(.192,.194,.215)*(.85+.32*grit);
       if(dialFace>0.){
         float fine=clamp(.45*fwidth(slot),.0006,.044);
         float groove=abs(fract(slot/.022+.5)-.5)*.022;
         float web=mix(.24,1.-smoothstep(.0028-fine,.0028+fine,groove),1.-smoothstep(.004,.011,fine));
-        rimStone=mix(vec3(.115,.129,.152),vec3(.519,.558,.622),web);
+        rimStone=mix(vec3(.121,.129,.139),vec3(.548,.558,.569),web);
         // 土と草が連続し、角では土が広い。下地のタイル目地を切る。
         float grassEdge=1.-smoothstep(108.16,109.14,P.z+.31*(P.x+21.)+.13*(sampleGrit.g-.5));
         vec3 earth=vec3(.433,.412,.438)*(.664+.26*sampleGrit.r+.42*grit+.182*noise2(P.xz*128.));
@@ -988,12 +1093,12 @@ ${paving&&!film&&!forest?`      bevel*=1.-smoothstep(-aa.x,aa.x,mirrorCorner);
       vec2 aa=clamp(.079*fwidth(local),vec2(.0006),vec2(.087));
       vec2 joint=(1.-smoothstep(max(vec2(.0),.0019-aa),.0019+aa,gap))*min(vec2(1.),.0019/aa);
       float tone=dot(fract(floor(local)*vec2(.371,.911)),vec2(.084,.147));
-      vec3 dark=vec3(.151,.179,.249)*(.731+tone+.39*sampleGrit.r);
+      vec3 dark=vec3(.159,.179,.228)*(.731+tone+.39*sampleGrit.r);
       dark+=vec3(.169,.177,.165)*max(joint.x,joint.y);
-      vec3 bank=vec3(.271,.288,.327)*(.78+.39*sampleGrit.r);
+      vec3 bank=vec3(.286,.288,.299)*(.78+.39*sampleGrit.r);
       vec3 stone=mix(bank,dark,smoothstep(-w,w,ramp));
       float drain=1.-smoothstep(.041-w,.041+w,b);
-      stone=mix(stone,vec3(.079,.083,.101),drain);
+      stone=mix(stone,vec3(.083,.083,.092),drain);
       base=mix(base,stone,lip);
       futureSmooth=max(futureSmooth,lip);
       courseMix=max(courseMix,lip);
@@ -1017,12 +1122,12 @@ ${paving&&!film&&!forest?`      bevel*=1.-smoothstep(-aa.x,aa.x,mirrorCorner);
       // 228-1・2。新しい水面の外周まで灰色の縁石。水面の下まで余白をとり、裸のタイルを残さない。
       float rim=min(border,max(1.51+pool,1.35-border));
       float curb=smoothstep(-aa,aa,rim)*(1.-smoothstep(-aa,aa,pool))*(1.-smoothstep(12.78,15.824,x));
-      base=mix(base,vec3(.275,.284,.316)*(.78+.39*sampleGrit.r+.132*pebbles),curb);
+      base=mix(base,vec3(.290,.284,.289)*(.78+.39*sampleGrit.r+.132*pebbles),curb);
       float nearBend=bend227*(1.-smoothstep(.23,.93,border));
       finish+=nearBend*vec3(.075*pebbles);
       // 228-1・2の細粒舗装。小割から先の青い反射を少し抑え、隣の区画と同じ境界で渡す。
       float bankTone=(1.-smoothstep(80.1,84.5,z))*smoothstep(-5.1,-2.6,x);
-      finish*=mix(vec3(1.),vec3(1.067,1.019,.942),bankTone);
+      finish*=mix(vec3(1.),vec3(1.019),bankTone);
       base=mix(base,finish,outer);
       // 228-2。渡りは水盤に向かう斜めの縁で止まり、開口の前で暗くなる。
       vec2 fromPool=P.xz-vec2(8.65,70.65);
@@ -1126,7 +1231,7 @@ ${paving&&!film&&!forest?`    if(abs(P.x+15.)<29.&&abs(P.z-147.5)<31.5){
         float rail=1.-smoothstep(.002-dw,.002+dw,carrier);
         float frame=smoothstep(.0705-dw,.0705+dw,abs(width));
         float pattern=max(frame,max(rail,bars));
-        vec3 hole=vec3(.273,.296,.336);
+        vec3 hole=vec3(.288,.296,.307);
         vec3 silver=vec3(.848,.866,.912)*(.89+.247*fines.r);
         base=mix(base,mix(hole,silver,pattern),channel);
         courseMix=max(courseMix,channel);
@@ -1193,6 +1298,7 @@ ${forest?'':`    if(!mapped&&!measuredWest&&P.y<.08&&P.x>102.&&P.x<181.&&P.z>90.
     // 西のD列手前。乗降場の床が始まる線まで、広場の斜辺を切らない。
     if(P.z< -128.&&(P.x< -421.||P.x< -404.&&P.z> -321.&&P.z< -282.&&gateUV(P.xz,false).y<=121.64))base=wavePaving(P,base,false,roadEntry);
     float gateSlot=0.,gateRows=0.;
+${paving&&!film&&!forest?plazaPaving+nomoPaving:'    float plazaStone=0.,plazaShade=1.;'}
     // 東案内所。113-0〜3・123-0〜4の円周側は細粒。門側は106-2/4の短冊。
     // X298 でテラスを切らず、奥の曲線と斜めの通路に届く範囲も判定する。
 ${forest?'':`    if(!mapped&&abs(P.y)<.08&&P.x<624.&&P.z> -245.&&P.z< -46.&&
@@ -1300,14 +1406,14 @@ ${forest?'':`    if(!mapped&&abs(P.y)<.08&&P.x<624.&&P.z> -245.&&P.z< -46.&&
             }
             float crack=1.-smoothstep(.016,.164,nextOne-closest);
             float shade=1.+fineStone*(.737*(seed-.5)+relief+.062-.49*crack);
-            grainMat=mix(grainMat,vec3(.394,.423,.566)*shade*(.89+.236*sampleGrit.r),gritEdge);
+            grainMat=mix(grainMat,vec3(.416,.423,.518)*shade*(.89+.236*sampleGrit.r),gritEdge);
           }
         }
       }
       // 113-0・113-2、123-2・123-4で見通せる断続線のみ。絵を横切らせない。
       float along=x<0.?y+6.94:y>0.?y-1.51:y+4.895;
       float side=x<0.?x+19.92+.009*y:x-19.21+.039*y;
-      float lit=x<0.?max(min(y+14.04,-6.48-y),min(y+1.152,-.113-y)):max(min(y+14.04,-4.36-y),min(y-1.04,4.13-y));
+      float lit=x<0.?max(min(y+14.04,-6.48-y),min(y+1.152,-.113-y)):-1.;
       float dash=x<0.&&y> -2.?.0:abs(mod(along+1.06,2.12)-1.06);
       float aa=clamp(.5*fwidth(side),.001,.14);
       float ink=(1.-smoothstep(max(.0,.017-aa),.017+aa,abs(side)))*min(1.,.017/aa);
@@ -1341,7 +1447,8 @@ ${forest?'':`    if(!mapped&&abs(P.y)<.08&&P.x<624.&&P.z> -245.&&P.z< -46.&&
       // 145-1〜148-4。東口の長目地を同じ原点で通す。146-3/4のベンチ脇は細粒へ切り替える。
       vec2 hallDelta=P.xz-vec2(433.9426,-141.5494);
       vec2 hall=mat2(.95843,.28534,.28534,-.95843)*hallDelta;
-      float rim=length(P.xz)-338.5;
+      // 687〜682。敷石の縁は側溝の外側およそ2.5m、半径340.6。
+      float rim=length(P.xz)-340.6;
       float eX=P.x;
       float eZ=P.z;
       float borderZ=eX<368.87?-139.29+.1291*(eX-368.87):-139.29-.0704*(eX-368.87);
@@ -1383,6 +1490,13 @@ ${forest?'':`    if(!mapped&&abs(P.y)<.08&&P.x<624.&&P.z> -245.&&P.z< -46.&&
       float hoodEast=clamp(.5*fwidth(roadHalf),.0006,.14);
       link=max(link,smoothstep(-hoodEast,hoodEast,roadHalf)*(1.-green));
       float behind=min(northCut,max(apronEast,toBoard));
+      // 148・158の床の真上図。通路の敷石の東の縁は1本の緩い曲線で、その西は館の前まで全部敷石。
+      if(eZ> -161.9&&eZ< -140.2&&eX>428.&&eX<446.){
+        float lipT=(eZ+151.)/11.;
+        float lipWalk=eX-442.-(-.2112+lipT*(2.1431+lipT*(1.3515+lipT*(-5.4195+lipT*(3.6232+lipT*(4.5035-lipT*2.3754))))));
+        behind=eX<444.6?lipWalk:max(behind,lipWalk);
+        borderEast=clamp(.5*fwidth(lipWalk),.0006,.14);
+      }
       float alongGrain=smoothstep(-borderEast,borderEast,behind)*(1.-green);
       link*=1.-alongGrain;
       apron=max(apron,alongGrain);
@@ -1453,7 +1567,7 @@ ${paving&&!film?'        marketSky=corridor*(1.-smoothstep(4.1,6.7,abs(t-.29)))*
         float smoothFloor=smoothstep(-afMarket,afMarket,smoothEnd);
         // 同じ明るさにある粗い部分と平滑部の色を分け、目地と粒の見え方を保つ。
         fill*=1.+vec3(-.084,.33,1.045)*corridor;
-        fill=mix(fill,vec3(.402,.388,.456)*(1.+.045*gritDelta.r+.094*grit),smoothFloor);
+        fill=mix(fill,vec3(.424,.388,.417)*(1.+.045*gritDelta.r+.094*grit),smoothFloor);
         grainMat=mix(grainMat*(1.+.14*fine),fill,brown);
         float aa=clamp(.50*fwidth(roll),.0005,.10);
         float alongXD=min(s-.18,66.54-s);
@@ -1535,11 +1649,23 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
       float slotAA=clamp(.5*fwidth(edgeDist),.00065,.14);
       vec3 eastTone=walkBlock;
       block=mix(block,eastTone*(1.+1.02*varStone+.114*gritDelta.g+.106*grit)*((1.-.373*mortar)/(1.-.373*mortarMean)),gateRows);
+      // 案内所の周り。敷石となめらかな床の境は、床の実写の真上図（122・125・126・128・165）と合う ext-east-plaza.js の表に従う。
+      if(P.x>484.&&P.x<532.&&P.z> -109.&&P.z< -47.)rock=mix(rock,1.-plazaStone,smoothstep(0.,1.,min(min(P.x-484.,532.-P.x),min(P.z+109.,-47.-P.z))));
+      if(P.x>463.&&P.x<496.&&P.z> -54.&&P.z< -41.)rock=max(rock,1.-plazaStone);
+      if(P.x>530.&&P.x<539.&&P.z> -64.&&P.z< -44.)rock=1.-plazaStone;
+      if(P.x>534.&&P.x<557.&&P.z> -78.&&P.z< -56.)rock=max(rock,1.-plazaStone);
+      // 東ゲート西棟の貸出所と郵便局の前（132番の床の真上図、空中写真）。細い敷石の帯（表）までは目地のない床で、広場の床から色も続く。
+      if(P.x>444.&&P.x<500.&&P.z> -215.&&P.z< -139.){float yard=P.z> -166.?1.-plazaStone:(1.-smoothstep(490.6,491.2,P.x))*smoothstep(-.03,.03,P.x-447.2-.272*max(0.,-182.4-P.z)+.05*max(0.,-189.3-P.z)+.07*max(0.,P.z+182.4)+.24*max(0.,P.z+180.2));rock=max(rock,yard);apron*=1.-yard;yard*=smoothstep(0.,3.,min(min(P.x-444.+3.*step(P.z,-166.),500.-P.x),min(P.z+215.,-139.-P.z)));base=mix(base,grainMat,yard);}
+      // 公式ストアの北西、植え込みの角から店の前まで（105番と106番の床の真上図）。
+      if(P.x>549.&&P.x<570.&&P.z> -94.&&P.z< -66.){rock=max(rock,1.-plazaStone);apron*=plazaStone;}
+      // 東ゲートの大屋根の下。広場のなめらかな床と同じ粒の床が、柱の列の手前から改札の奥まで続く（94・97・98番）。
+      {float hall=gateFloor(P.xz);rock=max(rock,hall);gateRows*=1.-hall;apron*=1.-hall;base=mix(base,grainMat,hall);}
       // 137-2付近は淡い地色の中に濃い短冊が交じる。奥の目地には元の面積平均を適用。
       block*=(1.+.59*cedarLane*varStone)*(1.-.68*cedarSlot);
+      block*=plazaShade;
       base=mix(base,mix(block,grainMat,rock)*(1.-.86*ink),apron);
       base=mix(base,vec3(.39,.404,.431),drawnLip);
-      base=mix(base,vec3(.153,.162,.189),max(slotXD,jointXD));
+      base=mix(base,vec3(.161,.162,.173),max(slotXD,jointXD));
       chowa=max(chowa,apron);
       // 148-2・158-3。NTT前は屋台の通路より短辺が広い約300角。軸と位相は二方向の明暗境から。
       if(P.x>375.&&P.x<440.&&P.z> -201.&&P.z< -139.){
@@ -1560,7 +1686,7 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
           float lawnPart=mix(mark==3?1.:.0,other==3?1.:.0,side);
           float shine=mix(mark==2?1.:.0,other==2?1.:.0,side);
           vec3 slab=eastTone*(.908+.275*shine+.144*gritDelta.g+.11*grit)*(1.-.25*joint);
-          base=base*(1.-stoneFlag)+slab*(stoneFlag-lawnPart)+lawn*lawnPart;
+          base=base*(1.-stoneFlag)+slab*(stoneFlag-lawnPart)+lawn*vec3(.92,.78,1.)*lawnPart; // 芝の升だけ黄緑が強かったので、隣の草の束の色へ寄せる
           green=mix(green,.0,stoneFlag)+lawnPart;
           gateRows=max(gateRows,stoneFlag);
           chowa=max(chowa,stoneFlag);
@@ -1593,7 +1719,7 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
         }
         float reflectEast=smoothstep(.29,.91,dot(-view.xz,vec2(.77591,.63085)));
         shade+=.182*reflectEast*(1.-after);
-        vec3 rim=vec3(.342,.351,.386)*(.884+.243*sampleGrit.r);
+        vec3 rim=vec3(.361,.351,.353)*(.884+.243*sampleGrit.r);
         vec3 finish=rim*(shade/.342);
         base=mix(base,finish,gateSlot);
         float bevel=sign(edgeDist)*.22*gateSlot*(1.-gateSlot)*(1.-smoothstep(.001,.012,widthAA));
@@ -1621,8 +1747,10 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
                       // 東棟2の前は左の塀、正面の壁、右の塀まで同じ細粒面。963-2・3、964-2・3。
                       h< -42.65?-215.19-1.496*(h+56.7):h< -11.?-236.21+.667*(h+42.65):h<1.47?-215.06+.548*(h+11.):
                       h<7.?-204.431+.449*(h-1.):h<24.?-201.737+.067*(h-7.):
-                      h<29.?-200.598-.201*(h-24.):h<37.45?-201.603-1.305*(h-29.):h<88.3?-212.63+.09839*(h-37.45):
-                      h<102.?-207.627+.148*(h-88.3):-205.6+.253*(h-102.);
+                      h<29.?-200.598-.201*(h-24.):h<35.53?-201.603-1.305*(h-29.):h<99.6?-210.32+.0983*(h-35.53):
+                      h<102.?-207.627+.148*(h-88.3):h<109.3?-205.6+.253*(h-102.):
+                      // ドームの南の水盤の前は、敷石が岸の砕石（ext-c-dome-shore.js）の下まで続く。547、545と2025年の空中写真。
+                      h<125.28?-203.:-203.-1.1757*(h-125.28);
           float south=h< -20.?-170.+.154*(h+20.):h< -4.?-170.+1.388*(h+20.):
                       h<17.?-147.792-.342*(h+4.):h<38.?-154.974+.278*(h-17.):h<54.?-149.136+.477*(h-38.):-141.504;
           // よしもと館前の小割は緑白の舗装の始端（局所 z=-18.08）で止める。
@@ -1667,10 +1795,19 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
           float ripple=texture2D(grain,P.xz*1.36).r-.46555;
           vec3 tint=walkBlock;
           if(statue){
-            tint+=detail*.574*(seed<.19?vec3(.13,.125,.096):seed<.58?vec3(.015,.009,-.007):vec3(-.112,-.101,-.086));
+            tint+=detail*.33*(seed<.19?vec3(.13,.125,.096):seed<.58?vec3(.015,.009,-.007):vec3(-.112,-.101,-.086));
+            // 1枚ずつが画素より細かくなる距離でも、4枚×4枚の濃淡を残す。938-3・939-1。
+            tint+=(1.-detail)*(1.-smoothstep(.09,.28,width.x))*.27*(woodSeed(floor(coord/vec2(.301,1.2))+vec2(71.,13.))-.5)*vec3(.242,.226,.182)*1.6;
           }else if(music)tint+=detail*(seed<.24?vec3(.118,.154,.14):seed<.58?vec3(.037,.039,.038):vec3(-.053,-.071,-.092));
           else tint*=(1.+(seed-.5)*.284*detail);
           fresh=tint*(1.+.267*ripple)*(1.-.436*max(mark.x,mark.y));
+          if(statue){
+            // 近くで見える御影石の粒。936・937。
+            fresh*=1.+.20*(noise2(coord*310.)+.5*noise2(coord*690.)-.75)*(1.-smoothstep(.0012,.0065,width.x));
+            // 二つの植え床の間は淡い石が多い。932-1・2、933-0・4と空中写真。
+            float court=min(min(P.x+433.,-171.5-P.z<0.?9.:-1.),min(-409.-P.x-.27*(P.z+168.),-150.-P.z));
+            fresh*=1.+.055*smoothstep(-1.2,1.2,court);
+          }
           if(statue){
             // 深い黒線と斜行する線。0.1m点群の暗部中心と932-0/933-1。黄帯や車道へ延長しない。
             float slotA=P.z-.094522*P.x+163.4663;
@@ -1714,6 +1851,7 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
       }
     }`}
 ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋の端から店舗まで、案内の灰色と黒い断続線。
+    float gateMark=1.;
     if(!mapped&&P.y<.22&&P.y> -.075&&P.x> -755.&&P.x< -512.&&P.z> -362.&&P.z< -160.){
       vec2 m=gateUV(P.xz,false)*vec2(1.,-1.);
       float t=m.x,d=m.y;
@@ -1756,15 +1894,11 @@ ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋�
           vec3 pebble=walkFine*(1.+.16*(grit-.48)+.317*noise2(P.xz*213.)*(1.-smoothstep(.005,.021,edge)));
           face=mix(face,pebble,smoothstep(-edge,edge,strip));
         }
-        // 967、968、958、957。暗部の周期を点群で確認した3区間。見えない間は延長しない。
-        float reach=max(max(min(t+95.,-48.8-t),min(t+36.4,7.7-t)),min(t-25.8,47.65-t));
-        float phase=t< -47.?1.065:t<20.?1.38:.93;
-        float slit=max(-reach,abs(mod(t-phase+1.,2.)-1.)-.5);
-        float cut=(1.-smoothstep(-px.x,px.x,slit))*(1.-smoothstep(.051-px.y,.051+px.y,abs(d-45.76)))*min(1.,.051/px.y);
         float toe=abs(d-20.45-.0014*t);
         float lip=(1.-smoothstep(.031-px.y,.031+px.y,toe))*min(1.,.031/px.y)*step(abs(t),73.);
-        base=mix(base,face*(1.-.826*cut),mask);
+        base=mix(base,face,mask);
         base*=1.-.68*lip;
+        gateMark=1.-.68*lip;
         chowa=max(chowa,mask);
         workStone=mix(workStone,.221,mask);
       }
@@ -1826,7 +1960,9 @@ ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋�
         workPale=w*${film?'(station?.97:.896)':'(station?.408:.304+(.21-.304)*path)'};
       }
     }
+${paving&&!film&&!forest?westFloor:''}
     // 竹屋根のある両脇。中央の階段・誘導帯・植栽を避け、灰色の細粒仕上げに戻す。
+${paving&&!film&&!forest?seaFloor:''}
     float quayRun=.96*P.x+.28*P.z;
     float quayDepth=.96*(202.+.292*P.x-P.z);
     float quayWalk=smoothstep(.0,.42,min(quayDepth-2.94,17.31-quayDepth))
@@ -1875,7 +2011,7 @@ ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋�
       vec3 rim=walkBlock*(.942+.13*grit*detail);
       float cut=abs(r-.454);
       rim*=1.-.26*max(.0,min(cut+blur,.004)-max(cut-blur,-.004))/(2.*blur);
-      vec3 inner=vec3(.236,.258,.323)*(.993+.25*grit*detail+.082*(sampleGrit.r-.48));
+      vec3 inner=vec3(.249,.258,.296)*(.993+.25*grit*detail+.082*(sampleGrit.r-.48));
       base=mix(base,mix(rim,inner,disc),edge);
     }
     // 242-2・3。手すりの角、06OC95982Cの暗い円。目地を外枠で止める。
@@ -1896,7 +2032,7 @@ ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋�
       float width=min(blur,.032);
       float shade=noise2(vec2(dot(point,grainAxis)*33.,dot(point,crossAxis)*12.));
       shade*=1.-smoothstep(.005,.019,width);
-      vec3 inner=vec3(.314,.325,.391)*(.993+.12*grit*detail+.257*shade+.094*(sampleGrit.r-.48));
+      vec3 inner=vec3(.331,.325,.358)*(.993+.12*grit*detail+.257*shade+.094*(sampleGrit.r-.48));
       base=mix(base,mix(rim,inner,disc),edge);
     }
     vitrified=(1.-max(leafCover,green))*(1.-.46*footpath)*(1.-darkApron*.62);
@@ -1909,8 +2045,20 @@ ${paving&&!film&&!forest?`    // 692-2、695-0、698-0、701-2。灰の客席と
     if(northDining>0.){
       // RL-out22〜33。実写と集計点群どちらでも、客席の灰色は通路の茶よりわずかに暗い。
       float grey=northApron*northDining*(1.-max(leafCover,footpath));
-      base*=mix(vec3(1.),vec3(1.156,1.104,.944),grey);
+      base*=mix(vec3(1.),vec3(1.),grey);
       futureSmooth=max(futureSmooth,grey);
+    }
+    // 690-0、691-0、692-1、693-0。北の店先から休憩棟の両脇、関西パビリオンの西まで続く、骨材の見える灰色の舗装。
+    // 空中写真では、なめらかな床の188に対して160前後。東は関西パビリオンの西の壁の線まで。
+    if(!mapped&&!measuredWest&&P.z< -207.&&P.x> -67.&&abs(P.y)<.08&&r>340.3){
+      float reach=smoothstep(-playAA,playAA,min(r-340.42-marketWidth,270.5-.303*(P.z+207.5)-P.x))*smoothstep(-67.,-60.,P.x)
+        *(1.-max(green,max(leafCover,footpath)));
+      float near=1.-smoothstep(.006,.030,playAA),mid=1.-smoothstep(.02,.11,playAA);
+      float chip=noise2(P.xz*97.)-.5,clump=noise2(P.xz*31.+7.)-.5,cloud=noise2(P.xz*.37)-.5;
+      base*=1.+reach*(-.14+.27*chip*near+.12*clump*mid+.035*cloud);
+      // 空中写真、689番（曇り）、施工記録の写真では敷石より青みのある灰色、春の動画ではほぼ無彩色。その間を採り、赤と青の比だけを合わせた。
+      base*=mix(vec3(1.),vec3(.955,1.,1.03),reach);
+      northDining=max(northDining,reach);northApron=max(northApron,reach);
     }
     if(marketWidth>0.){
       float u=r-marketRim;
@@ -1929,8 +2077,19 @@ ${paving&&!film&&!forest?`    // 692-2、695-0、698-0、701-2。灰の客席と
           float wire=abs(fract(arc/.046+.5)-.5);
           crossBar=(1.-smoothstep(.04,.19,wire)-.23)*(1.-smoothstep(.006,.026,cell));
         }
-        vec3 metal=vec3(.295,.359,.469)*(1.+grid*.77+joint*.34+crossBar*.24);
-        base=mix(base,mix(metal,vec3(.678,.722,.793),lip),mask);
+        if(marketWidth>.3){
+          // 実写690・691。円を横切る細い桟12.5mmごと、円に沿う棒4本が10cmごと、1枚1.0m、両側の受け枠43mm。
+          float arc=340.6*atan(P.x,-P.z),fine=max(dp.x,dp.y);
+          lip=1.-smoothstep(.043-playAA,.043+playAA,edge);
+          float rod=abs(fract((u-.5*marketWidth)*10.)-.5)*.1,seam=abs(fract(arc)-.5);
+          grid=(smoothstep(.20,.34,abs(fract(arc*80.)-.5))-.44)*(1.-smoothstep(.002,.007,fine));
+          joint=(1.-smoothstep(.0025,.0035+playAA,rod))*.0035/(.0035+.35*playAA)+(1.-smoothstep(.004,.005+playAA,seam))*.005/(.005+.35*playAA);
+          joint=min(joint,1.)*.8;
+          crossBar=0.;
+        }
+        // 広い格子の明るさは、協会の実写690・691と来場者の写真（2025年8月、快晴）で、隣の細粒面との比がそろった値。青みは、砂色の面との比と、灰色の舗装との比の両方で合わせた。
+        vec3 metal=(marketWidth>.3?vec3(.527,.556,.575):vec3(.340,.360,.372))*(1.+grid*(marketWidth>.3?1.25:.77)+joint*.34+crossBar*.24);
+        base=mix(base,mix(metal,marketWidth>.3?vec3(.69,.722,.75):vec3(.69,.722,.75),lip),mask);
         eastDrain=max(eastDrain,mask);
         futureSmooth=max(futureSmooth,mask);
       }
@@ -2006,11 +2165,11 @@ ${paving&&!film&&!forest?`
           float pale=smoothstep(.842,.938,shade);
           float variance=(.151*(woodSeed(floor(cell)+5.6)-.50)+.198*pale-.022)*keep;
           float chipGrain=noise2(g*141.)*(1.-smoothstep(.004,.019,max(dd.x,dd.y)));
-          vec3 smallBlock=vec3(.516,.567,.688)*(1.+variance+.217*gritDelta.g+.153*chipGrain)*(1.-.343*seam);
+          vec3 smallBlock=walkBlock*1.02*(1.+variance+.217*gritDelta.g+.153*chipGrain)*(1.-.343*seam);
           float strip=min(max(max(abs(x+7.167)-.107,z-26.3),7.79-z),abs(z-28.723+.004*x)-.238);
           float lip=1.-smoothstep(-edgeAA,edgeAA,strip);
           float line=1.-smoothstep(.003,.011+edgeAA,abs(fract(g.x*5.45+.5)-.5)*.183);
-          smallBlock=mix(smallBlock,vec3(.36,.392,.446)*(.93+.12*sampleGrit.b-.115*line),lip);
+          smallBlock=mix(smallBlock,vec3(.380,.392,.408)*(.93+.12*sampleGrit.b-.115*line),lip);
           base=mix(base,smallBlock,cover);
           gateRows=max(gateRows,cover);
         }
@@ -2019,7 +2178,7 @@ ${paving&&!film&&!forest?`
     bool innerDistrict=P.x> -139.&&P.x<303.&&P.z> -125.4&&P.z<225.;
     bool windSouth=P.x> -730.&&P.x< -662.&&P.z> -589.&&P.z< -536.;
     // 西門〜球体前は視点を上げても路面の処理をカメラからの球面で切らない。
-    bool westStreet=(P.x> -566.&&P.x< -260.&&P.z> -256.&&P.z< -112.)||(P.x> -755.&&P.x< -512.&&P.z> -362.&&P.z< -160.);
+    bool westStreet=(P.x> -566.&&P.x< -260.&&P.z> -256.&&P.z< -112.)||(P.x> -755.&&P.x< -512.&&P.z> -362.&&P.z< -160.)||(P.x> -740.&&P.x< -395.&&P.z> -536.&&P.z< -160.);
     if(dist<95.||innerDistrict||westDistrict||windSouth||westStreet){
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
       n=surfaceNormal(stoneNormal,road*1.364,n,cameraPosition-P,(.28-.191*ringway)*(1.-max(walkRise,max(playReach,eastRim)))*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
@@ -2073,7 +2232,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
             float grain=noise2(point*137.6)+.31*noise2(point*65.3);
             vec3 gray=walkFine*(1.+.136*gritDelta.r+.239*grain*fine);
             // 曲がりの赤みは石の混合色。日照や木陰は照明の段で扱う。
-            vec3 gravel=vec3(.542,.51,.55)*(1.+.175*gritDelta.g);
+            vec3 gravel=vec3(.553,.512,.466)*(1.+.175*gritDelta.g);
             if(band>0.&&aa<.025){
               vec4 stone=cobble(point*1.14);
               float relief=(.74+.62*stone.y)*smoothstep(-.056,.034,stone.w);
@@ -2095,13 +2254,14 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
               if(aa<.026&&lip>.16){
                 vec4 rock=cobble(point*1.11);
                 float fleck=.477+(.409+.343*rock.y)*smoothstep(-.052,.045,rock.w);
-                pebble=mix(1.069+.348*(fleck-1.),1.,smoothstep(.004,.025,aa));
+                pebble=mix(1.06+.42*(fleck-1.),1.,smoothstep(.009,.026,aa));
               }
               float along=lip==crossToe?(u-19.445)*1.01607+157.70:d;
               float seam=abs(fract((along-89.801)/.305+.5)-.5)*.305;
               float gap=(1.-smoothstep(.001,.006+aa,seam))*min(1.,.006/aa);
-              vec3 border=vec3(.759,.805,.891)*(1.+.088*grain*fine-.42*gap);
-              vec3 pale=vec3(.825,.911,1.016)*(1.+.181*grain*fine)*pebble;
+              // 247-1〜249-4・270-2・3・271-4。黄色い日差しを打ち消していた青みを外す。縁石は淡い灰色、砕石は白。
+              vec3 border=vec3(.772,.768,.755)*(1.+.088*grain*fine-.42*gap);
+              vec3 pale=vec3(.985,.975,.955)*(1.+.181*grain*fine)*pebble;
               gray=mix(gray,mix(border,pale,smoothstep(.178-aa,.178+aa,lip)),white);
             }
             // 通路の外に道路用の亀裂を出さず、植込み側では既設の地表を保つ。
@@ -2161,12 +2321,12 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
           float outline=(1.-smoothstep(.001,.005+px,abs(paired)))*min(1.,.0045/px);
           joint=max(joint*(1.-smoothstep(.49-px,.49+px,abs(across))),outline);
           vec3 mass=walkFine*(dust+.214*grit*fine);
-          vec3 slab=vec3(.795,.863,1.118)*(dust+.096*grit*fine);
+          vec3 slab=vec3(.832,.827,.814)*(dust+.096*grit*fine);
           float pitch=u>54.46?d-14.46:u-32.28;
           float s=abs(fract(pitch/2.+.5)-.5)*2.;
           float line=(1.-smoothstep(.0,.009+px,s))*min(1.,.008/px);
           mass=mix(mass,slab*(1.-.177*line),wall);
-          mass=mix(mass,vec3(.682,.765,.958)*dust*(1.-.275*joint),cut);
+          mass=mix(mass,vec3(.748,.744,.732)*dust*(1.-.275*joint),cut);
           // 同じ側帯の10か所。2枚組の片側に入り、左・右で異なる。格子の外枠と床の継ぎ目を共有。
           if(cut>0.){
             float center=u<6.?3.04:3.277136+2.004347*(floor((u-6.)/10.021737)*5.+(mod(u-6.,10.021737)<5.3?2.875:5.125));
@@ -2183,17 +2343,17 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
               channel=mix(channel,.574,smoothstep(.003,.0088,px));
               hole=mix(hole,.55,smoothstep(.012,.052,px));
               float brightness=.39+.502*(1.-channel*hole);
-              mass=mix(mass,vec3(.676,.751,.895)*brightness*dust,frame);
+              mass=mix(mass,vec3(.728,.735,.735)*brightness*dust,frame);
             }
           }
-          vec3 pitchBlack=vec3(.263,.251,.347)*(dust+.64*grit*fine);
+          vec3 pitchBlack=vec3(.268,.262,.262)*(dust+.64*grit*fine);
           // 06OC95663Eほか、二つの円の内外を個別に当てる。中央の広場側の白い文字をここで重ねない。
           bool west=u>30.76;
           float radius=length(vec2(u,d)-(west?vec2(43.1964,-16.0681):vec2(18.3283,-16.1336)));
           float white=1.-smoothstep(.149-px,.149+px,abs(radius-(west?6.3413:6.3547)));
           float orange=(1.-smoothstep(.067-px,.067+px,abs(radius-(west?9.2403:9.259))))*min(1.,.11/px);
           pitchBlack=mix(pitchBlack,vec3(.728,.745,.813)*dust,white);
-          pitchBlack=mix(pitchBlack,vec3(.88,.366,.126)*dust,orange);
+          pitchBlack=mix(pitchBlack,vec3(.88,.53,.17)*dust,orange);
           float tip=max(max(57.18-u,u-68.28),max(.82-.425*(u-57.18)-d,d-fence+.28));
           pitchBlack=mix(pitchBlack,slab,1.-smoothstep(-px,px,tip));
           base=mix(base,mix(mass,pitchBlack,dark),field);
@@ -2238,7 +2398,8 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
           field*=1.-kaze*smoothstep(116.,118.,d)*(1.-smoothstep(17.8,18.64,u));
         }
         if(u<3.18)field*=smoothstep(14.61,16.5,d);
-        field*=1.-smoothstep(.02,.28,max(leafCover,green));
+        // 北のトイレ3棟の前は壁の足元まで同じ舗装。ぼやけた植栽の表で元の茶色い地面が透けるのを防ぐ。254-0・1、動画5cysqVELsW8の28秒。
+        field*=1.-smoothstep(.02,.28,max(leafCover,green))*(d>22.&&d<46.&&u> -8.&&u<7.6?0.:1.);
         if(field>0.){
           float fine=1.-smoothstep(.004,.028,px);
           float grit=noise2(loc*153.)+.37*noise2(loc*54.7);
@@ -2248,7 +2409,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
           float endSand=4.81+.046*smoothstep(101.49,102.55,d)+.215*smoothstep(116.,127.,d);
           float canvas=1.-smoothstep(-px,px,max(u-endSand,max(87.70-d,d-136.67)));
           if(canvas>0.){
-            vec3 sand=vec3(.576,.527,.541)*(dust+.139*grit*fine);
+            vec3 sand=vec3(.572,.540,.529)*(dust+.139*grit*fine);
             // 259-0/4。赤褐色の粗い区画、砂状の区画、列柵前の淡茶。仮設の網や支柱は別。
             if(d<94.12){
               float rag=noise2(loc*8.1);
@@ -2278,7 +2439,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
             if(d>115.8){
               float rag=noise2(loc*8.1);
               float ochre=smoothstep(115.97-px,116.11+px,d+.08*rag);
-              sand=mix(sand,vec3(.563,.465,.464)*(dust+.104*rag+.32*grit*fine),ochre);
+              sand=mix(sand,vec3(.530,.487,.460)*(dust+.104*rag+.32*grit*fine),ochre);
             }
             // 263-1の淡茶。既設の開口で色を接続。
             sand*=1.-.074*smoothstep(104.,108.,d)*(1.-smoothstep(115.88,116.16,d));
@@ -2297,7 +2458,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
             float board=noise2(vec2(u*.058,floor(row)*1.73));
             float grain=sampleGrit.g-.5;
             // 254-0と254-1。北は正面の白い膜を望む端まで、板面の赤みと一枚ごとの明暗差が小さい。
-            vec3 finish=d<40.?vec3(.388,.422,.507):vec3(.304,.285,.324);
+            vec3 finish=d<40.?vec3(.303,.302,.306):vec3(.304,.285,.324);
             float variation=d<40.?.123:.24;
             mass=mix(mass,finish*(.965+variation*board+.11*grain*fine-.53*joint),deck);
           }
@@ -2312,7 +2473,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
               vec4 stone=cobble(loc*.51);
               grain+=((.87+stone.y*.62)*smoothstep(-.064,.04,stone.w)-.73)*(1.-smoothstep(.01,.033,px));
             }
-            vec3 dark=vec3(.285,.303,.371)*(.942+(.57*clast+.4*grain+.237*grit)*fine);
+            vec3 dark=vec3(.301,.303,.339)*(.942+(.57*clast+.4*grain+.237*grit)*fine);
             mass=mix(mass,dark,rock);
           }
           // 253-1/2、257-1、260-2/3、261-4。白い砕石と長い縁、扉へ寄る小割、戸口の濃い床。
@@ -2327,18 +2488,18 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
             float curb=1.-smoothstep(toe+.174-px,toe+.174+px,u+.079*entrance);
             float seam=abs(fract((d-(door<.915?89.645:89.801))/.305+.5)-.5)*.305;
             float joint=(1.-smoothstep(.001,.006+px,seam))*min(1.,.006/px);
-            vec3 kerb=vec3(.759,.805,.891)*(dust+.082*grit*fine-.42*joint);
+            vec3 kerb=vec3(.772,.768,.755)*(dust+.082*grit*fine-.42*joint);
             // 253-2、261-3。砕石にかかる光と暗い隙間。路面から上がる一段の側面は別の明度にする。
             float stone=1.;
             if(px<.025&&curb<.999&&entrance<.999){
               vec4 peb=cobble(loc*1.11);
               float bit=.477+(.409+.343*peb.y)*smoothstep(-.052,.045,peb.w);
-              stone=mix(1.069+.348*(bit-1.),1.,smoothstep(.004,.025,px));
+              stone=mix(1.06+.42*(bit-1.),1.,smoothstep(.009,.025,px));
             }
             float upright=1.-smoothstep(.22,.78,n.y);
             windBed+=field*curb*upright*2.09;
             shoulder=max(shoulder,upright*curb);
-            vec3 gravel=vec3(.825,.911,1.016)*(dust+.181*grit*fine)*stone;
+            vec3 gravel=vec3(.985,.975,.955)*(dust+.181*grit*fine)*stone;
             vec3 apron=mix(gravel,kerb,curb);
             vec2 grid=abs(fract((vec2(u-21.,d-90.56))/.305+.5)-.5)*.305;
             float edge=(1.-smoothstep(.001,.005+px,min(grid.x,grid.y)))*min(1.,.005/px);
@@ -2360,10 +2521,10 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
               float edge=max(abs(u-axEnd)-.346,min(abs(d-85.097),abs(d-95.53))-.348);
               float sm=max(au,ad);
               float rim=clamp((min(edge+sm,.005)-max(edge-sm,-.005))/(2.*sm),0.,1.);
-              mass=mix(mass,vec3(.138,.138,.163)*dust,rim);
+              mass=mix(mass,vec3(.146,.138,.149)*dust,rim);
               float rails=1.-smoothstep(.001,.004+au,abs(dx-.014));
               rails*=min(1.,.003/au);
-              mass=mix(mass,vec3(.069,.071,.087)*(.92+.16*grit*fine)+.121*rails,cover);
+              mass=mix(mass,vec3(.073,.071,.080)*(.92+.16*grit*fine)+.121*rails,cover);
             }else if(u<8.69&&d>92.86&&d<94.21){
               // 262-0の太い横桟7本。細桟は投影後1画素未満で面積平均に戻す。
               vec2 e=vec2(u-8.022,d-93.548);
@@ -2380,7 +2541,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
               crossBar=mix(crossBar,.1168,smoothstep(.026,.05,au));
               float closed=max(crossBar,longBar);
               closed=mix(closed,.21,smoothstep(.35-sm,.35+sm,edge));
-              mass=mix(mass,mix(vec3(.102,.121,.147),vec3(.603,.651,.698),closed),plate);
+              mass=mix(mass,mix(vec3(.108,.121,.135),vec3(.636,.651,.639),closed),plate);
             }
           }
           mass*=1.-.081*smoothstep(104.,108.,d)*(1.-max(canvas,shoulder));
@@ -2391,6 +2552,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
           futureSmooth=max(futureSmooth,field);
         }
       }`}
+${paving&&!film&&!forest?hikariNorth:'      float northShade=1.;'}
       // 181-0〜4、182-0〜4。コモンズ側の小割と案内台前で折れる粒状舗装。端は俯瞰の測線。
       if(woodland.r>0.||woodland.b>0.||(P.x>85.5&&P.x<122.5&&P.z> -105.&&P.z< -70.8&&P.y<.093)){
         float x=P.x,z=P.z;
@@ -2483,11 +2645,12 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           vec2 id=floor(uv);
           float key=fract(47.34*fract(dot(id,vec2(.06711,.005837))+.0237*mod(id.x*id.y,19.)));
           vec3 unit=walkBlock*(.81+.256*key+(.5-key)*.048*smoothstep(255.,267.,x)+.134*sampleGrit.r+.153*grain)*(1.-.371*joint);
+          unit*=northShade;
           // 分岐直下と灯柱前で読める格子の割込み。遮蔽で追えない中間は足さない。
           float gap=2.,crossing=2.;
           if(s> -7.2&&s<16.14){
             gap=s<1.?abs(s-.072)-.522:min(abs(s-6.197)-.488,abs(s-8.128)-.502);
-            if(s< -1.0)gap=min(abs(s+2.046)-.534,abs(s+4.14)-.533);
+            if(s< -1.0)gap=min(abs(s+2.046)-.534,abs(s+4.62)-.533);
             if(s>9.1)gap=min(abs(s-10.043)-.516,min(abs(s-12.061)-.506,min(abs(s-14.028)-.494,abs(s-15.568)-.244)));
             crossing=d-mix(.957,.903,smoothstep(1.,5.5,s));
           }else if(s>36.88&&s<48.5){
@@ -2547,6 +2710,8 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           futureSmooth=max(futureSmooth,apron);
         }
       }
+${paving&&!film&&!forest?savingPaving:''}
+${paving&&!film?forestPaving:''}
       // 204-2・205-3・206-3。茅葺の南の細粒面と小割との見切り。06OC95980C・981C。
       if(P.x< -49.8&&P.x> -75.3&&P.z>48.37&&P.z<72.0&&abs(P.y)<.071){
         vec2 side=P.xz-vec2(-50.406,54.42);
@@ -2598,7 +2763,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           float bar=1.-smoothstep(.004,.010+aa,abs(fract(channel/.104+.5)-.5)*.104);
           float slit=1.-smoothstep(.002,.005+aa,abs(fract(along/.023)-.5)*.023);
           float strip=.91+.23*bar*(1.-smoothstep(.005,.033,aa))+(.49-slit)*.32*(1.-smoothstep(.002,.013,aa));
-          vec3 border=vec3(.493,.553,.684)*(strip+.152*rim);
+          vec3 border=vec3(.520,.553,.626)*(strip+.152*rim);
           base=mix(base,mix(soil,border,edge)*(1.+rain*.084),blend);
           chip=mix(chip,.062,blend);
           vitrified=mix(vitrified,.032+.53*edge,blend);
@@ -2670,7 +2835,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
               vec2 gap=abs(fract(tile+.5)-.5)*vec2(.07524,.300);
               vec2 w=max(fwidth(road)*.53,vec2(.0003));
               vec2 joint=(1.-smoothstep(max(vec2(0.),.0012-w),.0021+w,gap))*min(vec2(1.),.0022/w);
-              float tone=1.+.29*(noise2(floor(tile)*.857)-.5)*(1.-smoothstep(.013,.061,w.x));
+              float tone=(P.x>270.&&P.z> -84.&&P.z< -30.?1.18:1.)*(1.+.29*(noise2(floor(tile)*.857)-.5)*(1.-smoothstep(.013,.061,w.x)));
               vec3 block=walkBlock*tone*(1.+.39*gritDelta.r)*(1.-.535*max(joint.x,joint.y));
               unit=mix(unit,block,pavers);
             }
@@ -2878,7 +3043,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           vec2 fromSign=P.xz-vec2(-.567,87.618);
           float bed=(1.-smoothstep(.884-aa,.884+aa,length(fromSign*vec2(.944,1.042))))*(1.-ramp);
           vec3 granular=walkFine*(1.+.174*gritDelta.b+.222*noise2(P.xz*128.)*(1.-smoothstep(.005,.03,aa)));
-          vec3 smoothPath=vec3(.488,.506,.606)*(.965+.07*sampleGrit.b);
+          vec3 smoothPath=vec3(.515,.506,.554)*(.965+.07*sampleGrit.b);
           vec3 guideBed=vec3(.427,.386,.388)*(.925+.154*sampleGrit.r+.251*noise2(P.xz*37.));
           float wi=0.;
           if(x> -1.67&&x<.49&&z>86.75&&z<88.6){
@@ -2893,7 +3058,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             if(wi>.001){
               vec2 offset=vec2(-0.715125*delta.x-0.698997*delta.y,0.698997*delta.x-0.715125*delta.y);
               n=normalize(n+vec3(offset.x,0.,offset.y)*wi*(45.*(1.-smoothstep(.004,.015,aa))));
-              smoothPath=mix(smoothPath,vec3(.614,.626,.697),wi);
+              smoothPath=mix(smoothPath,vec3(.648,.626,.638),wi);
             }
             if(bed>0.){
               vec2 mark,lane;
@@ -2919,13 +3084,13 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
               mark=vec2(x-(-1.0716),z-87.6952); lane=vec2(0.83915,0.54390);
               inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0558,0.0245),0.))-0.0399);
               float rim=1.-smoothstep(-aa,aa,inset);
-              guideBed=mix(guideBed,mix(vec3(.202,.243,.341),vec3(.133,.168,.247),smoothstep(.73,.96,-x))*(.903+.185*sampleGrit.g),rim);
+              guideBed=mix(guideBed,mix(vec3(.213,.243,.312),vec3(.140,.168,.226),smoothstep(.73,.96,-x))*(.903+.185*sampleGrit.g),rim);
               guideBed*=1.-.256*(1.-smoothstep(.002-aa,.002+aa,abs(inset)))*min(1.,.004/aa);
             }
           }
           float path=max(ramp,bed);
           vec3 apron=mix(smoothPath,guideBed,bed);
-          vec3 gravel=vec3(.372,.382,.436)*(.692+.546*sampleGrit.g+.352*noise2(P.xz*55.));
+          vec3 gravel=vec3(.392,.382,.399)*(.692+.546*sampleGrit.g+.352*noise2(P.xz*55.));
           vec3 finish=mix(granular,mix(gravel,apron,path),front);
           base=mix(base,finish,field);
           n=normalize(mix(n,vec3(0.,1.,0.),field*(1.-wi)*.858));
@@ -2984,11 +3149,11 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           float eastEnd=max(104.95-z,z-118.75);
           float side=min(max(westLine-.080,westEnd),max(eastLine-.076,eastEnd));
           float line=(1.-smoothstep(-aa,aa,side))*min(1.,.115/aa);
-          stone=mix(stone,vec3(.529,.603,.788)*(.919+.158*sampleGrit.g),line);
+          stone=mix(stone,vec3(.558,.603,.721)*(.919+.158*sampleGrit.g),line);
           float dark23=seam23*(1.-smoothstep(-aa,aa,lip23));
           float band23=seam23*(1.-smoothstep(-aa,aa,abs(lip23)-.0715));
           stone*=mix(vec3(1.),vec3(.362,.412,.448),dark23);
-          stone=mix(stone,vec3(.518,.547,.653)*(.93+.14*sampleGrit.b),band23);
+          stone=mix(stone,vec3(.546,.547,.597)*(.93+.14*sampleGrit.b),band23);
           base=mix(base,stone,field);
           chip=mix(chip,mix(.388-.281*line,.139,max(dark23,band23)),field);
           futureSmooth=max(futureSmooth,field);
@@ -3035,7 +3200,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             float course=depth-stepOut;
             float sideCut=abs(fract((across-1.474)/.55954+.5)-.5)*.55954;
             float seam=min(abs(course),min(abs(course-.328),sideCut));
-            vec3 stone=vec3(.394,.443,.541)*(.952+.092*sampleGrit.r+.084*grit);
+            vec3 stone=vec3(.416,.443,.495)*(.952+.092*sampleGrit.r+.084*grit);
             stone*=1.-.396*(1.-smoothstep(.007-px,.007+px,seam))*min(1.,.009/px);
             finish=mix(finish,stone,curb);
           }
@@ -3092,12 +3257,12 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             float key=dot(P.xz-vec2(155.208,135.65),vec2(.772,.635));
             float seam=abs(fract(key/.131+.5)-.5)*.131;
             float joint=1.-smoothstep(.0025-px,.0025+px,seam);
-            vec3 wood=vec3(.197,.202,.254)*(.89+.25*sampleGrit.r)*(1.-joint*.38);
-            mineral=mix(vec3(.153,.146,.175)*grainy,wood,smoothstep(-.045,.045,key));
+            vec3 wood=vec3(.208,.202,.232)*(.89+.25*sampleGrit.r)*(1.-joint*.38);
+            mineral=mix(vec3(.161,.146,.160)*grainy,wood,smoothstep(-.045,.045,key));
           }
           if(infill>0.)mineral=mix(vec3(.174,.166,.18)*grainy,mineral,apronEnd);
           float joint=abs(fract((z-135.23)/.426+.5)-.5)*.426;
-          vec3 edgeStone=mix(vec3(.463,.527,.748),vec3(.444,.481,.674),smoothstep(137.1,139.2,z))*(.91+.18*sampleGrit.b)*(1.-.33*(1.-smoothstep(.002-px,.002+px,joint)));
+          vec3 edgeStone=mix(vec3(.488,.527,.684),vec3(.468,.481,.617),smoothstep(137.1,139.2,z))*(.91+.18*sampleGrit.b)*(1.-.33*(1.-smoothstep(.002-px,.002+px,joint)));
           base=mix(base,mix(mineral,edgeStone,white),path);
           chip=mix(chip,mix(.388,.146,max(infill,white)),path);
           futureSmooth=max(futureSmooth,path);
@@ -3112,7 +3277,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           float tone=noise2(floor(tile)+vec2(8.5,19.4));
           float joints=min(.106*abs(fract(tile.x+.5)-.5),.213*abs(fract(tile.y+.5)-.5));
           float split=1.-smoothstep(.002-px,.002+px,joints);
-          vec3 stone=vec3(.319,.353,.455)*(.942+.12*sampleGrit.g+.16*tone)*(1.-.19*split);
+          vec3 stone=vec3(.337,.353,.416)*(.942+.12*sampleGrit.g+.16*tone)*(1.-.19*split);
           const vec2 inserts[56]=vec2[56](
             vec2(8.623,5.227),vec2(7.847,5.313),vec2(9.182,3.576),vec2(5.414,5.728),vec2(7.756,3.914),
             vec2(6.678,4.307),vec2(9.034,2.566),vec2(4.839,5.102),vec2(5.480,4.640),vec2(6.120,3.964),
@@ -3132,7 +3297,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             gap=min(gap,max(d.x-.053,d.y-.105));
           }
           float inlay=1.-smoothstep(-px,px,gap);
-          stone=mix(stone,vec3(.567,.636,.817)*(.93+.14*sampleGrit.g),inlay);
+          stone=mix(stone,vec3(.598,.636,.748)*(.93+.14*sampleGrit.g),inlay);
           float crossbar=max(abs(small.x)-.49,abs(small.y)-.15);
           // 16-4の横断63本。明るい帯の芯、縦の濃淡。隆起は未測。
           float line=q.x-.0043+.00721*q.y;
@@ -3140,7 +3305,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           float start=max(abs(small.x)-.058,max(-.352-small.y,small.y+.15));
           float guideMix=1.-smoothstep(-px,px,min(start,min(crossbar,guide)));
           float rib=(1.-smoothstep(.009-px,.009+px,abs(fract(line/.082+.5)-.5)*.082))*(1.-smoothstep(-px,px,guide));
-          stone=mix(stone,vec3(.434,.525,.732)*(.94+.12*sampleGrit.g)*(1.-.082*rib),guideMix);
+          stone=mix(stone,vec3(.458,.525,.670)*(.94+.12*sampleGrit.g)*(1.-.082*rib),guideMix);
           base=mix(base,stone,plaza);
           chip=mix(chip,.148,plaza);
           futureSmooth=max(futureSmooth,plaza);
@@ -3206,7 +3371,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           float shade=woodSeed(cell)-.5;
           float change=(sampleGrit.r-.5)*.124+noise2(uv28*3.15)*.084+shade*.089;
           float wear28=smoothstep(.16,.36,noise2(uv28*24.)+.38*noise2(uv28*5.));
-          vec3 panel=vec3(.14,.142,.168)*(1.+change+.079*wear28);
+          vec3 panel=vec3(.148,.142,.154)*(1.+change+.079*wear28);
           // 斜視での空の返り。天候と日没に応じて弱め、人や旗の影は描き込まない。
           panel+=vec3(.111,.116,.15)*slope*(1.-max(after,night))*(.97+.34*shade);
           panel*=1.-.443*joint28;
@@ -3227,7 +3392,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           vec3 grey28=walkFine*(1.+.28*gritDelta.b+.394*noise2(uv28*119.)*(1.-smoothstep(.006,.025,aa)));
           // 西隣の水盤沿いから連続する明灰色。21の誘導列と重なる手前で元に戻す。
           float poolWalk=(1.-smoothstep(26.,32.,P.x))*(1.-smoothstep(80.1,84.5,P.z));
-          grey28*=mix(vec3(1.),vec3(1.067,1.019,.942),poolWalk);
+          grey28*=mix(vec3(1.),vec3(1.019),poolWalk);
           vec3 mouth=mix(vec3(.124,.123,.129),vec3(.323,.332,.361),smoothstep(.042,.071,d));
           // 21-0・4、機関館前から見た黄列両側の舗装。別の縁材は未同定。地色の青みだけを弱める。
           if(P.x>28.8&&P.x<50.2){
@@ -3283,7 +3448,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             // 緑に寄りすぎない青緑。テープの表面に浅い角度の空が映る。
             float skyTape=(1.-smoothstep(.23,.64,abs(view.y)))*(1.-max(after,night));
             vec3 strip=vec3(.314,.518,.633)+skyTape*vec3(.143,.055,.172);
-            vec3 stripe=mix(strip,vec3(.678,.711,.967),white);
+            vec3 stripe=mix(strip,vec3(.715,.711,.885),white);
             float cover=max(tape,white)*wear;
             base=mix(base,stripe*(.938+.116*sampleGrit.b),cover);
             chip*=1.-cover*.76;
@@ -3298,7 +3463,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           float margin=(1.-smoothstep(-.052-aa,-.052+aa,sides))*(1.-smoothstep(-.034-aa,-.034+aa,curb28))*land;
           float path=margin*smoothstep(.65,.94,angleLip);
           float structure=land*(1.-smoothstep(.794-aa,.794+aa,angleLip))*smoothstep(-.045-aa,-.045+aa,angleLip);
-          vec3 walk=vec3(.215,.231,.27)*(.853+.301*sampleGrit.b);
+          vec3 walk=vec3(.227,.231,.247)*(.853+.301*sampleGrit.b);
           base=mix(base,walk,path);
           if(structure>.001){
             float axis=southLip>eastLip?u28+23.9:v28+1.1;
@@ -3312,7 +3477,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             float facing=1.-smoothstep(.12,.57,abs(view.y));
             float slope=1.-smoothstep(-aa,aa,d);
             float brightness=.91+.18*sampleGrit.r;
-            vec3 stone=mix(vec3(.118,.133,.179),vec3(.222,.246,.302),slope)*brightness;
+            vec3 stone=mix(vec3(.124,.133,.164),vec3(.234,.246,.276),slope)*brightness;
             // 7-0の横からの光と7-2の斜めの照り。岸に沿って見たときだけ空の光を戻す。
             float rimView=clamp(-dot(view.xz,vec2(.97239,.23337)),0.,1.);
             vec3 gleam=vec3(.185,.19,.229)+vec3(.158,.143,.134)*rimView;
@@ -3325,7 +3490,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             float slot=1.-smoothstep(.027-aa,.027+aa,abs(angleLip-.759));
             float seam=1.-smoothstep(.005-aa,.005+aa,min(abs(angleLip-.727),abs(d)));
             float mesh=.034*step(.004,abs(fract((axis+angleLip)*46.)-.5)*.018)*(1.-smoothstep(.002,.011,aa));
-            stone=mix(stone,vec3(.093,.094,.116)+mesh+.29*gleam*facing+blueSky*(1.07-.355*facing),slot);
+            stone=mix(stone,vec3(.098,.094,.106)+mesh+.29*gleam*facing+blueSky*(1.07-.355*facing),slot);
             stone+=vec3(.157,.165,.183)*seam*min(1.,.008/aa);
             vec2 across=southLip>eastLip?vec2(-.23337,.97239):vec2(.945,.329);
             n=normalize(n-vec3(across.x,0.,across.y)*(.129*slope*structure));
@@ -3357,22 +3522,11 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           vec3 floor20=mix(walkFine,walkBlock,apron);
           floor20=mix(floor20,ringFine,ring);
           floor20*=mix(fleck,.43*fleck+.57,apron);
-          // 実景で始終点を読めた区間のみ。隠れている中間部はつながない。
+          // 西寄りの2本だけ。ほかは実写17・18・33番に合わせて ext-common-q-lid-spots.js に置く。
           if(d>1.82&&d<2.85){
             float s=(x+z-380.)*.707107,cut=2.;
-            cut=min(cut,max(abs(s-(1.1936))-0.4663,abs(d-2.4535)*.707107));
-            cut=min(cut,max(abs(s-(-0.7489))-0.5206,abs(d-2.3805)*.707107));
-            cut=min(cut,max(abs(s-(-2.5830))-0.5254,abs(d-2.3923)*.707107));
-            cut=min(cut,max(abs(s-(-4.4647))-0.4512,abs(d-2.3678)*.707107));
-            cut=min(cut,max(abs(s-(3.0641))-0.4449,abs(d-2.4894)*.707107));
-            cut=min(cut,max(abs(s-(4.2582))-0.1838,abs(d-2.4817)*.707107));
             cut=min(cut,max(abs(s-(-8.2824))-0.4146,abs(d-2.2521)*.707107));
             cut=min(cut,max(abs(s-(-10.2215))-0.3619,abs(d-2.1735)*.707107));
-            cut=min(cut,max(abs(s-(18.3069))-0.4510,abs(d-2.3360)*.707107));
-            cut=min(cut,max(abs(s-(16.4589))-0.4389,abs(d-2.3161)*.707107));
-            cut=min(cut,max(abs(s-(14.6019))-0.3351,abs(d-2.2874)*.707107));
-            cut=min(cut,max(abs(s-(12.6676))-0.3383,abs(d-2.2665)*.707107));
-            cut=min(cut,max(abs(s-(25.6468))-0.4524,abs(d-2.4351)*.707107));
             float dark=(1.-smoothstep(.016-aa,.016+aa,cut))*min(1.,.028/aa);
             floor20*=1.-.773*dark;
           }
@@ -3435,16 +3589,17 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             float mask=1.-smoothstep(-width,width,max(ax-.55895,-11.70-v));
             paint=mask*clamp((covered.y-covered.x)/(2.*footprint),.0,1.);
           }
-          floor26=mix(floor26,vec3(.586,.672,.833)*(.933+.134*sampleGrit.b),paint);
+          floor26=mix(floor26,vec3(.618,.672,.762)*(.933+.134*sampleGrit.b),paint);
           base=mix(base,floor26,field);
           chip=mix(chip,.212-.126*paint,field);
           futureSmooth=max(futureSmooth,field);
         }
       }`}
-`:''}      chip*=1.-max(leafCover,green);
+`:''}${paving&&!film&&forest?forestPaving:''}
+      chip*=1.-max(leafCover,green);
       if(mapped)chip*=.37+.61*footpath;
       chip=max(chip,mix(.654,.31,walkRise)*quayWalk);
-      chip=mix(chip,.083,gateRows)*(1.-gateSlot);
+      chip=mix(chip,.083,max(gateRows,plazaStone))*(1.-gateSlot);
       if(P.y<.08||mapped)washAggregate(base,n,P.xz,chip,max(dp.x,dp.y),rain);
     }`}
 ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、859〜861、06OC95884B/C・95980B/C。
@@ -3482,9 +3637,9 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
       court=max(court,apron*.91);
       float useFloor=max(max(lane,path),max(max(court,apron),promenade))*(1.-max(green,leafCover));
       if(useFloor>.0){
-        vec3 material=mix(vec3(.435,.463,.534),mix(vec3(.252,.273,.319),vec3(.383,.401,.453),lightBand),lane);
+        vec3 material=mix(vec3(.459,.463,.489),mix(vec3(.266,.273,.292),vec3(.404,.401,.414),lightBand),lane);
         // 859〜861正面の一般路は側道より明るい灰色。園路の切替線で止める。
-        material=mix(material,vec3(.484,.507,.59),promenade);
+        material=mix(material,vec3(.511,.507,.540),promenade);
         material=mix(material,vec3(.59,.548,.521),court);
         float grit=.217*gritDelta.g+.34*noise2(P.xz*53.)*(1.-smoothstep(.005,.026,aa));
         base=mix(base,material*(1.+grit),useFloor);
@@ -3511,7 +3666,7 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
       eastWalk*=smoothstep(-1.5,-.59,east)*(1.-smoothstep(1.41,2.09,east));
       float area=max(lane,eastWalk)*(1.-max(green,leafCover));
       if(area>.0){
-        vec3 mat=mix(vec3(.403,.433,.506),vec3(.526,.538,.593),max(rim,strip)*lane);
+        vec3 mat=mix(vec3(.425,.433,.463),vec3(.555,.538,.543),max(rim,strip)*lane);
         mat*=1.-.52*lane*jointEdge*min(1.,.061/aa);
         float fleck=.18*gritDelta.g+.21*noise2(P.xz*42.)*(1.-smoothstep(.007,.023,aa));
         base=mix(base,mat*(1.+fleck),area);
@@ -3533,7 +3688,7 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
         float seam=abs(d-47.30);
         float line=1.-smoothstep(.057-aa,.057+aa,seam);
         float fleck=(1.-smoothstep(.004,.019,aa))*(noise2(P.xz*176.)-.5);
-        vec3 warm=vec3(.775,.634,.588)*(1.+.086*fleck);
+        vec3 warm=vec3(.535,.495,.465)*(1.+.086*fleck);
         base=mix(base,warm*(1.-.45*line*min(1.,.057/aa)),weight);
         n=normalize(mix(n,vec3(0.,1.,0.),weight));
       }
@@ -3544,12 +3699,88 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
     vec3 photo=U.x<1.5?texture2D(tex,U).rgb:vec3(0.);
     vec2 local=vec2(atan(P.z,P.x)*322.,r);
     float h=P.y;
-    bool top=h>10.8&&n.y>.61;
+    bool top=h>10.8&&n.y>.61,beamTop=false;
+    // 屋上の斜面より約1m以上低い平らな面は、床や草ではなく梁の上の面。屋上の草と防水シートの塗りを掛けず、木のままにする。
+    // 斜面の切片は ext-r-edging.js の136区分を、北の下がりと北東の盛り上がりの2つで近似（平らな面での誤差は約0.3m）。
+    // 屋根と同じ傾きで半径の方向へ登る斜めの梁も同じ。斜路と階段は円周の方向へ登るので当たらない。
+    bool level=n.y>.985;
+    if(top&&(level||dot(n.xz,P.xz)< -.25*r)&&r>314.83&&U.x<1.5){
+      float part=fract(atan(P.x,-P.z)/6.2831853+1.)*136.-.5;
+      float under=.3485*r-97.29-.93*(1.-clamp(min(part,136.-part)/21.,0.,1.))+3.1*max(0.,1.-abs(part-28.1)/5.8)-h;
+      // 斜面を抜ける通路の床（高さ約12〜13m）は、写真が緑か、外側で木の茶色の所だけを梁とみなす。
+      if(under>(level&&r>322.?1.:1.4)&&(h>13.1||h<11.9||photo.g>photo.r*.95&&photo.r<.59||r>322.&&photo.r>photo.g*1.18)){top=false;beamTop=true;photo=vec3(0.);}
+    }
     if(top && U.x<1.5){
       base=photo;
+      // 離れて見た草。空中写真では床板の2〜5割の明るさ（協会の360度実写752-2では約2.5割）で、黄緑に光らない。
+      float tuft=texture2D(grain,local*vec2(.53,.21)).g*.6+texture2D(grain,local.yx*vec2(.097,.17)).g*.4,farGrass=smoothstep(36.,60.,dist);
+      vec3 meadow=vec3(.205,.255,.105)*(.45+1.1*smoothstep(.3,.7,tuft));
       if(photo.g>photo.r*.95 && photo.r<.59 && r>314.0)
-        base=texture2D(grass,local*.27).rgb*vec3(.69,1.06,.61);
-      if(photo.r>.7)base=texture2D(stone,local*.21).rgb*1.32;
+      {
+        // 斜面の植え分け。空中写真の色で、丈の高い草、低く暗い株、枯れ色の帯に分ける。
+        vec3 blade=texture2D(grass,local*.27).rgb,leaf=texture2D(grass,local.yx*.83+.37).rgb;
+        float lush=smoothstep(.006,.034,photo.g-(photo.r+photo.b)*.5),dry=smoothstep(.012,.04,photo.r-photo.b);
+        // 低い株の帯は、株の間に黒い土が見える（784-0、752-2、834-1）。
+        float soil=smoothstep(.40,.62,texture2D(grain,local*.31).g+.35*(texture2D(grain,local.yx*.083).g-.5));
+        base=mix(mix(leaf*vec3(.60,.80,.52),vec3(.105,.088,.078)*(.75+.5*leaf.g),.72*soil),blade*vec3(.66,1.02,.55),lush);
+        base=mix(base,blade*vec3(.74,.82,.47),dry);
+        // 株の立つ範囲は葉の陰で暗い。株を描かない遠くは、葉先の明るい黄緑と陰の粒に見せる。
+        float far=.5+.5*smoothstep(36.,60.,dist);
+        base=mix(base*.66,mix(base*(.45+1.1*smoothstep(.3,.7,tuft)),meadow,.75),far);
+      }
+      // 通路の外縁。731-0、752-2、784-0の実写では、床と植栽の間に細い灰色の縁がまっすぐ通る。
+      bool deckSide=photo.r>.7&&photo.b<photo.r*.86;
+      bool curb=r>=314.83&&r<315.02&&!deckSide&&photo.r>.42;
+      bool verge=r>=315.02&&r<316.6&&!deckSide;
+      if(verge&&photo.r>.45)base=mix(texture2D(grass,local*.27).rgb*vec3(.60,.92,.52),meadow,farGrass);
+      if(curb)base=vec3(.50,.505,.51)*(.90+.18*texture2D(grain,local*.21).g);
+      // 斜面を抜ける通路の壁ぎわ（44番のトイレ、方位328.95〜329.4度。北東の57.1度と東の93.1度の左右約4m）。測量の抜けが白く残っていた所も草にする。
+      else if(photo.r>.42&&r>314.83&&r<322.&&(abs(atan(P.x,-P.z)+.5381)<.0040||abs(atan(P.x,-P.z)-.9964)<.012||abs(atan(P.x,-P.z)-1.6252)<.012))base=meadow;
+      else if(photo.r>.7&&!verge){
+        // 832-1・2、784-0、822-2。二つの草地の間は白い防水の面、東と南東は外側の木の通路と乾いた草。
+        float whiteSheet=smoothstep(.86,.93,photo.b/photo.r)*step(314.83,r);
+        vec3 outerDeck=texture2D(wood,vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)))).rgb;
+        outerDeck=(.335+.405*mix(vec3(dot(outerDeck,vec3(.32,.51,.17))),outerDeck,.30))*vec3(1.087,1.060,.998);
+        vec3 drySlope=texture2D(grass,local*.27).rgb*vec3(1.02,.98,.62);
+                // 防水シート。協会の360度実写（821-1、850-4）では青みのある白、昼の動画2本（vpPcCDuBP5g、PJ9Ier-RM2I）では無彩色の白。その間に置く。約2mごとに継ぎ目が斜面の上下へ通る。
+        float lap=abs(fract(local.x*.5)-.5)*2.,lapWide=.014+dist*.0011;
+        vec3 sheet=vec3(.568,.600,.642)*(.95+.10*texture2D(grain,local*.043).g);
+        sheet*=1.-.17*(1.-smoothstep(lapWide*.5,lapWide,lap))*min(1.,.03/lapWide+.25)*exp(-dist*.012);
+        base=mix(mix(outerDeck,drySlope,smoothstep(328.5,330.,r)),sheet,whiteSheet);
+      }
+      float east=atan(P.x,-P.z);
+      // 741-3、742-4、743-0。東の芝は、灰色の縁をはさまず床板に直に接する。
+      if(r>=314.83&&east>1.035&&east<1.576){
+        // 740〜742、815〜818。東の方位59.3〜90.3度は、上の通路の両側とも短く刈った芝。防水の面は無い。
+        if(r>321.35&&r<325.8){
+          vec2 deck=vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)));
+          vec3 stock=texture2D(wood,deck).rgb;
+          base=(.335+.405*mix(vec3(dot(stock,vec3(.32,.51,.17))),stock,.30))*vec3(1.087,1.060,.998);
+        }else{
+          float worn=texture2D(grain,local*.019).g*.65+texture2D(grain,local.yx*.071).g*.35;
+          // 空中写真では、両端の幅約11mと16mが踏まれて明るい。360度実写にはっきりした境は無いので淡くする。
+          float path=step(325.8,r)*(smoothstep(1.052,1.060,east)*(1.-smoothstep(1.087,1.095,east))+smoothstep(1.507,1.515,east));
+          // 葉と枯れ葉の細かい凹凸。離れると平均へ寄せ、ちらつかせない。
+          float fine=1.-smoothstep(14.,42.,dist),stub=texture2D(grass,local*.61).g+fine*(noise2(P.xz*7.3)*.34+noise2(P.zx*19.)*.40*(1.-smoothstep(6.,20.,dist)));
+          base=mix(vec3(.225,.290,.150),vec3(.365,.350,.250),clamp(smoothstep(.36,.64,worn)*.85+path*.3,0.,1.))*max(.16,.45+1.25*stub);
+          // 張った芝の継ぎ目。816〜818では約1mおきに、緑の濃い細い筋が通路と平行に通る。
+          float sod=abs(fract((r+.10*texture2D(grain,local*.11).g)/.98)-.5)*2.;
+          base=mix(base,vec3(.24,.35,.15)*(.6+.9*stub),smoothstep(.90,.99,sod)*.34*fine*smoothstep(.40,.60,texture2D(grain,local*.047).g));
+          // 743-0。内側の斜面の方位62度より北は緑の濃い芝で、縄を境に南は枯れた芝。空中写真の外側は方位60.4度が境。
+          base*=mix(vec3(1.),vec3(.78,.98,.76),1.-smoothstep(0.,.004,east-(r<321.4?1.083:1.054)));
+        }
+      }else if(r>=314.83&&r<321.&&h<13.1&&underRamp(degrees(east),r)){
+        // 734、750、768、786、792。斜路の下の植え床が無い所は、通路と同じ板の床が奥まで続く。
+        vec3 stock=texture2D(wood,vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)))).rgb;
+        base=(.335+.405*mix(vec3(dot(stock,vec3(.32,.51,.17))),stock,.30))*vec3(1.087,1.060,.998);
+      }else if(n.y<.985&&underDeck(degrees(east),r)){
+        // 735、736、787、792、800。高い歩廊の真下に草は無く、白い防水シートが日陰に続く。北東の750だけは板張り。
+        if(east>.6&&east<1.05){
+          vec3 stock=texture2D(wood,vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)))).rgb;
+          base=(.335+.405*mix(vec3(dot(stock,vec3(.32,.51,.17))),stock,.30))*vec3(1.087,1.060,.998);
+        }else base=vec3(.568,.600,.642)*(.95+.10*texture2D(grain,local*.043).g);
+        base*=.55;// 真上約2mの床板が空をふさぐ分
+      }else if(r>322.&&photo.r>photo.g*1.18&&(east>.621&&east<.653||east< -1.874&&east> -1.916))base=meadow;
       if(r<314.83){
         // RU-in13・65・73。外側も植栽前の手すりの足元まで同じ横張り。
         if(r<307.85)base=tile*1.58;
@@ -3558,17 +3789,26 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
           vec2 deck=vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)));
           vec3 stock=texture2D(wood,deck).rgb;
           float luma=dot(stock,vec3(.32,.51,.17));
-          base=(.167+.657*mix(vec3(luma),stock,.239))*vec3(.979,1.081,1.244);
-          if(dist<45.)n=surfaceNormal(woodNormal,deck,n,cameraPosition-P,.44);
+          // 741-0（日なたと日陰）、754-2・785-0（曇り）。昇降口前の板と同じ灰色で、境目を出さない。
+          base=(.335+.405*mix(vec3(luma),stock,.30))*vec3(1.087,1.060,.998);
+          if(dist<45.)n=surfaceNormal(woodNormal,deck,n,cameraPosition-P,.27);
         }
       }
     }else{
-      vec2 grainDir=U.x>1.5?U:vec2(h*.193,(local.x+local.y)*.27);
+      // 梁の上の面は、長さの方向に木目を通す。
+      vec2 grainDir=U.x>1.5?U:beamTop?vec2(2.+mod((local.x+local.y)*.203,4.),h*.27):vec2(h*.193,(local.x+local.y)*.27);
       base=glulam(grainDir,local,P,n,dist);
       // 木柱が仕上げ面に直接接する。下端の土はねと濡れは色だけにとどめる。
       base*=1.-.048*exp(-4.2*max(.0,h));
-      if(photo.r>.77&&photo.g>.77)base=vec3(.95,.93,.9)*(.7+tile*.68);
-      occ=.91+.09*smoothstep(0.,.8,h);
+      // 741-3、742-4、750、764、777、787、794。芝の際と張り出した植え床の手前の床は平ら。測量の誤差で残る高さ10cmの段の側面を、床板と同じ色にする。
+      if(r>312.&&r<315.1&&roofStep(h,degrees(atan(P.x,-P.z)))){
+        vec3 stock=texture2D(wood,vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)))).rgb;
+        base=(.335+.405*mix(vec3(dot(stock,vec3(.32,.51,.17))),stock,.30))*vec3(1.087,1.060,.998);
+      }
+      // 膜の屋根の裏（569、631、645、663番）。模様の無い白い布で、上からの光が透けて木より明るい。
+      bool veil=photo.r>.77&&photo.g>.77;
+      if(veil)base=vec3(.750,.813,.712)*(.97+.06*texture2D(grain,local*.11).g);
+      occ=(.91+.09*smoothstep(0.,.8,h))*(veil&&n.y<-.8&&h>12.?1.85:1.);
     }
     gloss=.045;
   }else if(kind==3){
@@ -3578,7 +3818,62 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
   if(kind==0){
     if(mapped)base=texture2D(tex,U).rgb;
     if(length(base)<.058)base=vec3(.16,.18,.2);
+    // シンガポール館の球。832-1の実写は鮮やかな赤。元の画像は淡い桃色で、明るい所の反射まで写っていた。
+    if(${spot(76,77)}&&mapped&&P.y>.5&&P.x> -301.&&P.x< -280.&&P.z> -15.&&P.z<6.&&distance(P.xz,vec2(-290.4,-4.2))<10.3&&base.r>base.g*1.12&&base.r>base.b*1.12&&base.g>.30)
+      base=vec3(.66,.115,.125)*(.62+.52*dot(base,vec3(.3,.5,.2)));
+    if(mapped&&n.y>.9&&P.y>5.5){
+      // 館の屋根。元の画像の濃淡は大阪市の2025年の空中写真と合うが、日なたでは濃い灰色の屋根が白い屋根と見分けにくい。白い屋根は変えない。黄みのある草の屋根や木の床も変えない。
+      float roofTone=dot(base,vec3(.3,.5,.2));
+      // コモンズBと隣の小さな棟。空中写真と北側の半分は白い折板。
+      float whiteRoof=step(-162.,P.x)*step(P.x,-104.)*step(-100.,P.z)*step(P.z,-49.)*(1.-smoothstep(.50,.66,roofTone));
+      base=mix(base*(1.-.42*smoothstep(-.012,.03,base.b-base.r)*smoothstep(.14,.26,roofTone)*(1.-smoothstep(.56,.78,roofTone))),vec3(.90,.925,.935)*(.965+.05*smoothstep(.30,.42,abs(fract(P.x*.55+P.z*.045)-.5))),whiteRoof);
+    }
+    // カナダ館の外壁。歩行動画 LGA2JUZCGQ4 の20秒と協会の360度実写 566-3・4 では、つやのない白い折れ板。元の画像には影と空の青黒さが写り込んでいた。開口の暗い所は変えない。
+    if(${spot(1,11,13,14,47,56,57)}&&mapped&&abs(n.y)<.72&&P.y>.1&&P.x>200.&&P.x<262.){
+      vec2 iceberg=mat2(.765,-.643,.643,.765)*(P.xz-vec2(221.,102.));
+      if(iceberg.x> -.3&&iceberg.x<51.&&iceberg.y> -1.&&iceberg.y<34.){
+        float shell56=dot(base,vec3(.3,.5,.2));
+        // 広場に向いた面は、元の写真の濃淡を使わず塗り直す（稜線の黒いにじみも消える）。
+        bool mouth=P.z>143.4&&P.z<151.6&&P.y<5.4||P.z>134.4&&P.z<140.6&&P.y<8.8;
+        float fresh=n.x>.45?(mouth?0.:1.):smoothstep(3.6,4.2,P.y); // 離れて見る形では開口が絵なので、開口の範囲だけ暗さを残す
+        base=mix(base,vec3(.86,.875,.90)*(.95+.09*mix(smoothstep(.15,.65,shell56),.9,fresh)),max(fresh,smoothstep(.10,.19,shell56)));
+      }
+    }
+    // EXPOホール手前の黒い棟（55-1）。写真を使わず、折板と黒い横張りの板で塗り直す。
+    if(${spot(46,55,57)}&&P.x>285.&&P.x<352.&&P.z>172.&&P.z<214.&&P.y<8.7)base=hall55(P,n,base,dist,mapped);
+    if(${spot(46,55,57)}&&mapped&&P.x>225.&&P.x<347.&&P.z>210.&&P.z<277.)base=shell57(P,n,base,dist);
+    if(${spot(52)}&&mapped&&P.x>122.&&P.x<146.&&P.z>66.&&P.z<101.)base=rest52(P,n,base,dist);
+    if(${spot(52,56)}&&mapped&&P.x>146.&&P.x<179.&&P.z>86.&&P.z<122.)base=aust52(P,n,base,dist);
+    if(${spot(47,52,56)}&&mapped&&P.x>181.&&P.x<259.&&P.z>80.&&P.z<153.5)base=rear56(P,n,base,dist);
+    if(${spot(47,56)}&&mapped&&P.x>221.&&P.x<285.&&P.z>45.&&P.z<84.)base=sail47(P,n,base,dist);
+    // 中央南東の館の屋根。大阪市の2025年の空中写真と、リング上の360度実写 736-3・737-4 から。白い無地に見えた面へ折板の山を入れ、えび茶の屋根は実物の濃さへ。
+    if(${spot(12,14,19,47,48,52,56,60)}&&mapped&&n.y>.85&&P.y>4.&&P.x>95.&&P.x<300.&&P.z> -90.&&P.z<120.){
+      vec4 seam=vec4(0.);
+      if(P.x>252.&&P.z>10.&&P.z<54.)seam=vec4(.958,.285,.5,.10);
+      else if(P.x>172.&&P.x<240.&&P.z>2.&&P.z<56.&&abs(dot(P.xz-vec2(204.1,28.8),vec2(.540,.842)))<12.4)seam=vec4(.848,-.530,.5,.10);
+      else if(P.x<168.&&P.z<-38.)seam=vec4(.976,-.218,.5,.10);
+      if(seam.z>0.&&dot(base,vec3(.3,.5,.2))>.42){
+        float fold=dot(P.xz,seam.xy)/seam.z,blur=fwidth(fold);
+        float ridge=smoothstep(.30-blur,.42+blur,abs(fract(fold)-.5));
+        base=mix(vec3(.57,.587,.602),base*vec3(.62,.64,.655),.18)*(1.03-seam.w*.9*mix(ridge,.35,smoothstep(.14,.32,blur)));
+      }
+      // フランス館の屋上緑化。乾いた黄みの緑
+      if(seam.z==0.&&P.x>150.&&P.x<232.&&P.z> -48.&&P.z<40.&&P.y>9.&&base.g>base.b*1.02&&dot(base,vec3(.3,.5,.2))<.62)base*=vec3(.84,.82,.78);
+      if(P.x>140.&&P.x<182.&&P.z>78.&&base.r>base.b*1.18&&base.r>base.g*1.18)base*=vec3(1.);
+    }
     base=pow(base,vec3(.93))*vec3(1.02,1.025,1.025);
+    // ベルギー館の外壁。協会の360度実写 81-3・82-4・84-3 では、上が半透明の乳白色、足元が白い板。元の画像には夕方の青い影が写り込んでいた。
+    // 館名の文字（画像の隅の一升）、窓と扉の暗い所は変えない。
+    if(${spot(38,40)}&&mapped&&abs(n.y)<.5&&P.y>.1&&P.y<12.6){
+      vec2 h=P.xz-vec2(-257.44,-105.8);
+      vec2 k=vec2(h.x*.958+h.y*.287,h.x*.287-h.y*.958);
+      if(abs(k.x)<16.&&k.y> -25.5&&k.y<17.6&&!(U.x>.028&&U.x<.0655&&U.y>.966)){
+        float shade40=dot(base,vec3(.3,.5,.2));
+        float skin=smoothstep(.012,.05,max(base.b,base.g)-base.r)*smoothstep(.13,.22,shade40);
+        skin=max(skin,smoothstep(.10,.17,shade40)*(1.-smoothstep(4.2,4.7,P.y)));
+        base=mix(base,vec3(.87,.888,.912)*(.91+.16*smoothstep(.15,.65,shade40)),skin);
+      }
+    }
     #ifdef FACADES
     // クラゲ館西の芝。Inochi-25、26。区画53の西斜面の外壁番号は78。斜面の緑の部分だけ。日時計の台座を除く。
     if(venueGroup==53&&building==78.&&P.x< -8.45&&P.x> -21.32&&P.z>93.06&&P.z<110.1&&P.y<1.98&&
@@ -3598,7 +3893,24 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
       base=mix(base,lawn,rim*.90);
     }
     if(building==12.)base=ceramics(P,n,base,sampleGrit);
-    if(building==4.){
+    if(mapped&&venueGroup==47){
+      if(building==52.)base=drape47(P,n,base,dist);
+      else if(building==53.)base=fest47(P,n,base,dist);
+      else if(building==54.)base=station47(P,n,base,dist);
+      else if(building==58.)base=eaves47(P,n,base,dist);
+    }
+    // 西側の低い棟の屋根。大阪市の2025年の空中写真では濃い灰色の折板で、日なたでは白い屋根と見分けにくかった。白と茶の屋根は変えない。
+    if(n.y>.9&&P.y>3.3&&P.y<=5.5&&P.x< -434.&&P.z> -512.&&P.z< -150.&&(venueGroup==26||venueGroup==44||venueGroup==27)){
+      float lowTone=dot(base,vec3(.3,.5,.2));
+      float greyRoof=smoothstep(.10,.20,lowTone)*(1.-smoothstep(.62,.76,lowTone))*(1.-smoothstep(.07,.15,max(abs(base.r-base.g),abs(base.g-base.b))));
+      base=mix(base,lowTone*vec3(.735,.775,.825),greyRoof);
+    }
+    // 円形の広場の南の黒い棟（トイレと更衣室）。338-1・339-3・340-2 はつや消しの黒い角波。元の画像の青いぼけを使わない。
+    if(mapped&&venueGroup==44&&abs(n.y)<.5&&P.x> -760.&&P.x< -699.5&&P.z> -370.&&P.z< -292.){
+      float ribAt=dot(P.xz,normalize(vec2(-n.z,n.x)))/.12,ribWide=fwidth(ribAt);
+      base=vec3(.070,.071,.074)*(1.-.34*smoothstep(.44,.56,abs(fract(ribAt)-.5)*2.)*(1.-smoothstep(.25,.6,ribWide)));
+    }
+    if(${spot(4)}&&building==4.){
       vec2 q=P.xz-vec2(160.42825,-244.49483);
       vec2 k=vec2(dot(q,vec2(-.8676232,-.4972223)),dot(q,vec2(.4972223,-.8676232)));
       bool signBoard=(k.x<.12&&k.y> -10.264&&k.y< -3.55)
@@ -3613,11 +3925,44 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
       }
     }
     #endif
+    #ifdef FACADES
+    // 西の端の棟の屋根に貼られていた、ぼやけた空中写真をやめる。近景、遠景、外形だけの表示に同じ式が効く。
+    // 濃い灰色と白の折板は約0.5mと約0.45m間隔の山、海側と広場の白い膜は継ぎ目のない布。色は大阪市の2025年の空中写真から。
+    // 西ゲートの西端の2棟で、別の部品の壁に覆われず残る面。
+    if(mapped&&venueGroup==44&&P.x< -560.&&P.z> -300.&&(P.x> -709.||P.z> -291.)&&P.y>3.3&&abs(n.y)<.5){
+      vec2 gateOut=vec2(.5538,-.8327);
+      // 広場側の庇の上に出る壁は、下の壁と同じ黒い縦の折板。へりの内側だけ屋根の灰色。
+      if(dot(n.xz,gateOut)>.7&&dot(P.xz,gateOut)>-167.){float fold=dot(P.xz,vec2(.8327,.5538))/.182;base=vec3(.24,.245,.262)*mix(.72+.28*smoothstep(.12,.3,abs(fract(fold)-.5)),.92,smoothstep(.25,.7,fwidth(fold)));}
+      else base=vec3(.338,.343,.348);
+    }
+    if(mapped&&P.x< -560.&&P.y>2.3&&abs(n.y)>.75&&venueGroup>=25&&(venueGroup<=27||venueGroup==44)){
+      vec2 westAxis=vec2(dot(P.xz,vec2(.8327,.5538)),dot(P.xz,vec2(-.5538,.8327)));
+      bool westHall=venueGroup==25&&P.x> -675.&&P.z> -571.;
+      bool westSheet=venueGroup==25&&!westHall||venueGroup==27&&P.z< -425.;
+      bool westDome=venueGroup==44&&P.x< -709.&&P.x> -731.&&P.z> -317.&&P.z< -291.;
+      bool westSmall=venueGroup==27&&!westSheet&&(P.y<4.3&&P.x< -825.&&P.z< -404.||P.x< -846.);
+      if(!westDome&&!westSmall){
+        float soil=noise2(P.xz*.23)*.6+noise2(P.xz*1.3)*.4;
+        if(westSheet)base=vec3(.872,.868,.856)*(1.+.035*soil+.012*noise2(P.xz*41.)*(1.-smoothstep(.01,.05,fwidth(P.x)+fwidth(P.z))));
+        else if(n.y>0.){
+          bool pale=venueGroup==44&&P.x> -690.&&P.z< -300.||venueGroup==26&&westAxis.x> -736.;
+          bool alongX=venueGroup==25||venueGroup==44&&P.z> -300.||venueGroup==26&&westAxis.x< -777.5;
+          float pitch=pale?.45:.5,ribAt=(alongX?westAxis.x:westAxis.y)/pitch,ribWide=fwidth(ribAt);
+          // 山の頂の明るい帯と、両脇の斜面。細かすぎる距離では平均の明るさへ戻す。
+          float wave=abs(fract(ribAt)-.5)*2.,crest=smoothstep(.52,.64,wave),flank=smoothstep(.30,.44,wave)*(1.-crest);
+          float rib=mix(1.+.10*(crest-.42)-.24*(flank-.13),1.,smoothstep(.22,.62,ribWide));
+          vec3 tone=pale?vec3(.80,.795,.782):venueGroup==27||venueGroup==44&&P.x< -700.&&P.z< -300.?vec3(.232,.236,.242):P.y<3.62?vec3(.215,.219,.225):vec3(.338,.343,.348);
+          base=tone*rib*(1.+(pale?.10:.07)*soil);
+        }
+      }
+    }
+    #endif
     float b=base.b-base.r;
     float glass=smoothstep(.015,.115,b)*(1.-abs(n.y));
     gloss+=glass*.25;
     base=mix(base,atmosphere(reflect(-view,n)),glass*.21);
     base*=.94+tile*.165;
+${saunaRims}
     occ*=.73+.27*smoothstep(.0,2.4,P.y);
   }
   // 231-0/1・230-2の舗装と誘導帯を横切る継ぎ目。06OC95982Cで端を取れた部分のみ。
@@ -3640,6 +3985,9 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
     base*=1.-seam*cap*(P.x> -68.?.34:.58);
   }
   float ambientLight=skyAccess(P+n*.71);
+  // 屋根のまだら。空の明るさの表は1升が1.25〜1.5mで、屋根のすぐ上は屋根自身の入った升にかかり、所々だけ暗く沈む（レイガーデンで0.30〜0.89）。
+  // 屋根は2.6m上の升で読み、全体の明るさは元の平均に合わせる（.8倍）。館内と、開けた丘と、大屋根リングの帯は元のまま。
+  if(n.y>.7&&P.y>3.&&ambientLight>.1&&ambientLight<.95&&abs(length(P.xz)-323.)>25.)ambientLight=mix(ambientLight,.8*skyAccess(P+vec3(0.,2.6,0.)),smoothstep(.7,.85,n.y)*smoothstep(3.,4.5,P.y)*smoothstep(.1,.28,ambientLight)*(1.-smoothstep(.87,.95,ambientLight)));
   #if defined(PAVING) || defined(KAZE_GUIDE)
   // 254。skyVolumeの範囲外でZ−474mの端の値を参照するため、足元だけ点群からの天空光を補う。
   if(!mapped&&P.x> -629.&&P.x< -582.&&P.z> -682.&&P.z< -636.&&abs(P.y)<.066){
@@ -3652,10 +4000,39 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
     ambientLight+=max(0.,openWalk-ambientLight)*reach*(1.-after)*(1.-.66*dusk);
   }
   #endif
+  vec3 washed=base;
+  float iceWall=0.;
 ${paving&&!film&&!forest?futureAmbient:''}  if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);
+  // フェスティバル・ステーションの斜路と階段は、苔のない新しいコンクリート（171-3）。
+  if(P.y<.8&&P.x>227.&&P.x<253.){
+    vec2 ramp=vec2(dot(P.xz-vec2(187.005,53.128),vec2(.84179,-.5398)),dot(P.xz-vec2(187.005,53.128),vec2(.5398,.84179)));
+    if(ramp.x>61.&&ramp.x<72.3&&ramp.y> -12.7&&ramp.y<2.4)base=washed;
+  }
+  if(!mapped&&P.y<3.6&&P.x>220.&&P.x<253.){
+    vec2 porch=vec2(dot(P.xz-vec2(187.005,53.128),vec2(.84179,-.5398)),dot(P.xz-vec2(187.005,53.128),vec2(.5398,.84179)));
+    if((porch.x>57.8&&porch.x<61.6&&porch.y> -14.8&&porch.y< -7.6)||(porch.x>60.4&&porch.x<67.7&&porch.y>2.&&porch.y<5.6))base=washed;
+  }
+  // カナダ館の壁は塗り替えたばかりの白。雨だれと足元の苔を弱める。
+  if(${spot(1,11,13,14,47,56,57)}&&kind==0&&P.x>200.&&P.x<262.){
+    vec2 iceberg=mat2(.765,-.643,.643,.765)*(P.xz-vec2(221.,102.));
+    if(iceberg.x> -.3&&iceberg.x<51.&&iceberg.y> -1.&&iceberg.y<34.){
+      base=mix(base,washed,.82);
+      // 開口の天井は明るいベージュ。元の画像の黒い影を抜く。
+      if(n.y<-.35&&P.y>2.5)base=max(base,vec3(.66,.63,.57));
+      iceWall=smoothstep(.45,.75,dot(base,vec3(.3,.5,.2)))*step(.1,P.y)*step(abs(n.y),.72);
+      // 塗り込めた板の継ぎ目。動画の拡大で横と縦にうっすら読める。割り付けは2.4m×3.6mの推定。
+      // 面の向きの揺れで線がちぎれないよう、館の軸のうち壁に沿う方で割る。
+      vec2 plate=vec2((abs(dot(n.xz,vec2(.765,.643)))>abs(dot(n.xz,vec2(-.643,.765)))?iceberg.y:iceberg.x)/3.6,P.y/2.4);
+      vec2 thin=max(fwidth(plate),vec2(.0016,.0024));
+      vec2 joint=1.-smoothstep(thin*.6,thin*1.6,abs(fract(plate+.5)-.5));
+      float fadeOut=1.-smoothstep(.02,.10,max(thin.x,thin.y));
+      base*=1.-iceWall*(.036*max(joint.x,joint.y)*fadeOut+.022*(fract(sin(dot(floor(plate+.5),vec2(12.99,78.23)))*43758.5)-.5));
+    }
+  }
   vec4 bounceLight=radiance(P+n*1.46);
-${paving&&!film&&!forest?futureBounce:''}  float rimPower=(kind==2||kind==1&&abs(r-323.)<18.)?1.:0.;
+${paving&&!film&&!forest?futureBounce:''}  float rimPower=(kind==2||kind==1&&abs(r-323.)<18.)?1.:kind==5?1.-smoothstep(19.,23.,abs(r-323.)):0.;
   if(kind==1&&!mapped&&abs(P.y)<.08&&abs(r-341.)<1.)rimPower=1.-smoothstep(340.,342.,r);
+  if(kind==5&&P.x>285.&&P.x<352.&&P.z>172.&&P.z<214.&&P.y<8.7)base=hall55(P,n,base,dist,false);
   if(kind==5){
     gloss=.14;
     base*=.89+tile*.237;
@@ -3700,8 +4077,13 @@ ${paving&&!film&&!forest?futureBounce:''}  float rimPower=(kind==2||kind==1&&abs
   vec3 key=mix(vec3(.596,.507,.411),vec3(.98,.67,.307),dusk)*(1.-after*.96);
   float direct=vis*mix(lambert,sqrt(lambert),.492);
   light*=.789+.191*ambientLight;
-  key*=vec3(1.279,1.221,1.139);
-  float grainRough=.34+.36*sampleGrit.g;
+  // 白い床と白い壁どうしの照り返し。実写では日陰の壁も明るい白に見える。
+  light+=iceWall*vec3(.40,.375,.355)*ambientLight*(1.-.8*direct)*(1.-after)*(1.-.6*dusk);
+  // 灰色の札で測ると、昼の日なただけ 赤1.14:緑1:青0.83 に寄っていた。昼は白に近い光、夕方は元の色。
+  key*=mix(vec3(1.138,1.221,1.469),vec3(1.279,1.221,1.139),dusk*dusk*dusk);
+  // 屋根を上から見ると、照り返しの粗さのむらが2.56mおきに繰り返し、にじんだ模様に見える。画素が粗くなるほど平均へ寄せる。
+  vec2 roofStep=fwidth(P.xz);
+  float grainRough=.34+.36*(n.y>.7&&P.y>2.5?mix(sampleGrit.g,.548,smoothstep(.010,.040,max(roofStep.x,roofStep.y))):sampleGrit.g);
   vec3 halfway=normalize(view+sun);
   float nh=sat(dot(n,halfway));
   float vh=sat(dot(view,halfway));
@@ -3739,14 +4121,14 @@ ${paving&&!film?`  // 白い膜からの拡散反射を受ける足元。夜と�
     // 明るいタイル向けの照り返しを細粒面から外す。木陰、夜間は対象外。
     float matte=hallFinish*(1.-after)*(1.-dusk*.63);
     // 直射に移る時に増える反射を、なくなる散乱光よりやや強く保つ。
-    key=mix(key,vec3(.444,.412,.47),matte);
+    key*=mix(1.,.87,matte);
     key*=1.-.485*hallSoffit*matte;
     coat*=1.-.71*matte;
     light+=bouncedWalk*eastTrack*(1.-direct)*(1.-after)*(1.-dusk*.63);
     // 外周の明るい細粒敷材。677-2と678-4で日中の間接光を校正、夜と他の舗装は不変。
-    vec3 skyGain=mix(vec3(.316,.319,.353),vec3(1.059,.905,.512),step(340.55,r));
+    vec3 skyGain=mix(vec3(.316,.319,.353),vec3(.80,.755,.50),step(340.55,r));
     // 674-1・675-4と87-4。ホール前の濃い敷材を日陰と直射の同じ法線で比較。
-    skyGain=mix(skyGain,mix(vec3(.382,.325,.132),vec3(.287,.214,-.118),vis),hallFinish);
+    skyGain=mix(skyGain,mix(vec3(.26,.265,.275),vec3(.11,.115,.125),vis),hallFinish);
     float returnLight=eastTrack*(1.-after)*(1.-dusk)*(.94-.14*direct);
     light*=1.+skyGain*returnLight;
   }
@@ -3951,7 +4333,9 @@ ${paving&&!film?`    fixtures+=windGlow*base*max(.0,n.y);
   }
   if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
     // 広場の施工目地と溝は位置を測ったものを使用。車道用の破断線を一般歩道に散らさない。
-    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,${film?'1.':paving?'max(1.-asphaltZone(P.xz),max(futureSmooth,max(eastTrack,chowa+kaze)))':'chowa+kaze'});
+${film?`    // 「三つの目」の床はつやの無いゴム。フィルムの印刷のように建物を映さない。
+    if(min(distance(P.xz,vec2(-192.89,49.9))-7.3,distance(P.xz,vec2(123.8,202.31))-5.9)<0.)vitrified=.05;
+`:''}    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,${film?'1.':paving?'max(1.-asphaltZone(P.xz),max(futureSmooth,max(eastTrack,chowa+kaze)))':'chowa+kaze'});
   }
   #if defined(PAVING)
   ${paving&&!film?`// P28 正面。鏡像の文字面へ届く光線だけ、雨で平滑になった面の赤の反射を保つ。
@@ -4028,8 +4412,8 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   }
   if(pos!==12288)throw Error('NTT前の地表記録の長さが違います')
   fields.set(tones,12288)
-  const rig=areaRig(mobile,new Uint8Array(course),eastWalkFields(fields),futurePavingRows(new Uint8Array(future)))
-  const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(null),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(null),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(null),skyVolume:wrap(null),stoneNormal:wrap(null),woodNormal:wrap(null),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(null),ambient:wrap(terrain.ao),wood:wrap(null),grass:wrap(null),stone:wrap(null),grain:wrap(null),island:wrap(null),coarse:wrap(mobile?.42:.22)}
+  const rig=areaRig(mobile,new Uint8Array(course),eastWalkFields(fields),westRow(plazaRows(futurePavingRows(new Uint8Array(future)))))
+  const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(null),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(null),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(null),skyVolume:wrap(null),stoneNormal:wrap(null),woodNormal:wrap(null),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(null),ambient:wrap(terrain.ao),wood:wrap(null),grass:wrap(null),stone:wrap(null),grain:wrap(null),island:wrap(null),coarse:wrap(mobile?1.25:.6)}
   // 組み立てと並行して受け取り、最初の描画の前に settle で待ち合わせる。入れ物は全材質で共有しているので後から入れても届く。
   // 携帯の通常表示では、昼夕・夜の結合と天空光の展開だけを重ねない。画像と小さい立体は並行のまま。
   const compact=mobile&&lightweight
@@ -4139,8 +4523,16 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
       // 近影の箱は中心から最大約150m。半径800m以内では1kmより遠い対岸群は入らない。
       const skip=i&&distant?.visible&&center.x*center.x+center.z*center.z<800*800
       if(skip)distant.visible=false
+      // 陰影を読む印刷と網は影の書き込み中に描かない。
+      // WebGLでは作成中の深度自体が画像になる。専用の材質が同じ画像を読むのを防ぎ、
+      // 広域と近距離それぞれの描画が終わった時点で元の参照を戻す。
+      const map=uniforms[i?'closeShadow':'shadow'],prior=map.value
+      if(gl)map.value=null
+      shadowPasses++
       try{renderer.render(scene,cam)}
       finally{
+        shadowPasses--
+        if(gl)map.value=prior
         if(skip)distant.visible=true
         for(const item of cutouts)item.m.material=item.mat
         dome.visible=true
@@ -4163,7 +4555,9 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   const tag='    base=pow(base,vec3(.93))*vec3(1.02,1.025,1.025);'
   const facadeShader=common.replace(tag,tag+'\n'+finish)
   function variant(){
-    if(this.fragmentShader===common||this.defines?.FACADES||this.defines?.PAVING)return ''
+    if(this.fragmentShader===common||this.defines?.PAVING)return ''
+    // 書き足した外壁の式は区画ごとに分かれるので、区画の番号も定数にして、ほかの区画の枝を落とす
+    if(this.defines?.FACADES)return this.fragmentShader===facadeShader||!Number.isInteger(this.uniforms.venueGroup?.value)?'':'group'+this.uniforms.venueGroup.value
     const kind=this.uniforms.kind?.value
     return Number.isInteger(kind)?'kind'+kind:''
   }
@@ -4171,7 +4565,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   let filmShader
   function specialize(shader){
     if(this.defines?.SIGN_FILM)shader.fragmentShader=filmShader??=layered(surfaceFragment(true,true))
-    if(variant.call(this))shader.fragmentShader=shader.fragmentShader.replace('uniform int kind;', 'const int kind='+this.uniforms.kind.value+';')
+    if(variant.call(this))shader.fragmentShader=this.defines?.FACADES?shader.fragmentShader.replace('uniform int venueGroup;','const int venueGroup='+this.uniforms.venueGroup.value+';'):shader.fragmentShader.replace('uniform int kind;', 'const int kind='+this.uniforms.kind.value+';')
     if(renderer.isWebGLRenderer)shader.fragmentShader=takeSurface(shader.fragmentShader,this.defines)
   }
   function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false,group=-1){
@@ -4242,14 +4636,16 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     uniforms.skyReady.value=1
   }
   let clock=0,hour=12,wet=false,currentShow=null,previous=-100,evening=null
+  const sceneTime=()=>currentShow==='blue'?15:currentShow==='day'?12:hour
+  let chosenDream=0
   function sunlightAt(h,water){
     hour=h;wet=water
-    const actual=currentShow==='day'?12:hour
+    const actual=sceneTime()
     const curve=dayCurve(actual)
     if(evening)uniforms.sky.value=curve.dusk>.56?evening:sky
     const isDark=curve.night||uniforms.dream.value>.5
     uniforms.tourNight.value=Number(isDark)
-    uniforms.night.value=currentShow?Number(currentShow!=='day'):uniforms.tourNight.value
+    uniforms.night.value=currentShow?Number(currentShow!=='day'&&currentShow!=='blue'):uniforms.tourNight.value
     uniforms.after.value=uniforms.night.value?0:curve.after
     uniforms.dusk.value=curve.dusk
     uniforms.rain.value=Number(water)
@@ -4272,10 +4668,16 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
       evening=late
       wrapSky(late)
     }
-    uniforms.dream.value=Number(magic)
+    chosenDream=Number(magic)
+    uniforms.dream.value=currentShow==='blue'?0:chosenDream
     sunlightAt(h,water)
   }
-  function show(id){uniforms.waterNight.value=id==='night'?1:0;currentShow=id;sunlightAt(hour,wet)}
+  function show(id){
+    uniforms.waterNight.value=id==='night'?1:0
+    uniforms.dream.value=id==='blue'?0:chosenDream
+    currentShow=id
+    sunlightAt(hour,wet)
+  }
   async function loadStars(){
     if(uniforms.stars.value)return
     const names=['stars','moon','curtain']
@@ -4296,7 +4698,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   return {textureEdge,targetEdge,prepareShadow,uniforms,rig,material,forestFloor,update,settle,cutouts,setTime,show,sunlightAt,
     cloudShape(name){
       const chosen=weatherLayers.select(name)
-      weatherLayers.update(currentShow==='day'?12:hour,wet)
+      weatherLayers.update(sceneTime(),wet)
       return chosen
     },refresh(){dirty=true},
     get sceneHour(){return hour},
@@ -4307,3 +4709,13 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   }
 }
 export {shade,air,vert,varying,wrap}
+
+// 色面を描く時にだけ使う。材質を記録し続けず、通常の表示・非表示の切替も残す。
+let shadowPasses=0
+export function colorPassOnly(material){
+  let enabled=material.visible
+  Object.defineProperty(material,'visible',{enumerable:true,configurable:true,
+    get(){return enabled&&shadowPasses===0},
+    set(next){enabled=next}})
+  return material
+}

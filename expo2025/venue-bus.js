@@ -326,58 +326,93 @@ function journey(from,route,hour=12){
   }
   return parts
 }
+// bus-stops.js の待機列・上屋と tour.js の標柱・地図視点を車両座標で囲む。
+// 進行方向の下限・上限、扉側への下限・上限（m）。①④⑥は標柱と乗車端が離れる。
+// 幅は操作のための余裕を含む。車道を挟んだ反対側まで円形に広げない。
+const platforms=[
+  [[-14,8,1.4,6],[-15,-9,4,13]],
+  [[-7,9,1.6,6.5]],
+  [[-10,6,1.3,7]],
+  [[-10,6,1.3,8],[-22,-7,7,15],[-8,-5,7,10]],
+  [[-8,6,1.4,9],[-5,2,8,12]],
+  [[-9,8,1.4,7],[-10,-5,0,3],[-2,7,6,10],[1,7,9,14]]
+]
+function atPlatform(i,eye){
+  const [x,z,a]=bays[i],dx=eye.x-x,dz=eye.z-z,c=Math.cos(a),s=Math.sin(a)
+  const u=dx*c+dz*s,v=dx*s-dz*c
+  return platforms[i].some(([l,r,near,far])=>u>=l&&u<=r&&v>=near&&v<=far)
+}
 export function stopService({world,chart,nav,go,hour}){
   const button=document.createElement('button'),panel=document.createElement('dialog')
   button.hidden=true;button.type='button';button.className='glass';button.id='moverBoard'
   button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','moverRoutes')
   panel.className='paper';panel.id='moverRoutes';panel.setAttribute('aria-labelledby','moverTitle')
-  Object.assign(button.style,{padding:'0 12px',fontSize:'13px',height:'36px',borderRadius:'18px',whiteSpace:'nowrap'})
-  const narrow=matchMedia('(max-width:760px), (max-height:545px) and (max-width:1024px)')
-  function positionButton(){
-    const frame=document.getElementById('viewer')
-    if(frame&&narrow.matches){
-      button.classList.add('tour')
-      Object.assign(button.style,{position:'fixed',left:'50%',top:'calc(env(safe-area-inset-top, 0px) + 64px)',transform:'translateX(-50%)',zIndex:'5',pointerEvents:'auto'})
-      frame.append(button)
-    }else{
-      button.classList.remove('tour')
-      Object.assign(button.style,{position:'',left:'',top:'',transform:'',zIndex:'',pointerEvents:''})
-      document.getElementById('others').after(button)
-    }
-  }
-  positionButton()
-  narrow.addEventListener('change',positionButton)
+  button.classList.add('tour')
   document.body.append(panel)
   const en=()=>document.documentElement.lang==='en'
   const stops=codes.map(code=>chart.all.find(s=>s.code===code))
   const title=i=>'①②③④⑤⑥'[i]+' '+(en()?names[i]:stops[i].name.replace(/^e Mover /,''))
   let mesh,current=-1,time=0,arrivedDistance=0,leaving=null,arriving=false,source
   const serving=(i,h)=>i>=0&&h>=9&&h<=21.25&&(i<4||h>=11.5)
+  // nav.spot は歩き始めた地点のまま。会場の歩行視点から車両を先に見せ、
+  // 乗車口・待機列に着いた時だけボタンを出す。駅の乗車中は地上の座標を使わない。
+  const onFoot=()=>nav.spot?.mode==='walk'&&(nav.focus.mode??nav.spot.mode)==='walk'&&!world.chuo?.active
+  function nearby(){
+    const {base}=nav.focus
+    if(!onFoot()||!Number.isFinite(base.y)||Math.abs(base.y-1.67)>.9)return -1
+    for(let i=0;i<bays.length;i++){
+      const [x,z]=bays[i]
+      if((base.x-x)**2+(base.z-z)**2<=32**2&&stops[i])return i
+    }
+    return -1
+  }
+  const blocked=()=>document.body.matches('.loading,.failed,.visiting,.riding,.vtol,.uncluttered,[data-act]')||
+    document.body.dataset.mode!=='walk'||document.querySelector('dialog[open]:not(#moverRoutes),#morePanel:not([hidden]),#weather:not([hidden]),#eventsMenu.expand,#speedMenu:not([hidden])')
+  const ready=i=>i>=0&&!leaving&&i===current&&nearby()===i&&atPlatform(i,nav.focus.base)&&!blocked()
   function frame(s){
     const i=s?.mode==='walk'?codes.indexOf(s.code):-1
-    if(!serving(i,hour()))return s
+    if(!serving(i,hour())||!atPlatform(i,{x:s.p[0],z:s.p[2]}))return s
     const [x,z]=bays[i],t=[x,1.55,z]
     return {...s,t,street:[s.p,t],fov:Math.max(s.fov,innerWidth<innerHeight?84:i===2?88:i===1?69:61)}
   }
-  let previousLanguage,forward=false
+  let previousLanguage,forward=false,waiting=false,service=0,alighting=null,layover=null
   const trip=document.createElement('div'),view=document.createElement('button'),cancel=document.createElement('button')
   trip.id='moverTrip';trip.className='tour';trip.hidden=true
-  Object.assign(trip.style,{position:'fixed',left:'50%',top:'calc(env(safe-area-inset-top, 0px) + 64px)',transform:'translateX(-50%)',zIndex:'6',width:'max-content',maxWidth:'96vw',textAlign:'center',pointerEvents:'auto'})
-  for(const el of [view,cancel]){
-    el.type='button';el.className='glass';trip.append(el)
-    Object.assign(el.style,{padding:'0 10px',fontSize:'13px',height:'36px',borderRadius:'18px',margin:'2px'})
+  const exit=document.createElement('button')
+  exit.id='moverExit'
+  for(const el of [view,cancel,exit]){
+    el.type='button';el.className='glass'
+    Object.assign(el.style,{padding:'0 7px',fontSize:'13px',height:'36px',borderRadius:'18px',margin:'2px'})
   }
   const overlay=(document.getElementById('viewer')||document.body)
   const stopName=document.createElement('div')
   stopName.className='glass';stopName.setAttribute('role','status')
   stopName.style.cssText='border-radius:14px;margin:4px auto;padding:4px 12px;width:max-content;max-width:94vw;font-size:13px'
-  trip.append(stopName)
-  overlay.append(trip)
+  trip.append(view,cancel,stopName)
+  overlay.append(button,trip)
   // 乗車中だけ車内で視線を変える。歩行の向きと保存される現在地は変えない。
   // 小画面で歩行ボタンが車窓の中央を覆う。乗車中だけ歩行操作と出発地点の表示を隠す。
   // 目的地変更、取消、降車で trip が閉じれば、会場側の表示条件に直ちに戻る。
   const ridingStyle=document.createElement('style')
-  ridingStyle.textContent='#viewer:has(>#moverTrip:not([hidden])) :is(#walking,#paceTip,#speedMenu,#spot,#hint,#radar,#lensTools){display:none!important}'
+  ridingStyle.textContent=`
+    #moverBoard,#moverTrip{position:fixed;left:0;right:0;margin:auto;top:calc(var(--top) + 62px);z-index:5;width:max-content;max-width:96vw;text-align:center;pointer-events:auto}
+    .handheld :is(#moverBoard,#moverTrip){top:calc(var(--top) + 52px)}
+    #moverBoard,#moverExit{background:white;color:#142c39;height:42px;padding:0 16px;font-size:14px;border-radius:22px}
+    #moverTrip{display:flex;flex-wrap:wrap;align-items:center;justify-content:center}
+    #moverTrip [role=status]{flex-basis:100%;overflow-wrap:anywhere}
+    body:is(.loading,.failed,.visiting,.riding,.vtol,.uncluttered,[data-act],:not([data-mode=walk])) :is(#moverBoard,#moverTrip),
+    body:has(dialog[open],#morePanel:not([hidden]),#weather:not([hidden]),#eventsMenu.expand) :is(#moverBoard,#moverTrip),
+    #viewer:has(#speedMenu:not([hidden])) #moverBoard,
+    #viewer:has(>#moverTrip:not([hidden])) :is(#walking,#walk,#paceTip,#speedMenu,#spot,#hint,#radar,#lensTools,#liftAction,#enterFrance){display:none!important}
+    #viewer:has(>#moverBoard:not([hidden])) #notify{top:calc(var(--top) + 112px)}
+    #viewer:has(>#moverTrip:not([hidden])) #notify{top:calc(var(--top) + 192px)}
+    @media(max-width:1024px) and (orientation:portrait){
+      #viewer:has(>#audio:not([hidden])) #moverBoard{top:auto;bottom:calc(var(--bottom) + 144px)}
+      #viewer:has(>#audio:not([hidden])) #moverTrip{top:auto;bottom:calc(var(--bottom) + 128px)}
+    }
+    @media(max-width:1024px) and (orientation:landscape){
+      #viewer:has(>#audio:not([hidden])) :is(#moverBoard,#moverTrip){margin-left:var(--edge);max-width:calc(50vw - 2 * var(--edge))}
+    }`
   trip.append(ridingStyle)
   const seat=document.createElement('select')
   seat.id='moverSeat';seat.className='glass'
@@ -388,10 +423,10 @@ export function stopService({world,chart,nav,go,hour}){
     ['着座右車窓','右の車窓','Right window'],['後方から前','後部席','Rear seat'],['前方から後ろ','後ろ向き','Facing back']
   ]
   const scene=document.getElementById('scene')
-  let lookX=0,lookY=0,gesture=null
+  let lookX=0,lookY=0,gesture=null,tap=null
   function clearLook(){
     if(gesture&&scene?.hasPointerCapture(gesture.id))scene.releasePointerCapture(gesture.id)
-    lookX=lookY=0;gesture=null
+    lookX=lookY=0;gesture=tap=null
   }
   function seatMenu(){
     const last=seat.value,v=mesh?.userData.cabin?.views
@@ -409,6 +444,16 @@ export function stopService({world,chart,nav,go,hour}){
   const inside=()=>!!(leaving&&forward&&mesh?.userData.cabin?.eye)
   function look(e){
     if(!leaving)return
+    // 乗車中は歩行側へ指の操作を渡さないため、操作を隠した後のタップ復帰もここで扱う。
+    if(e.type==='pointerdown'&&e.isPrimary&&e.button===0&&document.body.matches('.uncluttered'))tap=e
+    if(tap&&tap.pointerId===e.pointerId){
+      if(Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)>7)tap=null
+      if(tap&&e.type==='pointerup'){
+        document.body.classList.remove('uncluttered')
+        document.getElementById('reveal').textContent=''
+      }
+      if(e.type!=='pointermove'&&e.type!=='pointerdown')tap=null
+    }
     if(!inside()){e.stopImmediatePropagation();return}
     if(e.type==='pointermove'&&!gesture)return
     e.stopImmediatePropagation()
@@ -446,7 +491,13 @@ export function stopService({world,chart,nav,go,hour}){
     stopName.textContent=i==null?'':title(i)
   }
   view.onclick=()=>{forward=!forward;clearLook();caption()}
-  cancel.onclick=()=>{clearLook();leaving=null;time=5;arrivedDistance=0;mesh.userData.cabin?.notice?.();destination(departures(hour(),current)[0]?.direction,hour());caption()}
+  cancel.onclick=()=>{if(leaving&&!blocked())place(nav.spot)}
+  exit.onclick=()=>{
+    if(!leaving||!alighting||blocked())return
+    // 同じ停車の残りを地上から見る。すぐに乗り直しても閉扉を早めない。
+    layover=alighting
+    finishTrip(layover.part.at(layover.elapsed))
+  }
   // 車外は各系統の終点。途中下車しても車両の行先は変わらない。
   function destination(direction,h){
     const terminal=direction===1?0:h<11.5?3:5
@@ -455,31 +506,63 @@ export function stopService({world,chart,nav,go,hour}){
   }
   function caption(){
     previousLanguage=en();seatMenu()
-    button.textContent=previousLanguage?'Take e Mover':'e Mover に乗る'
-    button.hidden=current<0||!!leaving
+    button.textContent=service?(previousLanguage?'Take e Mover':'e Mover に乗る'):(previousLanguage?'e Mover hours':'e Mover 運行時間')
+    button.title=current<0?'':title(current)
+    button.hidden=!waiting||!!leaving
     trip.hidden=!leaving
+    exit.textContent=previousLanguage?'Get off here':'ここで降りる'
     stationLabel(leaving?nearStop:null)
     view.textContent=previousLanguage?(forward?'Follow bus':'Inside the bus'):(forward?'車両を見る':'車内から見る')
     cancel.textContent=previousLanguage?'Cancel':'乗車を取り消す'
   }
   const place=s=>{
-    const index=s?.mode==='walk'?codes.indexOf(s.code):-1
-    current=index;source=s
+    clearLook();leaving=alighting=null
+    trip.hidden=button.hidden=true;exit.remove()
     if(panel.open)panel.close()
     if(mesh)mesh.visible=false
-    button.hidden=index<0
-    clearLook();leaving=null;trip.hidden=true
-    if(index<0)return
-    if(!mesh){mesh=vehicle(world.light);world.scene.add(mesh)}
-    mesh.userData.cabin?.notice?.()
-    time=arriving?0:5
-    if(!arriving)arrivedDistance=0
-    if(!arriving)destination(departures(hour(),index)[0]?.direction,hour())
-    if(arriving){mesh.visible=true;drive(atBay(index,arrivedDistance,1))}
-    caption()
+    current=-1
+    if(!arriving)layover=null
+    if(s?.mode==='walk')park(0)
+  }
+  function park(dt){
+    const i=nearby(),changed=i!==current
+    if(changed){
+      current=i
+      if(panel.open)panel.close()
+      if(!arriving){time=5;arrivedDistance=0;layover=null}
+      else time=0
+    }
+    if(i<0){
+      if(changed){button.hidden=true;if(mesh)mesh.visible=false}
+      return
+    }
+    const h=hour(),run=serving(i,h)?(h<11.5?1:2):0
+    const show=atPlatform(i,nav.focus.base)
+    if(changed||run!==service||show!==waiting||previousLanguage!==en()){
+      if(run&&!mesh){mesh=vehicle(world.light);world.scene.add(mesh)}
+      if(mesh){
+        mesh.visible=!!run
+        if(changed)mesh.userData.cabin?.notice?.()
+        if(run&&!arriving&&(changed||run!==service))destination(departures(h,i)[0].direction,h)
+      }
+      waiting=show;service=run;caption()
+      if(panel.open){
+        if(!ready(i))panel.close()
+        else open()
+      }
+    }
+    if(!run)return
+    if(!panel.open)time+=dt
+    if(layover){
+      if(!panel.open)layover.elapsed+=dt
+      if(layover.elapsed<layover.part.seconds){drive(layover.part.at(layover.elapsed));return}
+      layover=null;time=5
+    }
+    drive(atBay(i,arrivedDistance,easeDoor((4.5-time)/closing)))
   }
   function open(){
-    if(current<0||leaving)return
+    const from=current
+    if(!ready(from))return
     nav.stop()
     const lang=en(),h=hour(),runs=departures(h,current)
     const close=document.getElementById('notes').querySelector('form').cloneNode(true)
@@ -488,9 +571,11 @@ export function stopService({world,chart,nav,go,hour}){
     if(!closeButton.querySelector('svg')){closeButton.textContent='×';closeButton.style.fontSize='24px'}
     const name=document.createElement('h2'),intro=document.createElement('p')
     name.id='moverTitle';name.style.paddingRight='24px';name.textContent='e Mover · '+title(current)
-    intro.textContent=!runs.length?(lang?'The 2025 manual service ran from 9:00 to about 21:15. Change the time to board.':'会期中の手動便は9時から21時15分頃まで。時間を変えると乗車できます。'):
+    intro.textContent=!runs.length?(current>=4?
+      (lang?'Stops ⑤ and ⑥ were served from 11:30 to about 21:15. Change the time to board.':'⑤・⑥の運行は11時30分から21時15分頃までです。「時刻と天気」で時刻を変えると乗車できます。'):
+      (lang?'The 2025 manual service ran from 9:00 to about 21:15. Change the time to board.':'会期中の手動便は9時から21時15分頃まで。「時刻と天気」で時刻を変えると乗車できます。')):
       (h<11.5?(lang?'From July 1, only stops ①–④ were served before 11:30. ':'7月1日以降の11時30分までは①〜④の区間運行。'):'')+
-      (lang?'Choose where to get off. Ride inside the bus from departure to arrival, including intermediate stops. Drag to look around. Timings and turns are approximate.':'降りる停留所を選ぶと、途中の停車を含めて車内から全区間に乗れます。画面をドラッグすると車内を見回せます。走行時間・停車時間と曲がり方には推定を含みます。')
+      (lang?'Choose your stop to ride inside the bus. Drag to look around. At intermediate stops, select “Get off here” when the front door opens. Timings and turns are approximate.':'行き先を選ぶと車内に移ります。ドラッグで見回せます。途中の停留所で前扉が開いたら「ここで降りる」を選べます。走行時間・停車時間と曲がり方には推定を含みます。')
     panel.replaceChildren(close,name,intro)
     for(const dir of [0,1]){
       const destinations=runs.filter(r=>r.direction===dir)
@@ -510,16 +595,21 @@ export function stopService({world,chart,nav,go,hour}){
         }
         b.style.cssText='display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:.58em .9em;margin:.42em 0;width:100%;height:auto;line-height:1.4;border-radius:9px;background:#123d58;color:white'
         b.onclick=()=>{
-          if(!departures(hour(),current).some(r=>r.to===route.to&&r.direction===dir)){open();return}
+          if(!panel.open||b.parentNode!==panel||!ready(from))return
+          if(!mesh?.visible||!departures(hour(),current).some(r=>r.to===route.to&&r.direction===dir)){open();return}
           panel.close()
           const parts=journey(current,route,hour())
           destination(dir,hour())
           const remaining=easeDoor((4.5-time)/closing)
-          if(remaining>0){
+          if(layover){
+            const {part,elapsed}=layover
+            parts[0]={seconds:part.seconds-elapsed,at:t=>part.at(t+elapsed)}
+            layover=null
+          }else if(remaining>0){
             const i=current,s=arrivedDistance
             parts.unshift({seconds:closing,at:t=>atBay(i,s,remaining*easeDoor(1-t/closing))})
           }
-          leaving={...route,parts,after:current};time=0;stationLabel(null)
+          source=nav.spot;leaving={...route,parts,after:current};time=0;stationLabel(null)
           updateNotice(current)
           forward=!!mesh?.userData.cabin?.eye
           clearLook();caption();seat.selectedIndex=0
@@ -533,8 +623,9 @@ export function stopService({world,chart,nav,go,hour}){
     if(!panel.open)panel.showModal()
   }
   button.onclick=open
-  function finishTrip(){
-    const dest=stops[leaving.to]
+  function finishTrip(p){
+    const dest=stops[p.station]
+    arrivedDistance=p.s
     arriving=true
     try{go(dest)}finally{arriving=false}
   }
@@ -597,29 +688,25 @@ export function stopService({world,chart,nav,go,hour}){
     world.aim(eye,local([lead,1.38+(.08*low-.1*west)*stop,0]),fov,0)
   }
   function tick(dt){
-    if(current<0)return
-    const eye=nav.focus.base
-    if(nav.spot!==source||nav.moved&&Math.hypot(eye.x-source.p[0],eye.z-source.p[2])>15){place(null);return}
-    if(!mesh)return
+    if(!leaving){park(dt);return}
+    if(nav.spot!==source||!onFoot()){place(null);return}
     if(previousLanguage!==en())caption()
-    mesh.visible=!!leaving||serving(current,hour())
-    if(!mesh.visible)return
-    if(!panel.open)time+=dt
-    if(!leaving){
-      // 降車して歩行に戻った後に閉扉する。停車中に車体の向きを変えない。
-      drive(atBay(current,arrivedDistance,easeDoor((4.5-time)/closing)))
-      return
-    }
+    time+=dt
     let elapsed=time
     for(const part of leaving.parts){
       if(elapsed>=part.seconds){elapsed-=part.seconds;continue}
       const p=part.at(elapsed)
+      const canExit=p.station!=null&&leaving.via.includes(p.station)&&p.front===1
+      if(canExit!==!!alighting){
+        if(canExit)trip.append(exit)
+        else exit.remove()
+      }
+      alighting=canExit?{part,elapsed}:null
       drive(p);stationLabel(p.station);rideCamera(p)
       return
     }
     const last=leaving.parts.at(-1),p=last.at(last.seconds)
-    drive(p);arrivedDistance=p.s
-    finishTrip()
+    drive(p);finishTrip(p)
   }
   return {place,tick,frame,get riding(){return !!leaving}}
 }

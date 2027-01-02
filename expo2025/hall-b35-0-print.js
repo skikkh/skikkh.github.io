@@ -14,12 +14,11 @@ const line=(c,p,k,w)=>{c.strokeStyle=k;c.lineWidth=w;c.lineJoin=c.lineCap='round
 const curve=(c,p,k,w)=>{c.strokeStyle=k;c.lineWidth=w;c.lineJoin=c.lineCap='round';c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length-2;i+=2)c.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+2])/2,(p[i+1]+p[i+3])/2);c.lineTo(p.at(-2),p.at(-1));c.stroke()}
 const noise=n=>{let s=n;return ()=>(s=(s*16807)%2147483647)/2147483647}
 // 判読できない行。字数と行間だけを残す。
-const unread=(c,x,y,w,n,gap,k,h=3)=>{const r=noise(97+n+Math.round(x*3+y));for(let i=0;i<n;i++){let a=x;const end=x+w*(i===n-1?.62:1);while(a<end-4){const l=3+r()*8;rect(c,a,y+i*gap,Math.min(l,end-a),h,k);a+=l+2}}}
+const unread=(c,x,y,w,n,gap,k,h=3)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
 export function sign(c,ch,x,y,s,k){
- c.save();c.translate(x,y);c.scale(s/100,s/100);c.fillStyle=k;c.beginPath()
- for(const p of glyph[ch]){for(let i=0;i<p.length;i+=2)c[i?'lineTo':'moveTo'](p[i],p[i+1]);c.closePath()}
- c.fill('evenodd');c.restore()
+ c.save();c.translate(x,y);c.scale(s/100,s/100);c.fillStyle=k;c.inkShapes=1;c.beginPath();trace(c,ch);c.fill('evenodd');c.inkShapes=0;c.restore()
 }
+function trace(c,ch){for(const p of glyph[ch]){for(let i=0;i<p.length;i+=2)c[i?'lineTo':'moveTo'](p[i],p[i+1]);c.closePath()}}
 export const noren=(c,w,h)=>{
  rect(c,0,0,w,h,'#e9e1d9')
  for(const x of [w*.336,w*.668])rect(c,x-1,h*.05,2,h,'#b9aea4')
@@ -31,7 +30,7 @@ export const cube=(c,w,h)=>{
  c.clearRect(0,0,w,h);const W=w/2,q=h/4,ink='#33302b',e=.955
  const side=(o,a,b,ch)=>{
   c.save();c.transform(a[0],a[1],b[0],b[1],o[0],o[1])
-  c.fillStyle=ink;c.beginPath();c.rect(-e/2,-e/2,e,e);c.fill();c.globalCompositeOperation='destination-out';sign(c,ch,0,0,.80,'#000');c.restore()
+  c.fillStyle=ink;c.inkShapes=1;c.beginPath();c.rect(-e/2,-e/2,e,e);c.scale(.008,.008);trace(c,ch);c.fill('evenodd');c.inkShapes=0;c.restore()
  }
  side([W,q],[W,q],[-W,q],'ま');side([W/2,q*2.5],[W,q],[0,q*2],'き');side([W*1.5,q*2.5],[W,-q],[0,q*2],'ね')
 }
@@ -110,7 +109,7 @@ export const lamps={
  garden:(c,w,h)=>{disc(c,w/2,h/2,w/2,'#e6dcb0');disc(c,w*.5,h*.72,w*.4,'#cfd1a0',h*.08);castle(c,w*.62,h*.52,w*.36,'#f1e7cc','#9c9a74');for(let i=0;i<8;i++)disc(c,w*(.2+.09*i),h*(.56+.03*(i%3)),w*.08,'#97a36d',h*.045)},
  list:(c,w,h)=>{rect(c,0,0,w,h,'#f3ede1');lunch(c,w*.26,h*.04,w*.32,h*.24,8);disc(c,w*.76,h*.15,w*.16,'#a9743c',h*.11);bowl(c,w*.76,h*.14,w*.115,1,4);lunch(c,w*.12,h*.38,w*.4,h*.24,10);lunch(c,w*.66,h*.4,w*.26,h*.17,3);lunch(c,w*.54,h*.76,w*.4,h*.2,6);rect(c,0,h*.77,w*.52,h*.23,'#5fae4d');disc(c,w*.13,h*.87,w*.075,'#e9f5e2')
   for(const [n,x,y,p] of [[5,.05,.24,'2,700円'],[6,.58,.22,'1,188円'],[7,.05,.63,'1,620円'],[8,.6,.58,'993円'],[9,.24,.82,'2,322円']]){no(c,n,w*x,h*y,h*.026,'#1e1a18');price(c,p,w*(x+.05),h*(y+.075),h*.058)}
-  text(c,'牛焼肉わっぱ弁当',w*.64,h*.235,h*.042,'#1e1a18',{align:'left',w:w*.34});text(c,'アニバーサリー幕の内',w*.1,h*.64,h*.042,'#1e1a18',{align:'left',w:w*.42})}
+  text(c,'牛焼肉わっぱ弁当',w*.64,h*.235,h*.042,'#1e1a18',{align:'left',w:w*.34});text(c,'アニバーサリー幕の内',w*.1,h*.64,h*.042,'#1e1a18',{align:'left',w:w*.42});text(c,'関西まるごと うまいもんめぐり',w*.1,h*.255,h*.042,'#1e1a18',{align:'left',w:w*.44});text(c,'おにぎり手箱 小富士',w*.65,h*.595,h*.042,'#1e1a18',{align:'left',w:w*.33});text(c,'竹籠ベジタリアン弁当 竹あかり',w*.28,h*.833,h*.036,'#1e1a18',{align:'left',w:w*.24})}
 }
 lamps.night=(c,w,h)=>{rect(c,0,0,w,h,'#1b1a20');castle(c,w*.66,h*.62,w*.5,'#4b4a50','#77757a');for(let i=0;i<12;i++)disc(c,w*(.1+.08*i),h*(.8+.04*(i%3)),w*.09,'#33323a',h*.05)}
 // 内壁の縦長の表示板。料理の並びと館名。読めない品名・価格は行だけ。

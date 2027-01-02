@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js'
+import {court} from './yumeshima.js'
 
 // 中央線だけの後処理。描画先は従来と同じ1画素8バイト（色と奥行き）で、暗部の階調を保つため色は sRGB で持つ。
 // 接触部の陰り、灯具のまわりのにじみ、斜めの縁の段差の3つを1回の合成で仕上げる。
@@ -30,6 +31,8 @@ const join=`varying vec2 xy;
  uniform sampler2D photo,depthImage,near,wide;
  uniform vec2 pixel,range;
  uniform float edge;
+ // 会場と改札階の共有面。改札側から見返すときも同じ開口を使う。
+ uniform vec4 entranceX,entranceY,entranceZ;
  float metres(vec2 uv){
    float z=texture2D(depthImage,uv).x;
    return range.x*range.y/(range.y-z*(range.y-range.x));
@@ -54,6 +57,21 @@ const join=`varying vec2 xy;
  }
  void main(){
    float center=metres(xy),shade=0.,room=0.;
+   if(entranceX.w!=0.){
+     vec3 ray=vec3(xy*2.-1.,1.);
+     float dz=dot(entranceZ.xyz,ray);
+     float toWall=${court.wall}-entranceZ.w;
+     bool outside=toWall>0.;
+     if(outside&&dz<=.000001)discard;
+     if(outside||dz<-.000001){
+       float t=toWall/dz;
+       float x=entranceX.w+t*dot(entranceX.xyz,ray);
+       float y=entranceY.w+t*dot(entranceY.xyz,ray);
+       bool opening=x>=${court.from.toFixed(2)}&&x<=${court.to.toFixed(2)}&&y>=5.76&&y<=${(5.76+court.head).toFixed(2)};
+       if(outside&&(!opening||center>=range.y-.01||center+.015<t))discard;
+       if(!outside&&opening&&center+.015>=t)discard;
+     }
+   }
    vec3 c=smoothEdge();
    if(center<60.){
      float fine=clamp(.030/(pixel.y*max(center,.25)),2.2,24.),broad=clamp(.150/(pixel.y*max(center,.25)),6.,96.);
@@ -96,7 +114,9 @@ export function interiorLight(samples=0){
    mats={
      pick:new T.ShaderMaterial({...opts,uniforms:{photo:{value:buffer.texture},pixel:vec()},fragmentShader:pick}),
      blur:new T.ShaderMaterial({...opts,uniforms:{photo:{value:null},pixel:vec()},fragmentShader:blur}),
-     join:new T.ShaderMaterial({...opts,fragmentShader:join,uniforms:{edge:{value:1},photo:{value:buffer.texture},
+     join:new T.ShaderMaterial({...opts,fragmentShader:join,uniforms:{
+       entranceX:{value:new T.Vector4()},entranceY:{value:new T.Vector4()},entranceZ:{value:new T.Vector4()},
+       edge:{value:1},photo:{value:buffer.texture},
        depthImage:{value:buffer.depthTexture},near:{value:glow[0].texture},wide:{value:glow[1].texture},pixel:vec(),range:vec()}})
    }
    quad=new T.Mesh(new T.PlaneGeometry(2,2),mats.join);quad.frustumCulled=false
@@ -115,9 +135,11 @@ export function interiorLight(samples=0){
    soften(a,a,c,.55);soften(a,b,c,2.3)
    u.photo.value=null
  }
- function draw(renderer,scene,camera){
+ function draw(renderer,scene,camera,joined=false,overlay=false){
    if(!renderer.isWebGLRenderer||!renderer.getDrawingBufferSize)return renderer.render(scene,camera)
-   renderer.getDrawingBufferSize(size)
+   const target=joined&&renderer.getRenderTarget()
+   if(target)size.set(target.width,target.height)
+   else renderer.getDrawingBufferSize(size)
    const w=Math.max(1,size.x),h=Math.max(1,size.y)
    if(!buffer)init(w,h)
    if(w!==buffer.width||h!==buffer.height){
@@ -135,7 +157,18 @@ export function interiorLight(samples=0){
      bleed(renderer)
    }finally{renderer.setRenderTarget(previous)}
    quad.material=mats.join
-   renderer.render(quad,plane)
+   const u=mats.join.uniforms,m=camera.matrixWorld.elements,p=camera.projectionMatrix.elements
+   if(joined){
+     u.entranceX.value.set(m[0]/p[0],m[4]/p[5],-m[8],m[12])
+     u.entranceY.value.set(m[1]/p[0],m[5]/p[5],-m[9],m[13])
+     u.entranceZ.value.set(m[2]/p[0],m[6]/p[5],-m[10],m[14])
+   }else u.entranceX.value.set(0,0,0,0)
+   // 通常は同じ描画先の会場を保持。展開は透明な駅用描画先を毎回消してから重ねる。
+   const clear=renderer.autoClear
+   try{
+     if(joined&&!overlay)renderer.autoClear=false
+     renderer.render(quad,plane)
+   }finally{renderer.autoClear=clear}
  }
  // 初回の描画で止まらないよう、描画先を合わせてからプログラムだけ先に用意する。
  async function warm(renderer,scene,camera){

@@ -13,7 +13,7 @@ const turned=(o,a)=>{const c=Math.cos(a),s=Math.sin(a);return (l,m)=>[o[0]+l*c-m
 const card=(k,p,name,kind=Q.print,zone=z,c=[1,1,1])=>{const r=region(name);k.poly(p,c,kind,zone,[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]])}
 const wood=(k,o,d,g,c=timber,turn=0,zone=z)=>k.box(o,d,c,Q.wood,zone,turn,g)
 // 天板。PC では縁を面取りし、携帯では箱のまま。
-const top=(k,o,d,g,c=timber,mobile=false,kind=Q.wood)=>mobile?k.box(o,d,c,kind,z,0,g):k.board(o,d,c,kind,z,0,g)
+const top=(k,o,d,g,c=timber,mobile=false,kind=Q.wood,shade=1)=>mobile?k.box(o,d,c,kind,z,0,g):k.board(o,d,c,kind,z,0,g,.005,shade)
 const disk=(k,[s,y,v],r,c,kind=Q.matte,n=14,a=0,zone=z)=>{const o=[];for(let j=0;j<n;j++){const t=j/n*Math.PI*2;o.push([s+r*Math.cos(t),y,v+r*Math.sin(t)])}k.poly(o,c,kind,zone,o.map(()=>[a,0]))}
 const pot=(k,[s,v],y,r,h,c=steel,zone=z)=>{k.lathe([s,v],[[r*.96,H(y)],[r,H(y+.01)],[r,H(y+h)],[r*1.05,H(y+h+.006)],[r*.95,H(y+h+.008)],[r*.94,H(y+h*.8)]],c,Q.steel,zone,18)}
 
@@ -85,7 +85,7 @@ function order(k,mobile){
  const {s0,s1,v0,v1,h}=P.counter,L=v1-v0,r=region('line'),flip=t=>L-t
  const cv=63.045,t=flip(cv-v0),c=[t,H(.575)]
  k.slats([s1-.018,v1],[s1-.018,v0],H(.10),H(h-.035),{pitch:.0405,width:.021,depth:.018,tones:bright,seed:5,back:[.20,.085,.05],sides:!mobile,marks:[{faces:badge(c,.155),color:[1.0,.20,.15]}],decal:{x0:t-.27,x1:t+.27,y0:H(.335),y1:H(.395),uv:[r[0],r[1],r[2],r[3]]}})
- k.box([(s0+s1)/2-.03,H(.05),(v0+v1)/2],[s1-s0-.08,.10,L-.04],[.30,.24,.19],Q.matte,z);top(k,[(s0+s1)/2,H(h-.0175),(v0+v1)/2],[s1-s0+.03,.035,L+.03],G.v,timber,mobile)
+ k.box([(s0+s1)/2-.03,H(.05),(v0+v1)/2],[s1-s0-.08,.10,L-.04],[.30,.24,.19],Q.matte,z);top(k,[(s0+s1)/2,H(h-.0175),(v0+v1)/2],[s1-s0+.03,.035,L+.03],G.v,timber,mobile,Q.wood,.91)
  wood(k,[(s0+s1)/2-.01,H(.54),v1-.012],[s1-s0-.02,.87,.024],G.y,[.90,.77,.55]);wood(k,[(s0+s1)/2-.01,H(.54),v0+.012],[s1-s0-.02,.87,.024],G.y,[.90,.77,.55])
  // 台の上。銀の機械、鍋、紙コップの束、紙の箱、筒と小瓶
  const y=h;k.box([273.36,H(y+.14),62.90],[.42,.28,.60],steel,Q.steel,z,0,1);k.lathe([273.585,62.98],[[0,H(y+.14)],[.05,H(y+.14)]],black,Q.metal,z,12);{const o=[];for(let j=0;j<14;j++){const a=j/14*6.2832;o.push([273.576,H(y+.155+.062*Math.sin(a)),63.02+.062*Math.cos(a)])}k.poly(o,black,Q.metal,z);k.rod([273.57,H(y+.155),63.02],[273.63,H(y+.155),63.02],.05,black,Q.metal,z,12)}
@@ -122,10 +122,11 @@ function goods(k,mobile){
   const mid=L/2-.575
   for(const l of [-(L-post)/2,mid-post/2-.001,mid+post/2+.001,(L-post)/2])for(const m of [-1,1])b(l,e.h/2,m*(W-post)/2,[post,e.h,post],[.73,.69,.62])
   // 棚板は金網。縁は明るい細い棒と、それに付く少し暗い帯。天板は棒が上、中の段は棒が下に写る。[高さ, 棚板と棒の色, 帯の高さのずれ, 帯の太さ, 帯の色]
-  const glow=[1.24,1.30,1.50]
+  // 外枠の内面まで金網を延ばす。格子の間隔は実寸のまま。
+  const glow=[1.24,1.30,1.50],rail=.012,inset=(post+rail)/2
   for(const [y,c,o,t,d] of [[e.h-.009,glow,-.014,.016,[.45,.42,.40]],[.616,[1.75,1.80,1.95],.025,.036,[.78,.78,.77]],[.026,[1.75,1.62,1.40]]]){
-   for(const [o1,t1,c1] of o?[[0,.012,c],[o,t,d]]:[[0,.012,c]]){for(const m of [-1,1])b(0,y+o1,m*(W-post)/2,[L-post,t1,.012],c1);for(const l of [-(L-post)/2,mid,(L-post)/2])b(l,y+o1,0,[.012,t1,W-post],c1)}
-   const h=y+(o>0?o:.004),q=(l,m)=>{const p=at(l,m);return [p[0],H(h),p[1]]},a=L/2-.02,w=W/2-.02;k.poly([q(-a,-w),q(a,-w),q(a,w),q(-a,w)],y<.1?[1.6,1.42,1.18]:y<1?[1.05,1.02,.95]:glow,Q.wire,z,[[0,0],[2*a,0],[2*a,2*w],[0,2*w]].map(p=>[p[0]+4,p[1]]))}
+   for(const [o1,t1,c1] of o?[[0,.012,c],[o,t,d]]:[[0,.012,c]]){for(const m of [-1,1])b(0,y+o1,m*(W-post)/2,[L-post,t1,rail],c1);for(const l of [-(L-post)/2,mid,(L-post)/2])b(l,y+o1,0,[rail,t1,W-post],c1)}
+   const h=y+(o>0?o:.004),q=(l,m)=>{const p=at(l,m);return [p[0],H(h),p[1]]},a=L/2-inset,w=W/2-inset;k.poly([q(-a,-w),q(a,-w),q(a,w),q(-a,w)],y<.1?[1.6,1.42,1.18]:y<1?[1.05,1.02,.95]:glow,Q.wire,z,[[0,0],[2*a,0],[2*a,2*w],[0,2*w]].map(p=>[p[0]+4,p[1]]))}
   // 通路側の側面へ、棚板の縁から縦に回る細かい白い金網。枠は四周の細い棒
   const mesh=(a,c,y0,y1)=>{const m=W/2+.004,q=(l,y,o=0)=>{const p=at(l,m-o);return [p[0],H(y),p[1]]};for(const o of [0,.009])k.poly([q(c,y0,o),q(a,y0,o),q(a,y1,o),q(c,y1,o)],[2.60,2.35,2.02],Q.wire,z,[[0,y0],[a-c,y0],[a-c,y1],[0,y1]].map(p=>[p[0]+o,p[1]+2+o]))
    for(const l of [a,c])b(l,(y0+y1)/2,m,[.010,y1-y0,.010]);for(const y of [y0,y1])b((a+c)/2,y,m,[Math.abs(a-c),.010,.010])}

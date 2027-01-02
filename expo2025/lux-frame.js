@@ -140,6 +140,45 @@ export function luxRoof(ring,light){
  }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',p);geo.setAttribute('uv',g.attributes.uv);geo.setIndex(idx)
+ // 頂部の覆いは、骨8本と中央の柱が透けて見える。協会の360度実写 628・RU-out19、リングの上の動画 vpPcCDuBP5g の145秒、来場者の写真（2025年8月31日）。
+ const capped=tri.length===crowns.length*144
+ if(capped){
+  const cone=f=>{const q=[a[f],a[f+1],a[f+2]];return crowns.some(([x,z,h])=>q.every(i=>Math.hypot(p.getX(i)-x,p.getZ(i)-z)<.62)&&q.some(i=>p.getY(i)>h+.03))}
+  for(let f=26219*3;f<=37902*3;f+=3)if(cone(f))removed.push(f)
+  const kept=[];for(let f=0;f<idx.length;f+=3){const q=idx.slice(f,f+3);if(!crowns.some(([x,z,h])=>q.every(i=>Math.hypot(p.getX(i)-x,p.getZ(i)-z)<.62)&&q.some(i=>p.getY(i)>h+.03)))kept.push(...q)}
+  idx.length=0;for(const i of kept)idx.push(i)
+  geo.setIndex(idx)
+  // 円い管。l から r まで、太さは端ごとの半径。
+  const pipe=(l,r,s,e,n)=>{
+   const d=new T.Vector3(...r).sub(new T.Vector3(...l)).normalize(),u=new T.Vector3(d.y,-d.x,.013).cross(d).normalize(),v=d.clone().cross(u),at=bands.length/3
+   for(let i=0;i<n;i++)for(const [c,w]of[[l,s],[r,e]]){const t=i/n*Math.PI*2;bands.push(...c.map((o,k)=>o+w*(Math.cos(t)*u.getComponent(k)+Math.sin(t)*v.getComponent(k))))}
+   for(let i=0;i<n;i++){const j=at+i*2,k=at+(i+1)%n*2;tri.push(j,k,j+1,j+1,k,k+1)}
+  }
+  for(const [x,z,h]of crowns){
+   for(let i=0;i<8;i++){const t=(i+.5)/8*Math.PI*2;pipe([x+.53*Math.cos(t),h+.05,z+.53*Math.sin(t)],[x+.07*Math.cos(t),h+.82,z+.07*Math.sin(t)],.024,.02,4)}
+   pipe([x,h-.35,z],[x,h+.86,z],.07,.07,8);pipe([x,h+.79,z],[x,h+.88,z],.10,.085,8)
+  }
+  // 膜の縁を支える斜めの柱。元は平たい角材で、膜の材質のまま黒く見えた。円い灰色の鋼管にする（628、来場者の写真 2025年8月31日）。
+  const props=[[[209.74,5.31,-201.77],[210.43,6.75,-202.91]],[[204.66,5.31,-204.87],[205.26,6.7,-205.95]],[[188.06,6.2,-197.38],[186.7,7.83,-198.2]],
+   [[200.6,6.23,-173.6],[202.11,7.77,-172.74]],[[181.29,6.2,-185.6],[179.75,9.07,-186.5]],[[186.8,6.23,-169.58],[184.9,9.38,-166.3]],
+   [[184.37,7.11,-169.97],[182.79,9.4,-167.37]],[[175.49,7.05,-177.27],[174.61,9.25,-175.82]],[[176.3,7.11,-174.74],[174.62,9.25,-175.82]],
+   [[196.98,6.14,-166.2],[195.8,8.4,-164.34]],[[193.93,6.23,-165.4],[195.77,8.48,-164.35]]].map(q=>q.map(v=>new T.Vector3(...v)))
+  const near=props.map(q=>new T.Line3(...q)),foot=new T.Vector3()
+  const strut=f=>{const v=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(p,a[f+k]));return Math.max(v[0].distanceTo(v[1]),v[1].distanceTo(v[2]),v[2].distanceTo(v[0]))>1&&near.some(l=>v.every(q=>l.closestPointToPoint(q,true,foot).distanceTo(q)<.13))}
+  const bars=new Set();for(let f=0;f<a.length;f+=3)if(strut(f)){bars.add(a[f]+','+a[f+1]+','+a[f+2]);removed.push(f)}
+  const rest=[];for(let f=0;f<idx.length;f+=3)if(!bars.has(idx[f]+','+idx[f+1]+','+idx[f+2]))rest.push(idx[f],idx[f+1],idx[f+2])
+  idx.length=0;for(const i of rest)idx.push(i)
+  geo.setIndex(idx)
+  const white=[bands.splice(0),tri.splice(0)]
+  for(const [l,r]of props){const d=r.clone().sub(l).normalize(),e=r.clone().addScaledVector(d,.1);pipe(l.toArray(),r.toArray(),.062,.066,10);pipe(r.clone().addScaledVector(d,-.14).toArray(),e.toArray(),.085,.05,10)}
+  // 正面の二本だけは、頭から地面へ下りる細い丸鋼と、壁の上端の中ほどへ渡す控えが二つの資料に写る。ほかの柱の控えは未確認で足さない。
+  for(const [i,x,z]of[[0,207.35,-203.23],[1,207.05,-203.41]]){const h=props[i][1];pipe([h.x,0,h.z],h.toArray(),.02,.02,6);pipe(h.toArray(),[x,5.36,z],.026,.026,6)}
+  const steel=new T.BufferGeometry()
+  steel.setAttribute('position',new T.Float32BufferAttribute(bands.splice(0),3));steel.setIndex(tri.splice(0));steel.computeVertexNormals()
+  const poles=new T.Mesh(steel,light.material(10,null,[.80,.83,.84]))
+  poles.name='C02 屋根膜の縁の柱';poles.userData.group=101;props.mesh=poles
+  bands.push(...white[0]);tri.push(...white[1]);ring.push(poles)
+ }
  const weight=new Uint8Array(p.count)
  for(const i of new Set(idx)){
   for(const [x,z,h] of crowns){
@@ -148,13 +187,24 @@ export function luxRoof(ring,light){
   }
  }
  geo.setAttribute('crownWash',new T.Uint8BufferAttribute(weight,1,true))
+ // 膜は張った布で、面の角が立たない。同じ位置の頂点の向きを、まわりの面の広さで平均する（膜の面は全部 |y|>.35 なので上向きにそろう）。
+ const lean=new Float32Array(p.count*3),spot=new Map(),name=i=>`${Math.round(p.getX(i)*500)},${Math.round(p.getY(i)*500)},${Math.round(p.getZ(i)*500)}`
+ for(let f=0;f<idx.length;f+=3){
+  const [l,r,t]=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(p,idx[f+k])),n=r.sub(l).cross(t.sub(l));if(n.y<0)n.negate()
+  for(let k=0;k<3;k++){const q=name(idx[f+k]);if(!spot.has(q))spot.set(q,new T.Vector3());spot.get(q).add(n)}
+ }
+ for(const i of new Set(idx)){const n=spot.get(name(i)).normalize();lean[i*3]=n.x;lean[i*3+1]=n.y;lean[i*3+2]=n.z}
+ geo.setAttribute('lean',new T.BufferAttribute(lean,3))
  const mat=light.material(0,src.material.uniforms.tex.value)
- mat.vertexShader='attribute float crownWash; varying float vCrown;\n'+mat.vertexShader.replace('U=uv;', 'U=uv; vCrown=crownWash;')
- mat.fragmentShader='varying float vCrown;\n'+mat.fragmentShader
+ mat.vertexShader='attribute float crownWash; varying float vCrown; attribute vec3 lean; varying vec3 vLean;\n'+mat.vertexShader.replace('U=uv;', 'U=uv; vCrown=crownWash; vLean=lean;')
+ mat.fragmentShader='varying float vCrown; varying vec3 vLean;\n'+mat.fragmentShader
+ const facing='  vec3 view=normalize(cameraPosition-P);'
+ if(mat.fragmentShader.split(facing).length!==2)console.error('E23 向きの行が見つからない')
+ mat.fragmentShader=mat.fragmentShader.replace(facing,()=>'  {vec3 leanL=normalize(vLean);leanL*=sign(dot(leanL,n));if(dot(leanL,n)>.6)n=leanL;}\n'+facing)
  const marker='gl_FragColor=vec4(clamp(haze(result,P)'
  if(!mat.fragmentShader.includes(marker))return
  mat.fragmentShader=mat.fragmentShader.replace(marker,`
-  vec3 tilt=normalize(cross(dFdx(P),dFdy(P)));
+  vec3 tilt=n;
   float spread=.57+.29*abs(tilt.y)+.12*smoothstep(7.,11.6,P.y);
   vec2 luxP=P.xz-vec2(192.891,-201.804);
   vec2 luxUV=vec2(dot(luxP,vec2(.86015,.51004)),dot(luxP,vec2(-.51004,.86015)));
@@ -166,6 +216,17 @@ export function luxRoof(ring,light){
   vec3 tint=mix(upper,lower,below);
   result=mix(result,tint*spread+result*.21,max(night,smoothstep(.15,.8,after)));
   result+=vec3(.29,.294,.47)*vCrown*vCrown*max(night,smoothstep(.15,.8,after));
+  // 膜の裏の縫い目。頂部から縁へ放射に走る（628、来場者の写真 2025年8月31日）。
+  {
+   // 昼の膜は白い布。頂部と縁に残る水色の偏りを取る（同じ2種類の資料）。
+   result=mix(result,vec3(dot(result,vec3(.3,.59,.11))),.85*(1.-max(night,smoothstep(.15,.8,after))));
+   vec2 crownAt[11]=vec2[11](${crowns.map(([x,z])=>`vec2(${x.toFixed(3)},${z.toFixed(3)})`).join(',')});
+   vec2 toCrown=P.xz-crownAt[0];
+   for(int i=1;i<11;i++){vec2 d=P.xz-crownAt[i];if(dot(d,d)<dot(toCrown,toCrown))toCrown=d;}
+   float reach=length(toCrown),spoke=abs(fract(atan(toCrown.y,toCrown.x)*3.1831)-.5)*reach*.31416;
+   float seamWide=length(fwidth(P.xz));
+   result*=1.-.24*below*(1.-smoothstep(.012,.012+max(seamWide,.01),spoke))*min(1.,.03/max(seamWide,.001))*smoothstep(.75,1.1,reach);
+  }
   `+marker)
  const m=new T.Mesh(geo,mat);m.name='C02 屋根膜'
  for(const j of removed)a[j+1]=a[j+2]=a[j]
@@ -173,7 +234,7 @@ export function luxRoof(ring,light){
   const frame=new T.BufferGeometry()
   frame.setAttribute('position',new T.Float32BufferAttribute(bands,3));frame.setIndex(tri)
   frame.computeVertexNormals()
-  const edge=new T.Mesh(frame,light.material(10,null,[.127,.137,.162]))
+  const edge=new T.Mesh(frame,light.material(10,null,capped?[.95,.97,.99]:[.127,.137,.162]))
   edge.name='C02 屋根膜の頂部の輪';edge.userData.group=101
   m.add(edge)
  }

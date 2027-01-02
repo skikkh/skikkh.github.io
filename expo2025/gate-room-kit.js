@@ -82,10 +82,27 @@ export function finish(out){
     float joint=abs(fract(P.y/.46+.45)-.5)*.46;
     float wear=(1.-smoothstep(.0009,.0035+fwidth(P.y),joint))*(1.-smoothstep(2.,14.,dist));
     float fine=texture2D(grain,facade*6.37).g;
-    base*=clamp(1.052+1.13*(q-.5)+1.42*(speck-.5)+.93*(fine-.5),.52,1.68)+.186*wear;
+    if(P.x>390.&&P.z<60.){
+      // 東ゲートの付属棟。実写132-0・132-4・159-2・160-3は、横へ流れる石目の濃い灰色の板。縦の合わせ目は約3mごとで、ごく薄い。
+      // 明るさは、同じ写真の舗装に対する比（約0.47）で決めた。窓枠など明るい部材には掛けない。
+      float lum=dot(base,vec3(.3333)),stone=1.-smoothstep(.44,.5,lum);
+      // 面の向き n は画素ごとにわずかに揺れ、会場の座標（約480m）を掛けると横の位置が0.5m近く跳んで、石目が縦の筋に見えていた。棟の軸（この一帯の4棟で共通）で測る。
+      facade.x=abs(dot(n.xz,vec2(-.631353,.775496)))>.7071?dot(P.xz,vec2(.775496,.631353)):dot(P.xz,vec2(-.631353,.775496));
+      // 132番の拡大では、淡いむらの上に、長さ約0.1〜0.4m、高さ約2〜5cmの短い筋が横に並ぶ。大きく波打つ柄は無い。離れても平均の明るさを変えない。
+      vec2 warp=facade+vec2(.12,.02)*(noise2(facade*vec2(1.7,3.1))-.5);
+      float flow=noise2(warp*vec2(1.1,2.1))-.5,vein=(noise2(warp*vec2(4.6,27.))-.5)*(1.-smoothstep(.014,.045,fwidth(P.y))),chip=(noise2(warp*vec2(17.,66.))-.5)*(1.-smoothstep(.005,.018,fwidth(P.y)));
+      float seam=abs(fract(facade.x/3.03)-.5)*3.03,seamW=max(fwidth(facade.x),.0015);
+      vec3 rock=vec3(1.,.985,1.01)*(.36+.4*(lum-.36))*.78*clamp(1.30+.17*flow+.32*vein+.30*chip,.6,1.5);
+      rock*=1.-.28*smoothstep(1.511-seamW,1.513,seam)*min(1.,.004/seamW);
+      base=mix(base,rock,stone);
+    }else base*=clamp(1.052+1.13*(q-.5)+1.42*(speck-.5)+.93*(fine-.5),.52,1.68)+.186*wear;
     base*=.86+.14*smoothstep(0.,.156,abs(P.y));
     base*=.79+.21*smoothstep(.0,.545,abs(P.y-2.58));
     gloss=.083;`)
+  // 東ゲートの付属棟の窓枠と軒の見切りは、塗装した茶灰色と黒の金属。実写132-0・132-4では空を映していない。
+  const steel=out.group.getObjectByName('鋼板')?.material
+  if(steel)steel.fragmentShader=steel.fragmentShader.replace('.17+.55*steelHorizon);',`(P.x>390.&&P.z<60.)?.03+.05*steelHorizon:.17+.55*steelHorizon);
+        if(P.x>390.&&P.z<60.)base*=mix(vec3(.62),vec3(.74,.68,.635),smoothstep(.3,.5,dot(base,vec3(.3333))));`)
   change('窓',`
     vec3 refl=reflect(-view,n);
     float horizon=smoothstep(-.12,.21,refl.y);

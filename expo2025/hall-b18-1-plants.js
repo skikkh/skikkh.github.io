@@ -5,7 +5,7 @@ import {F,place} from './hall-b18-1-plan.js'
 import {K,builder,hex} from './hall-b18-1-kit.js'
 import {R} from './hall-b18-1-print.js'
 
-const FILM=0x1c1c1f,POT=0x202123,GUTTER=0x4c7a5c,POLE=0x54605a,BARK=0x6b5140
+const FILM=0x1c1c1f,POT=0x202123,GUTTER=0x4d5250,POLE=0x352c2a,BARK=0x6b5140
 const noise=seed=>()=>(seed=(seed*48271)%2147483647)/2147483647
 // 三つ葉の株。1株分を小さく作り、置き場所ごとに回して使う。
 function clump(mobile){
@@ -15,14 +15,15 @@ function clump(mobile){
     for(const q of [-1,0,1]){
       const t=a+q*1.05,l=.062+.016*rnd(),w=l*.72,dx=Math.cos(t),dz=Math.sin(t),droop=-.35+.5*lift-Math.abs(q)*.12
       const at=(f,s,h)=>[x+dx*l*f-dz*w*s,y+l*f*droop+h,z+dz*l*f+dx*w*s],c=[.90+.14*rnd(),.94+.12*rnd(),.86]
-      const root=at(0,0,0),tip=at(1.15,0,-.008),left=at(.6,.62,.012),right=at(.6,-.62,.012)
-      b.face(K.leaf,c,[root,left,tip]);b.face(K.leaf,c.map(k=>k*.93),[root,tip,right])
+      // 丸みのある卵形の小葉。中央の筋で浅く折れ、縁は少し下がる
+      const root=at(0,0,0),tip=at(1.12,0,-.006),mid=at(.62,0,-.004)
+      for(const e of [1,-1]){const p=at(.34,.46*e,.013),q=at(.82,.52*e,.008),d=c.map(k=>k*(e>0?1:.90));b.face(K.leaf,d,e>0?[root,p,mid]:[root,mid,p]);b.face(K.leaf,d,e>0?[mid,p,q]:[mid,q,p]);b.face(K.leaf,d,e>0?[mid,q,tip]:[mid,tip,q])}
     }
   }
   return b.geometry()
 }
 function bush(list,rnd,[u,y,v],scale,tone){list.push([u,y,v,rnd()*6.28,scale,(rnd()-.5)*.7,tone])}
-const GREEN=[0x55812f,0x6a983d,0x46742c,0x7cab49,0x5d8c38,0x8a9a44],APPLE=[0x6f9a45,0x84ad55,0x5c8a3c]
+const GREEN=[0x5d7f35,0x749645,0x4d7232,0x88a953,0x668a40,0x97984d],FADED=[0x8f7f45,0xa08a5e,0x77813c,0x8b6b4a],APPLE=[0x6f9a45,0x84ad55,0x5c8a3c]
 export function plants(b,mobile){
   const rnd=noise(4177),leaves=[],dense=mobile?.52:1
   const pick=l=>l[Math.floor(rnd()*l.length)]
@@ -32,7 +33,7 @@ export function plants(b,mobile){
     let last=null
     for(let i=0;i<=n;i++){
       const t=i/n,k=i&&i<n?.82+.3*rnd():.3,at=(s,q)=>[a[0]+(c[0]-a[0])*t+nu*s*half*k,y+q*h*k,a[1]+(c[1]-a[1])*t+nv*s*half*k],ring=[at(-1.05,-.12),at(-.9,.45),at(-.3,.92),at(.35,.9),at(.92,.42),at(1.05,-.12)]
-      if(last)for(let j=0;j<5;j++)b.face(K.leaf,(i+j)%3?0x32501f:0x3d5f27,[last[j],last[j+1],ring[j+1],ring[j]])
+      if(last)for(let j=0;j<5;j++)b.face(K.paint,(i+j)%3?0x18200f:0x1f2913,[last[j],last[j+1],ring[j+1],ring[j]])
       last=ring
     }
   }
@@ -50,15 +51,17 @@ export function plants(b,mobile){
     for(let i=0;i<total;i++){
       const t=(i+rnd())/total,side=(rnd()*2-1),edge=Math.abs(side),s=side*width/2
       const h=y+.02+(1-edge*edge)*height*(.25+.75*rnd())-(edge>.6?.26*rnd():0)
-      bush(leaves,rnd,[a[0]+du*L*t-dv*s,h,a[1]+dv*L*t+du*s],(mobile?1.5:1.18)+.4*rnd(),pick(GREEN))
+      bush(leaves,rnd,[a[0]+du*L*t-dv*s,h,a[1]+dv*L*t+du*s],(mobile?1.5:1.10)+.4*rnd(),pick(GREEN))
     }
+    // 樋の両脇へ垂れる古い葉。樋が隠れ、下ほど黄色や茶色が混じる（来場者の写真 4月19日と5月4日）
+    const old=Math.round(L*(mobile?11:36))
+    for(let i=0;i<old;i++){const t=(i+rnd())/old,q=rnd(),s=(i%2?-1:1)*(width*.40+.09*rnd());leaves.push([a[0]+du*L*t-dv*s,y+.12-.38*q*q-.06*rnd(),a[1]+dv*L*t+du*s,rnd()*6.28,(mobile?1.3:.92)+.35*rnd(),(rnd()<.5?-1:1)*(.45+.75*rnd()),pick(q>.66&&rnd()<.45?FADED:GREEN)])}
     // 樋の縁から下がる実と、葉の上の白い花
     const f=Math.round(L*(mobile?3:7))
     for(let i=0;i<f;i++){
       const t=rnd(),s=(rnd()<.5?-1:1)*(width*.44+.05*rnd()),h=y-.04-.17*rnd(),p=[a[0]+du*L*t-dv*s,h,a[1]+dv*L*t+du*s],ripe=rnd()<.72
       const r=.015+.008*rnd();b.lathe(K.paint,ripe?0xc92634:0xd9cf9c,p,[[0,-r*1.5],[r,-r*.1],[r*.8,r*.7],[0,r*.9]],5)
       b.pipe(K.paint,0x7f9a4c,[[p[0],p[1]+r,p[2]],[p[0]+dv*.02*Math.sign(s),y+.05,p[2]-du*.02*Math.sign(s)]],.0025,3)
-      if(i%2)continue
       const q=rnd(),z=(rnd()*2-1)*width*.42,k=[a[0]+du*L*q-dv*z,y+height*(.75+.35*rnd()),a[1]+dv*L*q+du*z],w=.02
       b.face(K.paint,0xf6f4ec,[[k[0]-w,k[1],k[2]],[k[0],k[1]+.008,k[2]+w],[k[0]+w,k[1],k[2]],[k[0],k[1]+.008,k[2]-w]])
       b.face(K.paint,0xe3bf48,[[k[0]-.007,k[1]+.008,k[2]],[k[0],k[1]+.011,k[2]+.007],[k[0]+.007,k[1]+.008,k[2]],[k[0],k[1]+.011,k[2]-.007]])
@@ -70,7 +73,9 @@ export function plants(b,mobile){
     const long=u1-u0>v1-v0,L=long?u1-u0:v1-v0
     for(const r of rows)for(let t=.25;t<L-.1;t+=gap*(mobile?1.8:1))bush(leaves,rnd,long?[u0+t,y,r]:[r,y,v0+t],.62+.3*rnd(),pick([0x6d9a44,0x86ad52,0x7a8f3f]))
   }
-  bed(-8.64,-7.81,-5.04,3.31,.742,[-8.47],.42);shelf([-8.08,-4.9],[-8.08,3.2],1.04,.74,.52,25)
+  bed(-8.64,-7.81,-5.04,3.31,.742,[-8.47],.42);shelf([-8.08,-4.9],[-8.08,3.2],1.04,.74,.52,42)
+  // 横幕の上に並ぶ、緑の細い弓形の支柱
+  for(let v=-4.75;v<3.3;v+=.98)b.pipe(K.paint,0x2c7a58,[[-8.60,.74,v],[-8.61,1.02,v+.01],[-8.55,1.26,v+.02],[-8.40,1.42,v+.03],[-8.16,1.50,v+.03],[-7.94,1.44,v+.03],[-7.84,1.26,v+.02],[-7.82,.74,v]],.0045,5)
   bed(-5.16,1.67,4.67,5.58,.742,[5.4],.46);shelf([-5.05,5.02],[1.6,5.02],1.04,.74,.5,24)
   // 中央。鉄かごの栽培箱を2列、いちごの棚を載せる。
   for(const u of [-2.52,-.88]){

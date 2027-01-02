@@ -94,6 +94,56 @@ export function print(){
   man(1050,600,1,'#e8e8e8');put('EMERGENCY',1050,700,30,600,latin,'#e8e8e8','center');put('EXIT ONLY',1050,736,30,600,latin,'#e8e8e8','center')
  })
 }
+// 神農生活の献立。画面5枚と、台に置いた品書き。別々の来場者の写真(2025年5月、9月)で読めた字だけを組む。料理の写真は描かない。
+const sheets={board:[0,0,1200,632],sheet:[0,640,1200,720],snack:[1200,0,1200,632],tea:[1200,640,1200,632],drink:[1200,1280,1200,632],ice:[0,1368,1200,632]}
+export function menuRegion(name){const [x,y,w,h]=sheets[name];return [x/2400,(y+h)/2000,(x+w)/2400,y/2000]}
+export function menus(){
+ return canvas(2400,2000,false,g=>{
+  g.textBaseline='alphabetic'
+  const serif='"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif'
+  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)},put=(s,x,y,size,weight=500,color='#16171a',font=sans,align='left')=>{g.font=`${weight} ${size}px ${font}`;g.fillStyle=color;g.textAlign=align;g.fillText(s,x,y)}
+  const mark=(n,x,y,r,open)=>{g.beginPath();g.arc(x,y,r,0,7);if(open){g.strokeStyle='#f4f2ee';g.lineWidth=1.6;g.stroke()}else{g.fillStyle='#16171a';g.fill()}put(n,x,y+r*.5,r*1.4,700,'#f4f2ee',latin,'center')}
+  // 右端の画面「台湾の名物料理」
+  box(0,0,1200,632,'#cfe0f2');put('台湾の名物料理',130,82,42,700);put('台灣特色美食',440,60,20,500,'#16171a',serif);put('Taiwanese Specialties',440,84,19,500,'#16171a',latin)
+  mark('1',128,498,14);put('神農生活ルーローハン',156,510,32,600);put('神農生活魯肉飯',156,541,23,500,'#16171a',serif);put('Taiwanese Signature Pork Rice',156,567,20,500,'#16171a',latin);put('¥1,650',500,567,30,700,'#16171a',latin)
+  mark('2',735,60,14);mark('3',650,356,14)
+  box(890,380,310,252,'#17120f');mark('2',920,418,12,true);put('台湾ソーセージ豚まん',942,427,23,600,'#f4f2ee');put('¥880',942,490,25,700,'#f4f2ee',latin)
+  mark('3',920,528,12,true);put('おもちのシロップ煮棗包み',942,537,20,600,'#f4f2ee');put('Handmade Red Date Mochi',942,574,15,500,'#f4f2ee',latin);put('¥1,450',942,608,25,700,'#f4f2ee',latin)
+  put('點水樓手工紅棗麻糬',942,557,15,500,'#f4f2ee',serif);put('Special Sausage Fukuju Pork Bun',942,467,15,500,'#f4f2ee',latin)
+  // 残りの画面4枚。左から、かき氷、飲み物、茶、点心。
+  const dark='#16171a',frame=(name,title,zh,en,tx,ty,zx)=>{const [x,y,w,h]=sheets[name];g.save();g.translate(x,y);box(0,0,w,h,'#cfe0f2');put(title,tx,ty,42,700);put(zh,zx,ty-22,20,500,dark,serif);put(en,zx,ty+2,19,500,dark,latin)}
+  frame('ice','台湾特製かき氷','台灣特色冰品','Taiwanese Snow Ice',150,82,470);box(620,0,580,335,'#d9e8f4')
+  mark('14',112,538,14);put('愛文マンゴーミルクかき氷',136,549,32,600);put('Mango Snow Ice',136,606,20,500,dark,latin);put('¥1,850',500,590,30,700,dark,latin)
+  mark('15',935,408,14);put('金鑽パイナップル',920,452,28,600);put('ミルクかき氷',920,484,28,600);put('金鑽鳳梨雪花冰',920,511,20,500,dark,serif);put('Pineapple Snow Ice',920,534,17,500,dark,latin);put('¥1,850',940,590,30,700,dark,latin);box(655,556,186,30,'#17120f');put('2025年6月発売予定',748,578,17,600,'#f4f2ee',sans,'center');g.restore()
+  frame('drink','台湾特産ドリンク','台灣風味特調','Taiwanese Specialty Drinks',85,82,370);box(622,0,290,332,'#d9e8f4');box(912,338,288,294,'#17120f')
+  mark('10',95,541,14);put('ミルクティー',120,553,32,600);put('特色鮮奶茶',120,582,20,500,dark,serif);put('Specialty Milk Tea',120,604,18,500,dark,latin);put('¥850',470,590,30,700,dark,latin);mark('11',652,42,14);mark('12',945,42,14);mark('13',652,372,14)
+  ;[['11','台湾紅茶','古早味紅茶','Traditional Black Tea','¥750'],['12','台湾豆乳','古早味豆漿','Traditional Soy Milk','¥750'],['13','タピオカミルクティー','招牌珍珠奶茶','Signature Bubble Tea','¥950']].forEach(([n,a,b,c,p],i)=>{const t=378+i*93;mark(n,942,t-8,12,true);put(a,962,t,21,600,'#f4f2ee');put(b,962,t+18,15,500,'#f4f2ee',serif);put(c,962,t+34,14,500,'#f4f2ee',latin);put(p,962,t+60,23,700,'#f4f2ee',latin)});g.restore()
+  frame('tea','台湾特産茶','台灣特色茶飲','Taiwanese Signature Tea Drinks',85,82,325);box(890,0,310,632,'#c3d3e2')
+  ;[['6','四季春烏龍茶','四季春烏龍茶','Oolong Tea','¥750'],['7','四季春ミルク','四季春鮮奶茶','Milk Tea','¥850'],['8','四季春フルーツティ','四季春水果茶','Fruit Tea','¥950']].forEach(([n,a,b,c,p],i)=>{const x=150+i*295;mark(n,x,186,13);put(a,x,238,28,600,dark,sans,'center');put(b,x,268,20,500,dark,serif,'center');put('Four Seasons Spring',x,294,17,500,dark,latin,'center');put(c,x,314,17,500,dark,latin,'center');put(p,x,352,27,700,dark,latin,'center')})
+  mark('9',1130,186,13);[...'タピオカ四季春ミルク'].forEach((s,i)=>put(s,1130,226+i*24,22,600,dark,sans,'center'));[...'四季春珍珠奶茶'].forEach((s,i)=>put(s,1098,222+i*21,17,500,dark,serif,'center'));g.save();g.translate(1066,206);g.rotate(Math.PI/2);put('Four Seasons Spring Pearl Milk Tea',0,0,16,500,dark,latin);g.restore();put('¥950',1040,560,28,700,dark,latin);g.restore()
+  frame('snack','人気の台湾点心','台灣人氣點心','Popular Taiwanese Snacks',95,94,405);box(660,0,540,632,'#a9b3b2')
+  mark('4',60,462,14);put('連珍タロ芋ケーキ',84,473,32,600);put('連珍芋泥蛋糕',84,500,20,500,dark,serif);put('Lenjen Taro Paste Cake',84,521,18,500,dark,latin);put('¥1,350',440,505,30,700,dark,latin)
+  mark('5',60,551,14);put('洪瑞珍サンド',84,562,32,600);put('洪瑞珍三明治',84,589,20,500,dark,serif);put('Hung Rui Chen Sandwich',84,610,18,500,dark,latin);put('¥880',440,594,30,700,dark,latin);g.restore()
+  // 台の上の品書き。照り返しで消えた行と、小さく崩れた品名は空けた。
+  const o=640;box(0,o,1200,720,'#eeebe6');box(0,o+92,1200,628,'#d9dce4')
+  put('神 農 生 活',40,o+60,36,500,'#16171a',serif);put('TAIWAN',420,o+42,18,600,'#16171a',latin);put('SELECT GROCERY',420,o+64,18,600,'#16171a',latin)
+  put('TECH WORLD',690,o+42,18,600,dark,latin);put('万博期間限定店',690,o+66,20,600);put('[ MENU ]',1050,o+46,24,600,dark,latin)
+  put('台灣特色美食',204,o+115,11,500,dark,serif);put('Taiwanese Specialties',204,o+128,11,500,dark,latin);mark('1',50,o+336,9);put('神農生活ルーローハン',66,o+342,17,600);put('神農生活魯肉飯',66,o+358,12,500,dark,serif);put('Taiwanese Signature Pork Rice',66,o+372,11,500,dark,latin);put('¥1,650',248,o+362,16,700,dark,latin);mark('2',345,o+112,8);mark('3',345,o+256,8)
+  put('Special Sausage Fukuju Pork Bun',535,o+291,6.4,500,'#f4f2ee',latin);put('點水樓手工紅棗麻糬',535,o+348,7,500,'#f4f2ee',serif);put('Handmade Red Date Mochi',535,o+356,6.4,500,'#f4f2ee',latin)
+  put('台灣人氣點心',814,o+115,11,500,dark,serif);put('Popular Taiwanese Snacks',814,o+128,11,500,dark,latin);mark('4',678,o+318,8);put('連珍タロ芋ケーキ',692,o+323,15,600);put('連珍芋泥蛋糕',692,o+337,11,500,dark,serif);put('Lenjen Taro Paste Cake',692,o+349,10,500,dark,latin);put('¥1,350',838,o+336,15,700,dark,latin);mark('5',678,o+368,8);put('洪瑞珍サンド',692,o+373,15,600);put('洪瑞珍三明治',692,o+386,11,500,dark,serif);put('Hung Rui Chen Sandwich',692,o+397,10,500,dark,latin);put('¥880',838,o+386,15,700,dark,latin)
+  put('台湾特製かき氷',925,o+126,20,700);put('台灣特色冰品',1072,o+115,11,500,dark,serif);put('Taiwanese Snow Ice',1072,o+128,11,500,dark,latin)
+  mark('14',1086,o+166,8);put('愛文マンゴー',1080,o+189,14,600);put('ミルクかき氷',1080,o+206,14,600);put('Mango Snow Ice',1080,o+222,10,500,dark,latin);put('¥1,850',1080,o+242,14,700,dark,latin)
+  mark('15',1086,o+276,8);put('金鑽パイナップル',1080,o+299,13.5,600);put('ミルクかき氷',1080,o+316,14,600);put('金鑽鳳梨雪花冰',1080,o+331,11,500,dark,serif);put('Pineapple Snow Ice',1080,o+344,10,500,dark,latin);put('¥1,850',1080,o+363,14,700,dark,latin);g.strokeStyle=dark;g.lineWidth=1.2;g.strokeRect(1080,o+371,110,17);put('2025年6月発売予定',1135,o+384,10.5,500,dark,sans,'center')
+  put('台灣特色茶飲',166,o+404,11,500,dark,serif);put('Taiwanese Signature Tea Drinks',166,o+417,11,500,dark,latin);put('台灣風味特調',862,o+404,11,500,dark,serif);put('Taiwanese Specialty Drinks',862,o+417,11,500,dark,latin)
+  ;[...'四季春珍珠奶茶'].forEach((s,i)=>put(s,612,o+476+i*14,11,500,dark,serif,'center'));mark('11',936,o+416,8);mark('12',1095,o+416,8);mark('13',936,o+560,8)
+  put('台湾の名物料理',40,o+126,22,700);box(505,o+250,140,140,'#1d1b1a');mark('2',522,o+274,8,true);put('台湾ソーセージ豚まん',535,o+279,10.5,600,'#f4f2ee');put('¥880',535,o+306,13,700,'#f4f2ee',latin);mark('3',522,o+334,8,true);put('おもちのシロップ煮棗包み',535,o+338,8.6,600,'#f4f2ee');put('¥1,450',535,o+366,13,700,'#f4f2ee',latin)
+  put('人気の台湾点心',665,o+126,20,700);put('台湾特産茶',40,o+416,24,700);put('台湾特産ドリンク',665,o+416,24,700)
+  ;[['6','四季春烏龍茶','四季春烏龍茶','Oolong Tea','¥750'],['7','四季春ミルク','四季春鮮奶茶','Milk Tea','¥850'],['8','四季春フルーツティ','四季春水果茶','Fruit Tea','¥950']].forEach(([n,a,b,c,p],i)=>{const x=90+i*160;box(x-79,o+430,158,290,['#d6dae2','#dfe1e6','#d8d9e0'][i]);mark(n,x,o+452,9);put(a,x,o+484,17,700,'#16171a',sans,'center');put(b,x,o+504,13,500,'#16171a',serif,'center');put('Four Seasons Spring',x,o+522,12,500,'#16171a',latin,'center');put(c,x,o+537,12,500,'#16171a',latin,'center');put(p,x,o+562,17,700,'#16171a',latin,'center')})
+  mark('9',632,o+452,9);[...'タピオカ四季春ミルク'].forEach((s,i)=>s==='ー'?0:put(s,632,o+482+i*18,16,700,'#16171a',sans,'center'));put('¥950',560,o+690,18,700,'#16171a',latin)
+  mark('10',690,o+640,10);put('ミルクティー',708,o+648,21,700);put('特色鮮奶茶',708,o+668,14,500,'#16171a',serif);put('Specialty Milk Tea',708,o+686,13,500,'#16171a',latin);put('¥850',890,o+684,19,700,'#16171a',latin)
+  box(1080,o+520,120,200,'#1d1b1a');;[['11','台湾紅茶','古早味紅茶','Traditional Black Tea','¥750'],['12','台湾豆乳','古早味豆漿','Traditional Soy Milk','¥750'],['13','タピオカミルクティー','招牌珍珠奶茶','Signature Bubble Tea','¥950']].forEach(([n,a,b,c,p],i)=>{const t=o+546+i*62;mark(n,1090,t-4,6,true);put(a,1099,t,i===2?9.4:12,600,'#f4f2ee');put(b,1099,t+12,8.5,500,'#f4f2ee',serif);put(c,1099,t+22,8,500,'#f4f2ee',latin);put(p,1099,t+38,13,700,'#f4f2ee',latin)})
+ })
+}
 // 8枚の絵。題材と大きな構図は会期映像の静止画を見て線と面で描き直した簡略図で、原画の複写ではない。
 export function paintings(small){
  const k=small?.5:1

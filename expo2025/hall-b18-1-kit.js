@@ -117,7 +117,7 @@ const surface=`
     base*=(.98+.22*noise2(vec2(b18s.x+b18s.y,P.y)*31.))*(1.-.34*seam);
   }else if(b18==9){gloss=.36;base*=.96+.1*noise2(vec2(P.y*190.,b18s.x*9.+b18s.y*9.));}
   else if(b18==11){gloss=.34;base*=.86+.5*abs(noise2(vec2(b18s.x*17.+b18s.y*3.,b18s.y*19.)));}
-  else if(b18==6)base*=.98+.05*noise2(b18s*vec2(120.,120.));
+  else if(b18==6){base*=.98+.05*noise2(b18s*vec2(120.,120.));if(n.y>.2)base=vec3(.86,.81,.68);} // 上から見ると生成り、下から見ると光が透けて黄土色
 `
 const finish=`
   float b18n=duration();
@@ -127,8 +127,8 @@ const finish=`
   else if(b18==7)result=base*vec3(.965,1.,1.01)*(.50+.17*n.y+.16*smoothstep(.4,2.6,P.y))*mix(1.,1.62,b18n);
   else{
     // 幕と葉は、日中の光を裏へ通す。
-    if(b18==6)result+=b18Tone*vec3(1.,.80,.46)*b18d*(n.y<.2?.62:.12);
-    if(b18==10)result+=b18Tone*vec3(.50,.58,.20)*b18d*.34;
+    if(b18==6)result=(result+b18Tone*vec3(1.,.84,.62)*b18d*(n.y<.2?.62:.12))*mix(1.,.55,b18d);
+    if(b18==10)result+=b18Tone*vec3(.60,.57,.26)*b18d*.34;
     if(b18n>.001){
       // 頭上の電球の列は暖色、注文口からもれる光は白。店の範囲だけに届かせる。
       float deckZone=smoothstep(-9.3,-7.4,b18s.x)*(1.-smoothstep(2.3,4.6,b18s.x))*smoothstep(-9.4,-7.4,b18s.y)*(1.-smoothstep(5.6,7.4,b18s.y));

@@ -1,9 +1,11 @@
+import {record,follow} from './ext-l-ink.js'
 // 会期の場内外周バス。距離はm、uは長手、vはその直角方向。座標の根拠は第162回の確認台帳。
 // 外周歩道と衝突・描画距離を共有。①の2標と柱脚1本、④⑤の標柱と建築は既設を使う。
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
 import {batch} from './scenery.js'
 import {incandescent} from './fixtures.js'
+import {sunned,benchRows,benchShade} from './ext-common-p-bench.js'
 import {fixedPrint} from './static-memory.js'
 import {names,stopPrint,monitor,sideNotices} from './bus-stop-print.js'
 const white=0xe5e5e0,grey=0xa5a5a1,iron=0x282930,ink=0x202127,blue=0x205bb0,red=0xbd2934
@@ -59,7 +61,7 @@ function poster(S,light,F,n,screen,side,shared){
   if(m!==mat||tex.image)return
   const paper=document.createElement('canvas')
   paper.width=screen?600:400;paper.height=1200
-  const ctx=paper.getContext('2d',{alpha:false})
+  const ctx=record(paper,paper.getContext('2d',{alpha:false}))
   if(screen)monitor(ctx,n)
   else stopPrint(ctx,n)
   tex.image=paper;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true
@@ -91,14 +93,14 @@ function sign(S,light,n,x,z,a,screen=false){
   shadow(0,0,w,d);stop(-w*.4,0,w*.4,0,d/2)
  }
  if(!screen&&n===6){
-  const texture=new T.Texture(),mat=light.material(10,texture,[1,1,1])
+  const texture=new T.Texture(),mat=follow(light.material(10,texture,[1,1,1]),texture)
   const m=new T.Mesh(new T.PlaneGeometry(.376,1.502),mat)
   m.name='リング西・小口の3掲示'
   m.position.copy(F.at(.514,0,1.802));m.rotation.y=Math.PI/2-a
   m.onBeforeRender=(_r,_s,_c,_g,material)=>{
    if(material!==mat||texture.image)return
    const p=document.createElement('canvas')
-   p.width=400;p.height=1600;sideNotices(p.getContext('2d',{alpha:false}))
+   p.width=400;p.height=1600;sideNotices(record(p,p.getContext('2d',{alpha:false})))
    texture.image=p;texture.anisotropy=4;fixedPrint(texture);texture.needsUpdate=true
   }
   S.near.add(m)
@@ -161,7 +163,7 @@ function hydrogen(S,light,F,profile){
     float opacity=mix(.17+.24*on+.34*pow(1.-facing,3.),1.,line);
     gl_FragColor=vec4(haze(hue,P),opacity);
    }`})
- mat.forceSinglePass=true
+ mat.forceSinglePass=true;follow(mat,glass)
  const frame=batch(S.near,incandescent(light,[.058,.879,.93],.89,.41))
  for(let i=0;i<19;i++){
   const u=2.047-.9*i,h=profile(u)[3]
@@ -199,7 +201,7 @@ function hydrogen(S,light,F,profile){
   if(m!==mat||glass.image)return
   const paper=document.createElement('canvas'),w=192
   paper.width=w*7;paper.height=w*3
-  const c=paper.getContext('2d',{alpha:false})
+  const c=record(paper,paper.getContext('2d',{alpha:false}))
   c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
   for(const [i,lines] of [...text.map(t=>[t]),['Hydrogen power','has arrived!'],['水素の電気が','やってきた！']].entries()){
    c.font='bold '+(i<19?99:i===19?16:18)+'px "Hiragino Sans",sans-serif'
@@ -273,18 +275,17 @@ function north(S,light){
    S.wire.bar(p,q,.016,0xe1e2e8)
   }
  }
- // 320-4と06OC95771B、A。脇道へ続く2台。座面の切れ目と脚位置は10cm格子から。
- for(const v of [7.816,12.284]){
-  for(let j=-1.5;j<=1.5;j++)box(-.53+j*.116,v,.414,.111,3.71,.064,0xbf976f)
-  for(const a of [-1.688,0,1.688]){
-   for(const b of [-.178,.178])box(-.53+b,v+a,.202,.039,.056,.404,iron)
-   box(-.53,v+a,.025,.395,.054,.049,iron)
-   box(-.53,v+a,.371,.451,.06,.035,iron)
-   shadow(-.53,v+a,.415,.068)
+ // 脇道へ続く列は、会場の共通の型Kの長椅子を2台ずつ突き合わせた3組。西側の食事の建物の壁ぎわに並ぶ（320-3、320-4の脚の足元から）。
+ const rows=[]
+ for(const v of [7.20,12.51,17.27]){
+  for(const k of [-.92,.92]){
+   const p=at(-2.55,v+k),t=F.a+Math.PI/2
+   rows.push([p.x,p.z,t,'K',sunned,0])
+   benchShade((x,z,w,d,o,r,y,q)=>S.contact(x,z,w,d,o,r,y+.006,q),p.x,p.z,t)
   }
-  stop(-.53,v-1.63,-.53,v+1.63,.234)
-  shadow(-.53,v,.478,3.66,.27,.184)
+  stop(-2.55,v-1.63,-2.55,v+1.63,.234)
  }
+ benchRows(S.plot,light,rows,{auto:true,open:true,name:'西ゲート北の停留所・木の長椅子'})
  // 柱の列の外に並ぶ柵。01、02の短辺と機器置場の手前。
  for(const [l,r,v] of [[-15.58,-3.06,2.818],[3.91,7.34,-.28]]){
   const count=Math.ceil((r-l)/2)

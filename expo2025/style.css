@@ -701,7 +701,11 @@ body[data-act] #mediaShelf{display:none}
 .handheld .shows button+button:before{display:none}
 .handheld .shows button[data-act=drone]{background-image:linear-gradient(transparent 28%,#021022ee),url(views/drone-370.webp)}
 .handheld .shows button[data-act=fire]{background-image:linear-gradient(transparent 28%,#021022ee),url(views/fire-297.webp)}
-.handheld .shows button[data-act=day]{background-image:linear-gradient(transparent 25%,#021925e3),url(views/day-105.webp)}
+/* 7月の展示飛行。手動再生の場面一覧は時刻と演目名だけを載せる。 */
+.handheld .shows button[data-act=blue]{background-image:linear-gradient(transparent 21%,#041f42ed),linear-gradient(154deg,transparent 25%,#fff9 26%,transparent 27% 29%,#fff9 30%,transparent 31% 33%,#fff9 34%,transparent 35% 37%,#fff9 38%,transparent 39% 41%,#fff9 42%,transparent 43% 45%,#fff9 46%,transparent 47%),linear-gradient(135deg,#346faa,#5aa7da)}
+body[data-act=blue] :is(#sync,#dream,#daylight),.failed #eventsMenu [data-act=blue]{display:none!important}
+body[data-act=blue] #sceneRows button{grid-template-columns:22px minmax(0,1fr) 40px 14px}
+body[data-act=blue]{--cue:#bfeaff}
 .handheld .shows button[data-act=night]{background-image:linear-gradient(transparent 30%,#021022e8),url(views/night-1115.webp)}
 /* 矢印の実幅を含む操作欄を確保し、残りを各項目の左右に等分する。 */
 .handheld #moving{width:min(382px,100vw - 2 * var(--edge));left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex}
@@ -1033,6 +1037,24 @@ body[data-mode=camera] #morePanel #viewTools{display:none}
 #viewer:has(#liftAction:not([hidden])) :is(#hint,#enterFrance){visibility:hidden}
 .handheld #liftAction{bottom:calc(var(--bottom) + 72px);height:38px;padding:0 13px;font-size:12px}
 .handheld.riding #liftAction{bottom:calc(var(--bottom) + 62px)}
+/* 直行と入駅は別の段に固定。準備中も直行と取消を同じ場所に置かない。 */
+#liftAction.station,#stationTrip{
+ --station-base:78px;bottom:calc(var(--bottom) + var(--station-base));width:max-content;max-width:min(340px,100vw - 2 * var(--edge));
+ height:44px;line-height:1.3;letter-spacing:.02em;white-space:normal;overflow-wrap:anywhere
+}
+#stationTrip{position:absolute;left:50%;transform:translateX(-50%);z-index:3;padding:0 18px;background:#102d35ed;color:white;font-weight:650}
+#liftAction.station+#stationTrip{bottom:calc(var(--bottom) + var(--station-base) + 52px)}
+body:not(.handheld) #viewer:has(#liftAction.station) #spot{max-width:min(660px,50vw - var(--edge) - 180px)}
+body:not(.handheld) #viewer:has(#liftAction.station) #title{font-size:clamp(16px,1.7vw,30px);margin:5px 0 10px}
+#viewer:has(#liftAction.station) #paceTip,body:is(.failed,.loading,.vtol) #stationTrip{display:none!important}
+#viewer:has(#speedMenu:not([hidden])) :is(#liftAction.station,#stationTrip){visibility:hidden}
+.handheld :is(#liftAction.station,#stationTrip){--station-base:72px;padding:0 12px;font-size:12px}
+@media(max-width:550px) and (min-height:421px){
+ .handheld :is(#liftAction.station,#stationTrip){--station-base:calc(var(--walk-bottom) + var(--walk-size) + 10px)}
+}
+@media(max-height:420px) and (orientation:landscape){
+ .handheld :is(#liftAction.station,#stationTrip){max-width:min(300px,100vw - 246px)}
+}
 
 /* 観覧中の操作をまとめ、映像の実寸や小窓の左右移動からカメラを切り離す。 */
 body[data-act] header{

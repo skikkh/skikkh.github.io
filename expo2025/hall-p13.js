@@ -139,8 +139,8 @@ void main(){
   vec3 n=normalize(N),eye=normalize(cameraPosition-P);
   float edge=pow(clamp(1.-abs(dot(n,eye)),0.,1.),3.),day=(1.-night)*(1.-.8*after);
   float outer=step(56.,L.x);
-  vec3 c=mix(vec3(.10,.105,.11)*(.4+K.y)*(1.-.6*cue),C*mix(vec3(.10,.12,.17),vec3(.86,.92,.95),day),outer);
-  gl_FragColor=vec4(haze(c,P),mix(.10,.12,outer)+.42*edge);
+  vec3 c=mix(vec3(.10,.105,.11)*(.4+K.y)*(1.-.6*cue),C*mix(vec3(.10,.12,.17),vec3(.80,.90,1.05),day),outer);
+  gl_FragColor=vec4(haze(c,P),min(1.,mix(.10,.80,outer)+.42*edge));
 }`
 const ray=head+`
 void main(){

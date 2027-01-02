@@ -5,6 +5,7 @@ import {linkLevel} from './roof-links.js'
 import {deckMarks} from './deck-outlines.js'
 import {panels} from './pavement-outlines.js'
 import {moreGround,moreDeck,tones2} from './additional-signs.js'
+import {plazaSigns} from './ext-i-plaza-signs.js'
 
 // 各色は露光の異なる実写と既存の東西ゲートの表示を基準にしたsRGB近似。
 const tones=[0xc7202e,0x007eea,0xf6f9fc,0x00c5b6,0xb8e94b,0xe8a9ec,0xff8a31,0xfacf41,0x1465c4,0xff6333,0x9de6ff,0xfff7c4,0xced4d6,0xffec74,0x21d5fc,0xff5629,0xffac46,0xff952e]
@@ -19,18 +20,23 @@ export function pavementSigns(scene,light,nav){
   const film=light.material(1,null,[1,1,1],true)
   film.defines={...film.defines,SIGN_FILM:1}
   film.polygonOffset=true
-  film.polygonOffsetFactor=-1
-  film.polygonOffsetUnits=-2
+  // 奥行きを書かずに床の後に重ねる。書くと、縁が接地の影の段差と見なされ黒い点になり、重なった色どうしもちらつく。
+  // 大きな床の奥行きの誤差で沈まないよう、点字ブロックと同じく頂点を視線に沿って0.3〜1.4%手前へ出す（遠いほど大きく）。画面の位置は変わらない。
+  film.polygonOffsetFactor=0
+  film.polygonOffsetUnits=-12
+  film.depthWrite=false
+  film.vertexShader=film.vertexShader.replace('gl_Position=projectionMatrix*viewMatrix*world;',
+    'vec4 toEye=viewMatrix*world;toEye.xyz*=.998-min(.0012*length(toEye.xyz),.012);gl_Position=projectionMatrix*toEye;')
   const group=new T.Group()
   group.name='会場の路面サイン'
   scene.add(group)
-  const ground=panels.concat(moreGround)
+  const ground=panels.concat(moreGround,plazaSigns)
   const sites=ground.concat(deckMarks,moreDeck).map(([name,x,z,r,vertices,indices,body],index)=>{
     // 公式265-2/3・266-1・269-0〜2、236-0・237-2/3、368-1/4・370-0/2の画面色。
     const ink=rgb=>new T.Color(rgb).convertLinearToSRGB()
     const paintPlane=name==='そらとぶ北'||name==='そらとぶ南'
     const shore=name==='みずべ西'||name==='みずべ東'
-    const eastInfo=name==='さがしもの東側'
+    const eastInfo=name.startsWith('さがしもの東側')
     const leaf=name==='おちば東'||name==='おちば西青'
     const stone=name==='ざんねんいし'
     const note=name==='メロディ北'
@@ -127,14 +133,7 @@ export function pavementSigns(scene,light,nav){
       palette[1]=ink(0x00acff)
       palette[2]=ink(0xf5fcff)
     }
-    if(stone){
-      // 883-2/3、885-0/4。制作49/53より石の灰色と赤の差が穏やか。
-      palette[0]=ink(0xad526e)
-      palette[6]=ink(0xec863e)
-      palette[7]=ink(0xf7ae54)
-      palette[9]=ink(0xee7f4b)
-      palette[12]=ink(0x85a7ff)
-    }
+    // いし（進歩の広場の北）は基準の色のまま。883・885は日没後の青い光の写真で、石の色を青へ寄せると、制作49/53や大阪市の2025年の昼の空中写真の白に近い灰色と合わない。
     if(eastInfo){
       // 東案内所の赤と青。123-1・2と主催者11-03/04で光が異なる。鍵と白目の色は保つ。
       palette[27]=ink(0xd75a6a)
@@ -231,6 +230,7 @@ export function pavementSigns(scene,light,nav){
     buildVenueNormals(geo)
     geo.computeBoundingSphere()
     const mesh=new T.Mesh(geo,film)
+    mesh.renderOrder=1
     mesh.name=name
     mesh.visible=false
     group.add(mesh)

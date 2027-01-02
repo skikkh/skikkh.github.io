@@ -123,7 +123,7 @@ export function summerShape(fine){
    const width=axis.clone().cross(side).normalize().applyAxisAngle(out,(rand()-.5)*1.34)
    const normal=out.clone().cross(width)
    const length=(.093+.038*rand())*(1-.17*progress*progress)
-   const half=length*(.208+.088*rand()),stalk=length*(.079+.096*rand())
+   const half=length*(.150+.050*rand()),stalk=length*(.079+.096*rand())
    const tone=.72*rand()+.28*progress
    const cup=length*(.044+.078*rand()),droop=length*(.085+.125*rand())
    const roll=length*(rand()-.5)*.16

@@ -10,7 +10,7 @@ import {
 } from './hall-c18-plan.js'
 const {cos,sin,hypot,abs,min,max,PI}=Math
 const RAD=PI/180,TAU=2*PI,OWN=17
-const clay=0xc9a06a,cave=0xb98a50,sand=0xc6ac85,brickTone=0xcfb48a,teal=0x0d6f7e,timber=0xc58d55,dark=0x17161a,acrylic=0xf1ece4,gravel=0xc9ad82
+const apronTone=0x8e867e,clay=0xc9a06a,cave=0xb98a50,sand=0xc6ac85,brickTone=0xe6d6b4,earth=0xccb690,steel=0x9a9c9c,teal=0x0d6f7e,timber=0xc58d55,dark=0x17161a,acrylic=0xf1ece4,gravel=0xbdaf95
 const mix=(a,b,t)=>a+(b-a)*t
 // 正面・東壁からの奥行を指定した二線の交点。
 const corner=(d,e)=>{const a=F[1],b=-F[0],p=29.73/35.456,q=19.32/35.456,r=p*WIDTH-e,k=a*q-b*p;return [(d*q-b*r)/k,(a*r-p*d)/k]}
@@ -360,8 +360,8 @@ function terrace(b){
  const floorS=p=>southLevel(p[0])-.02,floorE=p=>eastLevel(alongEast(...p))-.02
  const along=(q,n)=>Array.from({length:n+1},(_,i)=>[mix(q[0][0],q[1][0],i/n),mix(q[0][1],q[1][1],i/n)])
  const marksS=v=>[v===lo?frontAt(.4,lo):[5.2,hi],...south.filter(u=>u>5.2).map(u=>[u,v]),eastAt(v,v)],marksE=e=>[eastAt(e,e),...east.map(x=>fromEast(x,e)),corner(0,e)]
- for(const v of [lo,hi]){s.wall(marksS(v),floorS,TOP,clay,K.epilogue);s.wall(marksE(v),floorE,TOP,clay,K.epilogue)}
- s.wall([[5.2,hi],[5.2,PARAPET]],EDGE-.05,TOP,clay,K.epilogue);s.wall([[5.2,PARAPET],p2,p3],EDGE-.05,TOP,brickTone,K.brick)
+ for(const v of [lo,hi]){s.wall(marksS(v),floorS,TOP,earth,K.epilogue);s.wall(marksE(v),floorE,TOP,earth,K.epilogue)}
+ s.wall([[5.2,hi],[5.2,PARAPET]],EDGE-.05,TOP,earth,K.epilogue);s.wall([[5.2,PARAPET],p2,p3],EDGE-.05,TOP,brickTone,K.brick)
  s.wall([frontAt(.4,lo),corner(.4,PARAPET)],EDGE-.05,TOP,brickTone,K.brick)
  // 壁頂。外周0.4m、内側の壁0.38m。
  const cap=(a,c,d,e)=>s.face([a,c,d,e].map(p=>at3(p,TOP)),brickTone,K.brick)
@@ -370,11 +370,11 @@ function terrace(b){
  // 出口のまぐさと袖。
  {const a=corner(0,lo),c=corner(0,hi),d=corner(.4,lo),e=corner(.4,hi);s.face([a,c,e,d].map(p=>at3(p,3.25)),brickTone,K.brick);s.wall([d,e],3.25,TOP,clay,K.epilogue)}
  // 坂の両側の手すり。
- const rail=(pts,f)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],c=pts[i],l=hypot(a[0]-c[0],a[1]-c[1]);s.pipe(at3(a,f(a)+.88),at3(c,f(c)+.88),.019,0x34312e,K.metal);const n=max(1,Math.round(l/1.8));for(let j=0;j<n;j++){const u=mix(a[0],c[0],j/n),v=mix(a[1],c[1],j/n);s.pipe([u,f([u,v]),v],[u,f([u,v])+.88,v],.012,0x34312e,K.metal,5)}}}
+ const rail=(pts,f)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],c=pts[i],l=hypot(a[0]-c[0],a[1]-c[1]);s.pipe(at3(a,f(a)+.88),at3(c,f(c)+.88),.019,steel,K.epilogue);const n=max(1,Math.round(l/1.8));for(let j=0;j<n;j++){const u=mix(a[0],c[0],j/n),v=mix(a[1],c[1],j/n);s.pipe([u,f([u,v]),v],[u,f([u,v])+.88,v],.012,steel,K.epilogue,5)}}}
  rail([[2.6,lo+.09],...south.map(u=>[u,lo+.09]),eastAt(lo+.09,lo+.09)],p=>southLevel(p[0]));rail([[5.4,hi-.09],...south.slice(0,5).map(u=>[u,hi-.09]),[39.5,hi-.09]],p=>southLevel(p[0]))
  rail([eastAt(lo+.09,lo+.09),...east.map(x=>fromEast(x,lo+.09))],p=>eastLevel(alongEast(...p)));rail(east.map(x=>fromEast(x,hi-.09)),p=>eastLevel(alongEast(...p)))
  // 外周の網手すり。断面図の高さ1.15m。
- const fence=(a,c,y=EDGE)=>{net.face([at3(a,y),at3(c,y),at3(c,y+1.15),at3(a,y+1.15)],0xffffff,2);s.pipe(at3(a,y+1.15),at3(c,y+1.15),.014,0x6f6e6a,K.metal);for(const p of along([a,c],Math.max(1,Math.round(hypot(a[0]-c[0],a[1]-c[1])/2))))s.pipe(at3(p,y),at3(p,y+1.15),.013,0x6f6e6a,K.metal,5)}
+ const fence=(a,c,y=EDGE)=>{net.face([at3(a,y),at3(c,y),at3(c,y+1.15),at3(a,y+1.15)],0xffffff,2);s.pipe(at3(a,y+1.15),at3(c,y+1.15),.014,steel,K.epilogue);for(const p of along([a,c],Math.max(1,Math.round(hypot(a[0]-c[0],a[1]-c[1])/2))))s.pipe(at3(p,y),at3(p,y+1.15),.013,steel,K.epilogue,5)}
  fence(frontAt(.47,.55),corner(.47,PARAPET+.09));fence([5.25,PARAPET+.05],eastAt(PARAPET+.05,PARAPET+.05));fence(eastAt(PARAPET+.05,PARAPET+.05),corner(.47,PARAPET+.05))
  // 縦格子で包んだ円筒。足元は白い線灯。
  for(const a of facets){
@@ -421,10 +421,10 @@ function frontage(b){
  for(const [a,c] of [[0,f0],[f1,38.779]])s.face([q(a,-.004,-.03),q(c,-.004,-.03),q(c,-.004,.16),q(a,-.004,.16)],brickTone,K.brick)
  // 売店前へ上がる舗装の始まり。27.13mから先は既存の床。
  const a=apronStart,c=27.14,h=apronLevel(27.13)
- s.face([q(a,-.01,.004),q(c,-.01,h),q(c,-APRON,h),q(a,-APRON,.004)],gravel,K.gravel);s.face([q(a,-APRON,-.03),q(c,-APRON,-.03),q(c,-APRON,h),q(a,-APRON,.004)],gravel,K.gravel)
+ s.face([q(a,-.01,.004),q(c,-.01,h),q(c,-APRON,h),q(a,-APRON,.004)],apronTone,K.gravel);s.face([q(a,-APRON,-.03),q(c,-APRON,-.03),q(c,-APRON,h),q(a,-APRON,.004)],apronTone,K.gravel)
  // UZBEKISTAN の自立壁。1階平面図の位置、縦断面図の高さ2.59m。
  const W=[[-3.09,0],[-2.67,0],[8.79,13.6],[8.46,13.86]],top=2.63
- s.wall(W,-.03,top,brickTone,K.brick,true);s.fill(W,top,brickTone,K.brick)
+ // 塀の面は ext-c-uzbek-front.js が、離れても見える形で持つ。
  const south=alongFront(...W[0]),w=4.43,H=w*ink.name[3]/ink.name[2],left=south+1.65+w
  // 厚みのある金属文字。奥から手前まで同じ字を重ね、手前だけ明るくする。
  for(const [o,k] of [[.012,.012],[.026,.012],[.04,.013],[.055,.055]])t.picture([q(left,-2.41-o,top-.33-H),q(left-w,-2.41-o,top-.33-H),q(left-w,-2.41-o,top-.33),q(left,-2.41-o,top-.33)],ink.name,INK,[k,k*.96,k*.9])

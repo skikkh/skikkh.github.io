@@ -1,3 +1,4 @@
+import {record,plate} from './ext-l-ink.js'
 // 11-5 金色の門の両側。案内所と右扉の既設枠はそのまま使う。
 // 11-2既設の切り出しと元の門上彫刻は維持。展示・人物・細かい絵柄は描き加えない。
 import * as T from './lib/three.module.min.js'
@@ -82,22 +83,19 @@ export function valleyGate(meshes,light){
  const mat=meshes[start].material
  // 短い距離でだけ案内所の文字を解像させる。
  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=80
- const ctx=canvas.getContext('2d')
+ const ctx=record(canvas)
  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle'
  ctx.font='54px serif';ctx.fillText('INFORMATION CENTER',384,42,726)
- mat.uniforms.courtTitle={value:new T.CanvasTexture(canvas)}
- mat.fragmentShader='uniform sampler2D courtTitle;\n'+mat.fragmentShader.replace('if(any(isnan(result))',`
-  vec2 ct=vec2(dot(P.xz-vec2(242.881176,-170.930697),vec2(-.588698529,-.808352672)),P.y);
+ // 字は画像を通さず、門の上の青い帯の面へ輪郭のまま置く。
+ plate(meshes[start],canvas,light,{at:[x0+.178*-.588698529+.1406*.808352672,2.782,z0+.178*-.808352672+.1406*-.588698529],right:[3.327*-.588698529,0,3.327*-.808352672],down:[0,-.297,0],
+  tail:'result=vec3(.693,.601,.382)*mix(1.,.265,power);',name:'第16便130 案内所の館名の字'})
+ mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
   // 図3。上部の窓は枠内に埋めた板ポリゴン。ガラス表面だけに反射を付ける。
   float paneDepth=dot(P.xz-vec2(242.881176,-170.930697),vec2(.808352672,-.588698529));
   if(P.y>4.569&&P.y<5.921&&abs(paneDepth+.0829)<.003&&abs(n.y)<.12){
    vec3 ray=reflect(-view,n);
    vec3 env=mix(vec3(.136,.109,.093),atmosphere(ray),smoothstep(-.13,.27,ray.y));
    result=mix(result,env*mix(.72,.154,power),.15+.41*pow(1.-sat(abs(dot(view,n))),4.));
-  }
-  if(U.x<.5&&ct.x>.18&&ct.x<3.505&&P.y>2.49&&P.y<2.78){
-    float printed=texture2D(courtTitle,(ct-vec2(.178,2.485))/vec2(3.327,.297)).a;
-    result=mix(result,vec3(.693,.601,.382)*mix(1.,.265,power),printed*(1.-smoothstep(12.,24.,distance(P,cameraPosition))));
   }
   if(any(isnan(result))`)
 }

@@ -5,7 +5,9 @@ import {readModel,modelSignal} from './resources.js'
 import {districts} from './grove-districts.js'
 import {summerStock,summerStem,summerShoots,summerShape} from './tree-sample-summer.js'
 import {measuredRootDepth} from './park-plants.js'
-import {surveyedStem,genericStem,sprigs,woodGeometry,sprayShape,leafShape} from './measured-canopy.js'
+import {surveyedStem,genericStem,sprigs,woodGeometry} from './measured-canopy.js'
+import {sprayShape,leafShape} from './ext-common-s-leaf.js'
+import {prune} from './ext-common-s-thin.js'
 const square=x=>x*x
 const decoder=new TextDecoder()
 function pool(scene,light,{mat,cutout},shape,capacity,name){
@@ -139,7 +141,7 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
  function build(t,row,dt){
    const {own}=t,tree=own?own.tree():row?surveyedStem(row):genericStem(t.g,t.form)
    const seed=own?own.seed:row?row[3]:Math.round(t.x*1000)*31+Math.round(t.z*1000)
-   const twigs=t.summer?summerShoots(tree,t,seed):sprigs(tree,seed,own?.trim),m=twigs.length/8
+   const twigs=t.summer?summerShoots(tree,t,seed):t.tips?prune(sprigs(tree,seed),t.tips):sprigs(tree,seed,own?.trim),m=twigs.length/8
    t.size=m
    if(t.summer?summerCount+m>coarse.capacity:total+m>sprays.capacity)return false
    const slot=free.pop(),{x,y,z}=t

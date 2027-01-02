@@ -4,7 +4,7 @@
 // 左右の境は協会のJ棟平面図（2024-05-13、幅16.75m）と2025-10-04の店内写真の撮影位置から決めた。
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
-const version='b3',X=-627.42219,Z=-218.80315,A=-.83168084,B=-.55525398
+const version='dbba8fca25',X=-627.42219,Z=-218.80315,A=-.83168084,B=-.55525398
 export const at=[X,Z,A,B]
 export const bashoLocal=(x,z)=>{const u=x-X,v=z-Z;return [A*u+B*v,B*u-A*v]}
 export const bashoWorld=(a,q)=>[X+A*a+B*q,Z+B*a-A*q]
@@ -216,7 +216,7 @@ export function basho(key,meshes,light,mobile=false,renderer){
  async function enter(base){
   busy=true
   try{
-   const [kit,room]=await Promise.all([import(new URL('./convenience-kit.js?v=171a',import.meta.url).href),import(new URL('./b44-basho.js?v='+version,import.meta.url).href)])
+   const [kit,room]=await Promise.all([import(new URL('./convenience-kit.js?v=0dacb4685f',import.meta.url).href),import(new URL('./b44-basho.js?v='+version,import.meta.url).href)])
    if(!near||!base.parent)return
    const made=kit.storeKit(T,{light,mobile,air,shade,vert,varying},site,room.bashoStore(plan))
    front=bashoFront(meshes)

@@ -12,7 +12,7 @@ function shell(a){
  const c0=.06,c1=.11,cz=.05+(W-.10)*.8/12,edge=z=>c0+(c1-c0)*Math.max(0,1-Math.min(-z-.05,W-.05+z)/(cz-.05))
  // 接客面。uは z。
  a.at(0,0,0,-H,a=>{
-  pierced(a,[-W+R,-R,B,T],serve,0,PAINT,RED);reveal(a,serve,{},SATIN,[.70,.71,.71],[.56,.57,.57])
+  pierced(a,[-W+R,-R,B,T],serve,0,PAINT,RED);reveal(a,serve,{},SATIN,[.80,.80,.78],[.62,.62,.60])
   pierced(a,[-W+cz,-cz,B+.05,T-.05],serve,-c0,ROOM,warm)
  })
  // 縦の角の丸み。左右とも裾まで下がる。
@@ -75,12 +75,24 @@ function lids(a){
 function inside(a){
  const top=1.452,floor=B+.05
  // 接客口の下の台と、丸い容器の列。
- a.poly([[.06,top,-.06],[.62,top,-.06],[.62,top,-W+.06],[.06,top,-W+.06]],STEEL,[.60,.60,.59])
+ // 天板を各容器の中心間で区切る。丸い口を一枚板で塞がない。
+ const rim=Array.from({length:16},(_,k)=>[.112*Math.cos(k*H/4),-.112*Math.sin(k*H/4)])
+ const steel=[.60,.60,.59]
  a.at(.62,0,0,H,a=>rect(a,.06,W-.06,floor,top,0,STEEL,[.46,.46,.45]))
  for(let j=0;j<4;j++)for(let i=0;i<2;i++){
   const x=.20+i*.235,z=-.47-j*.245
-  a.lathe([[.112,.002],[.112,.016],[.098,.018],[.092,-.055],[0,-.060]],STEEL,[.70,.70,.69],16,x,top,z)
-  a.lathe([[.089,-.030],[.055,-.012],[0,-.006]],ROOM,[.86,.84,.77],12,x,top,z)
+  const left=i?x-.235/2:.06,right=i ? .62 : x+.235/2
+  const front=j?z+.245/2:-.06,rear=j===3?-W+.06:z-.245/2
+  const corners=[[right,top,rear],[left,top,rear],[left,top,front],[right,top,front]]
+  const lip=rim.map(([dx,dz])=>[x+dx,top,z+dz])
+  // 四隅から各90度分を張り、辺の中央は三角形でつなぐ。
+  for(let k=0;k<4;k++){
+   const corner=corners[k],start=4*k
+   a.poly([corners[(k+3)%4],corner,lip[start]],STEEL,steel)
+   for(let m=start;m<start+4;m++)a.poly([corner,lip[(m+1)%16],lip[m]],STEEL,steel)
+  }
+  a.lathe([[.112,0],[.112,.016],[.098,.018],[.089,-.030]],STEEL,[.70,.70,.69],16,x,top,z)
+  a.lathe([[.089,-.030],[.055,-.012],[0,-.006]],ROOM,[.86,.84,.77],16,x,top,z)
  }
  // 窓の右の壁際に重ねた、紙を巻いたコーン。
  for(let j=0;j<2;j++)for(let i=0;i<5;i++){

@@ -2,6 +2,7 @@
 // WC36・38 は前室、WC37 は迷子／ベビーセンター側の窓列。
 import {workbench} from './facility-kit.js'
 import {plan,elevation,finish} from './gate-room-kit.js'
+import {eastEntry,eastBoards} from './ext-w-east3.js'
 const first=plan(646,-119,39.15),second=plan(626,-93,39.15),third=plan(605,-69,39.15)
 // 近景（service-east-wing.js）が出ている間は隠す、東棟2の入口の窓。
 export const eastFront={far:null}
@@ -33,8 +34,9 @@ function east2(kit){
   front(-28.18,27.12,15.317,4.372,4.414,0x494747,.092,'鋼板')
   side(27.064,z-.057,15.331,null,2.9,0x58575a,.109,'外壁')
   side(-27.56,-15.07,z-.01,null,2.9,0x5b514d,.12,'外壁');side(-27.93,-15.07,15.33,2.87,4.383,0x6a605b,.52,'外壁');side(-28.17,-15.07,15.33,4.372,4.414,0x494747,.07,'鋼板');side(-27.63,-15.07,z,0,.081,0x3c393a,.02)
-  // 側面の高窓。手前の4枚は実写、奥の列の枚数と右端は柱に隠れるため推定。
-  for(const [a,b,n]of [[7.36,10.84,4],[-3.86,4.84,10]]){
+  // 側面の高窓。手前の4枚は実写。奥は2枚組の窓が約0.11mの壁をはさんで3つずつ2組（実写94-0と94-1の2枚から解き、位置のずれは2cm以内）。
+  // 奥の組の左の2つは柱と看板に一部が隠れ、幅は手前の3つと同じとした。
+  for(const [a,b,n]of [[7.36,10.84,4],...[4.55,2.78,1.04,-2.51,-4.27,-6.03].map(v=>[v-.78,v+.78,2])]){
     side(-27.62,a,b,2.2,2.63,0x364048,.03,'窓')
     for(let i=0;i<=n;i++){const v=a+i*(b-a)/n;side(-27.63,v-.045,v+.045,2.16,2.67,0x9a8269,.07,'鋼板')}
     for(const y of [2.17,2.66])side(-27.63,a-.045,b+.045,y-.03,y+.03,0x9a8269,.075,'鋼板')
@@ -52,9 +54,9 @@ function east2(kit){
   for(const [l,r,n]of [[-18.43,-9.76,5],[-7.58,-2.39,3],[1.33,4.67,2],[10.3,13.68,2],[17.51,22.75,3]])windowrow(l,r,-15.092,n,.823,1.823)
   front(-28.17,27.06,15.317,2.857,2.902,0x444142,.07,'鋼板')
 }
-function east3(kit){
+function east3(kit,ground){
   const {pos}=third
-  const {front,aside,side,board,lobby}=elevation(kit,third)
+  const {front,aside,side}=elevation(kit,third)
   const z=-7.52
   // 広場に向く端と、南西の通路側。軒は0.5m出て、壁はその奥（East-012から）。
   side(-26.53,-7.62,7.42,null,2.83,0x5f5f62,.12,'外壁');side(-26.84,-7.92,7.92,2.8,4.19,0x6c6d71,.5,'外壁')
@@ -66,20 +68,20 @@ function east3(kit){
   front(-27.09,.61,z-.177,2.576,2.601,0x4e494a,.465,'鋼板')
   aside(-26.59,-13.77,z);aside(-8.52,.61,z)
   for(const x of [-26.535,.553])side(x,z-.409,z,null,2.59,0x595659,.109,'外壁')
-  lobby(-13.77,-8.52,z,3.45,[[-13.59,-12.22],[-11.78,-10.45],[-10.04,-8.645]],[[-12.055,.271,.87],[-10.226,.29,.88]])
-  board(-14.46,z)
+  eastEntry(kit,{front,side,aside},pos,ground)
 }
 function build(scene,light,ground){
   const kit=workbench(scene,light,'東棟トイレ E31 E32 E33',626,-93,75,ground)
-  east1(kit);east2(kit);east3(kit)
+  east1(kit);east2(kit);east3(kit,ground)
   const out=finish(kit.end()),far=out.group.getObjectByName('窓口')
   far.material=out.group.getObjectByName('窓').material;eastFront.far=far
+  eastBoards(light,third.pos,out.group)
   out.passage=(x,z)=>{
     if(Math.abs(x-626)>66||Math.abs(z+93)>66)return false
     const [a,b]=first.uv(x,z)
     if(a> -21.19&&a< -17.64&&b> -12.28&&b< -8.69)return true
     const [u,v]=third.uv(x,z)
-    return u> -13.77&&u< -8.52&&v> -8.77&&v< -4.07
+    return u> -13.77&&u< -8.52&&v> -8.77&&v< -4.07||u> -8.6&&u< -6.05&&v> -7.2&&v< -5.28
   }
   return out
 }

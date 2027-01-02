@@ -1,23 +1,83 @@
+import {sitePlants} from './ext-b-solar-ground.js'
 import {railPlanting} from './woods-ascent.js'
 import {trimSkyRamp} from './roof-ramp-trim.js'
+import {islandLawn} from './ext-lawn-island.js'
 import {restLawn} from './group-rest-lawn.js'
+import {walletLawn} from './ext-d-wallet-lawn.js'
+import {plantGarden} from './ext-d-plant-garden.js'
+import {forestGarden} from './ext-d-forest-paths.js'
+import {eastGarden} from './ext-d-east-rocks.js'
+import {forecourtPaint} from './ext-f-commons-floor.js'
+import {shrubTuft} from './ext-common-s-shrub.js'
+import {scrub} from './ext-west-scrub.js'
+import {seaWastePlants} from './ext-mobility-ground.js'
+import {windTufts} from './ext-wind-beds.js'
+import {bamboo} from './ext-common-s-bamboo.js'
+import {parted,thicket} from './ext-common-s-thicket.js'
+import {pineGrove} from './ext-common-s-trees.js'
+import {palmGrove} from './ext-common-s-palm.js'
+import {featherGrove} from './ext-common-s-feather.js'
+import {plazaShrubs} from './ext-common-s-plaza.js'
+import {swissGarden} from './ext-common-s-swiss.js'
+import {gapBeds} from './ext-common-s-gaps.js'
+import {lowIsles,lowBeds} from './ext-common-s-lawn-isle.js'
+import {cityBeds} from './ext-common-s-city-bed.js'
+import {gasBeds} from './ext-common-s-gas-bed.js'
+import {lawnPlot,wedgeBeds} from './ext-common-s-two-plots.js'
+import {isleCells,isleBBeds} from './ext-common-s-b-isles.js'
+import {rockCells,rockBeds} from './ext-common-s-rock-beds.js'
+import {gateCells,gateBeds,clearPots} from './ext-common-s-gate-isles.js'
+import {gateBedCells,gateStray,plazaBeds} from './ext-common-s-gate-beds.js'
+import {nomoFoot,cornerCells} from './ext-common-s-nomo-foot.js'
+import {electricCells,electricBeds} from './ext-common-s-electric-beds.js'
+import {shoreGrass} from './ext-common-s-shore.js'
+import {westCells,westBeds} from './ext-common-s-electric-west.js'
+import {quayPines,quayPlants} from './ext-quay-beds.js'
+import {plantBeds} from './ext-common-s-bed.js'
+import {turfTuft,turfRows,turfFar,longTuft,turfTop} from './ext-common-s-turf.js'
+import {shortLawn} from './ext-common-s-lawn.js'
+import {fan,one,wrapSphere} from './ext-common-s-fan.js'
+import {longTuftFar} from './ext-common-s-turf.js'
+import {courtPlants} from './ext-common-s-court.js'
+import {southeastPlants} from './ext-common-s-southeast.js'
+import {miraiLawns} from './ext-common-s-mirai-lawn.js'
+import {miraiBerm} from './ext-i-mirai-berm.js'
+import {solarVerge} from './ext-common-s-verges.js'
+import {roadsidePlants} from './ext-common-s-roadside.js'
+import {nttPlants} from './ext-common-s-ntt.js'
+import {ledgePlants} from './ext-common-s-ledge.js'
+import {islePlants} from './ext-common-s-isle.js'
+import {nomoPlants} from './ext-common-s-nomo.js'
+import {arenaPlants} from './ext-common-s-arena.js'
+import {arenaEastPlants} from './ext-common-s-arena-east.js'
+import {southLot} from './ext-common-s-southlot.js'
+import {outerVerge} from './ext-common-s-north.js'
 import {lowApproach} from './east-approach.js'
+import {bedGround} from './ext-r-blooms.js'
+import {lawnHeight,lawnTiles,roofPlant,roofBlue,roofThin,roofBand} from './ext-r-roof-bands.js'
 import {arenaTurf} from './arena-verge.js'
 import {stoneBorders} from './venue-stone-borders.js'
 import {extendVerges} from './venue-verges.js'
+import {forestWalk} from './ext-g-forest-walk.js'
 import {electricityTurf} from './electricity-visit.js'
 import {playGravel,playSoil,playHedge} from './playground-gravel.js'
 import {playgroundBed} from './playground-bed.js'
 import {guideBed} from './east-guide-bed.js'
+import {restCage} from './ext-g-small.js'
 import {monacoSoil} from './monaco-palms.js'
 import {schoolStones} from './school-border.js'
 import {womenBedOverlap} from './women-garden.js'
 import {fitGravel,dateGravel} from './banks.js'
+import {bedGravel} from './ext-common-bed-gravel.js'
 import {fillStock,blendStock} from './collar.js'
+import {domeBeds} from './ext-dome-yard.js'
+import {clearCourt} from './ext-common-s-saudi-west.js'
 import {mergeSoils,repaveBeds,bedGrass,wellGrass,lush} from './venue-grass.js'
 import {fitParkFoliage,prepareCanyon,treeWells} from './park-seats.js'
 import {avenuePaving,avenueSoil} from './avenue-beds.js'
-import {linkGrass,linkBed} from './roof-links.js'
+import {nordicFront} from './ext-g-nordic-wall.js'
+import {linkGrass,linkBed,edgeTiles} from './roof-links.js'
+import {civilFloor,civilTurf} from './ext-g-civil.js'
 // トイレ4の手洗い前。植込みの推定範囲に含まれた床のみ対象。
 function clayFloor(x,z){
   if(x< -240||x> -234||z< -267||z> -260)return false
@@ -27,12 +87,29 @@ function clayFloor(x,z){
   return u>397&&u<475&&v>386&&v<523
 }
 import {rootbed,bankFinish} from './rootbed.js'
+import {bankFar,bankLeaf} from './ext-common-s-bank.js'
+import {cellPlot} from './ext-cell-concrete.js'
 import {bankCover} from './shore.js'
+import {nomoSand} from './ext-i-grounds.js'
+import {nomoLawn,nomoBare} from './ext-common-s-nomo-lawn.js'
+import {nttClear,edgePlants} from './ext-i-ntt-lawn.js'
+import {eastVerge} from './ext-arena-east.js'
+import {dutchBed} from './ext-f-dutch-bed.js'
+import {studioBed,studioShrubs} from './ext-f-studio-side.js'
+import {hillGrass} from './ext-f-hungary-hill.js'
+import {polandBed} from './ext-f-poland-court.js'
 import {fillInterior,fillWoods,openBeds,ringEdge,turfLawns} from './bed-interior.js'
+import {miraiBeds,miraiGarden} from './ext-mirai-garden.js'
+import {futureBeds} from './ext-common-q-future-vendor.js'
+import {rows as binRows,binBeds} from './ext-common-q-bins.js'
+import {spots as taps} from './ext-common-q-fountain.js'
+import {tapSide} from './ext-common-q-tap-side.js'
 // 位置と層の高さは断面集計。葉数・個体ごとの向き・色・遮蔽の幅は描画近似。
 import * as T from './lib/three.module.min.js'
+import {sandBeds} from './ext-c-forest-sand.js'
 import {unpack} from './data.js'
 import {discardBuffer} from './static-memory.js'
+import {coolBeds,coolLawn} from './ext-cool-spot.js'
 import {air,shade,wrap} from './light.js'
 
 const N=40, bytes=4*N*N
@@ -115,38 +192,15 @@ function eastSouthDetails228(T,scene,light,nav){
   {
     const x=120.425,z=117.89,y=ground(x,z),iron=0x34383f
     profile(x,y,z,20,[[.161,-.018],[.161,.032,iron],[.126,.041,0x494c51],[.096,2.73,iron,.76],
-      [.086,2.757,0x494d50],[.073,5.511,iron],[.042,5.59,iron],[.042,5.98,0x55595e]])
-    profile(x,y,z,24,[[.302,5.941],[.356,5.982,0x62676d],[.356,6.036,iron],[.317,6.078,0x515760],[0,6.096,0x64676a]])
+      [.086,2.757,0x494d50],[.073,5.511,iron],[.042,5.59,iron],[.042,5.84,0x55595e]])
+    // 笠と光る面は四角い形で ext-common-q-disc-lamp.js が描く。
     const angle=Math.atan2(.836,-.548)
     box(x+.132,y+1.445,z-.181,.224,.517,.255,angle,0x3a3b42)
     box(x+.196,y+1.446,z-.283,.018,.463,.231,angle,0x64666c)
     box(x-.234,y+4.485,z+.355,.873,.025,.024,angle,iron)
-    // Chowa-21に正対する面。青・黄の図形の外縁と白い抜きを採寸。幕の反りは点群の近似。
-    // 背面はChowa-23で別配色が見える。陰になった細部、上辺の折返し、文字は未確認。
-    function cloth(u,v){
-      const oval=(x,z,a,b,s=0)=>((u-x-s*(v-z))/a)**2+((v-z)/b)**2<1
-      const blue=0x00b8de,yellow=0xe7df62,pale=0xdbe5f3
-      if(oval(.526,.538,.026,.057,.83)||oval(.883,.473,.022,.039,.8))return 0x1663ac
-      if(oval(.477,.555,.059,.091,.88)||oval(.892,.471,.046,.069,.95))return pale
-      if(oval(.171,.581,.447,.197,.15)||oval(.99,.416,.199,.117,.21))return blue
-      if(oval(.48,.282,.309,.117)||oval(.766,.258,.21,.072,-.6)||oval(.102,.083,.19,.065))return yellow
-      if(oval(.586,.079,.258,.103)||oval(.196,.175,.081,.142,-1.57))return blue
-      if(oval(.066,.908,.124,.074)||oval(.749,.851,.078,.055)||oval(.714,1.008,.157,.078)||oval(.97,.694,.091,.026))return 0x029cca
-      if(oval(.39,.939,.081,.125,-1.43)||oval(1.013,.875,.157,.113))return yellow
-      return pale
-    }
-    for(let i=0;i<=36;i++)for(let j=0;j<=20;j++){
-      const u=j/20,v=i/36,s=.14+.663*u,d=v*(.033*Math.sin(u*8.7+v*5.28)-.03*u)
-      const k=point(x-.548*s+.836*d,y+4.417-1.487*v,z+.836*s+.548*d,cloth(u,v))
-      if(i&&j)tri.push(k-22,k-21,k,k-22,k,k-1)
-    }
     for(const s of [.183,.737])box(x-.548*s,y+4.448,z+.836*s,.009,.066,.009,angle,0x565b60)
     limits.push([x,z,.162])
     mesh('東南・日傘横の円盤灯と幟',matte)
-    profile(x,y,z,24,[[.302,5.974],[.307,5.941,0xf2efdc],[0,5.927,0xfff8e3]])
-    const lens=light.material(11,null,[1,1,1],true)
-    lens.side=T.DoubleSide
-    mesh('東南・円盤灯の下面',lens)
   }
   // 植木鉢の底の絞り、胴、返しと実際に下がった用土面。貫通する幹は既存の株。
   function pot(x,z,r,h,c){
@@ -362,6 +416,9 @@ function survey(raw,trees,soils){
   electricityTurf(cells,key)
   guideBed(cells,key,trees)
   lowApproach(cells,key)
+  clearCourt(cells)
+  clearPots(cells)
+  gateStray(cells)
   repaveBeds(cells)
   c19LimitBeds(cells)
   return {cells,level,rise}
@@ -782,12 +839,16 @@ function embankments(scene,nav,field,material){
   // 植樹床は舗装と条件が違うので、確定済みの専用材質で条件を評価する。
   raised.onBeforeCompile=material.onBeforeCompile
   raised.customProgramCacheKey=material.customProgramCacheKey
+  bankFar(raised)
   playgroundBed(scene,field,nav.park.ground,raised)
+  const yard=scene.getObjectByName('光の広場・遊具西の植え込み')?.geometry
+  yard?.setAttribute('bankLeaf',new T.BufferAttribute(bankLeaf(yard,cells,key),1,true))
   const banks=[]
   for(const [id,{xyz,indices}] of parts){
     if(!indices.length)continue
     const g=new T.BufferGeometry()
     field.refine(g,xyz,indices,typeof id==='string')
+    g.setAttribute('bankLeaf',new T.BufferAttribute(bankLeaf(g,cells,key),1,true))
     g.computeBoundingSphere()
     const mesh=new T.Mesh(g,raised)
     mesh.name='植樹床・舗装からの比高'
@@ -1118,7 +1179,18 @@ function surface(scene,field,open){
     }
   }
   extendVerges(field.cells,key)
+  domeBeds(field.cells,key,true)
   mats.add(plaza)
+  islandLawn(field.cells,true)
+  lowIsles(field.cells)
+  lawnPlot(field.cells)
+  isleCells(field.cells)
+  rockCells(field.cells)
+  gateCells(field.cells)
+  gateBedCells(field.cells)
+  cornerCells(field.cells)
+  electricCells(field.cells)
+  westCells(field.cells)
   const anchor='float lambert=sat(dot(n,sun));'
   for(const mat of mats){
     if(!mat.fragmentShader.includes(anchor))throw Error('植樹床の地表照明の挿入位置を確認してください')
@@ -1158,9 +1230,11 @@ function surface(scene,field,open){
     `:''}
     if(raisedBed||${outer?'bedDist<94.75||eastKeep>0.':'(openBed>.01||bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
       vec4 soil=${outer?'bedDist<28.?textureLod(tex,(P.xz-bedOrigin+vec2(.1,-3.1))/(.2*vec2(textureSize(tex,0))),0.):vec4(0.)':'factors'};
+      // 縁の補間で被覆だけが薄まり、茶色くにじむのを防ぐ。
+      soil.r=min(1.,soil.r/clamp(soil.a,.4,1.));
       ${outer?'':'soil.a=max(soil.a*smoothstep(.4,.89,textureLod(tex,U,0.).r),openBed);'}
       float strength=1.-smoothstep(24.,${outer?'28.':'31.'},bedDist);
-      float blend=raisedBed?1.:smoothstep(${outer?'.374,.57':'.19,.47'},soil.a+.054*(sampleGrit.r-.5))*${outer?'strength':'mix(strength,1.,smoothstep(.0,.19,openBed))'};
+      float blend=raisedBed?1.:smoothstep(${outer?'.446,.446+.03+min(.1,2.*max(soilWidth.x,soilWidth.y))':'.19,.47'},soil.a+.054*(sampleGrit.r-.5)${outer?'+.07*(soilGrain(floor(P.xz*41.))-.5)':''})*${outer?'strength':'mix(strength,1.,smoothstep(.0,.19,openBed))'};
       ${outer?`
       #ifndef RAISED_BED
         if(bedDist>24.){
@@ -1232,11 +1306,13 @@ function surface(scene,field,open){
         vec3 chips=textureLod(grain,q*1.31,clamp(log2(max(.5,dist*.46)),0.,5.)).rgb;
         vec3 humus=textureLod(grain,q*.517,clamp(log2(max(.5,dist*.18)),0.,4.)).rgb;
         float collar=soil.b*strength;
-        float cover=smoothstep(.25,1.,soil.r)*${outer?'(raisedBed?strength:1.)':'mix(strength,1.,openBed)'};
+        float cover=smoothstep(.2,.72,soil.r)*${outer?'(raisedBed?strength:1.)':'mix(strength,1.,openBed)'};
         float leafy=smoothstep(.38,.73,humus.g+.19*chips.b)*cover*(1.-collar);
         // 低い緑の被覆。暗い芝と表土の境目に地際の細葉の陰影を残す。
         float matCover=smoothstep(.72,.94,soil.r)*(1.-smoothstep(.119,.241,soil.g));
         leafy=max(leafy,matCover*(.73+.25*humus.g)*(1.-collar)*strength);
+        // 会場の西端の盛り上げた床。細かな被覆の表が届かない28m以遠でも、茶色い裸地に見せない。
+        if(raisedBed&&P.x< -560.)leafy=max(leafy,(1.-strength)*(.62+.38*humus.g));
         float footprint=max(soilWidth.x,soilWidth.y);
         vec2 cluster=q*vec2(38.,53.)+2.7*humus.gb;
         float seed=soilGrain(floor(cluster));
@@ -1247,7 +1323,16 @@ function surface(scene,field,open){
         vec2 grainTilt=offset*edge*(1.-smoothstep(.077,.26,length(offset)));
         vec2 micro=vec2(chips.r-.5, chips.g-.5)*.38+grainTilt*(.86+seed)+vec2(grit,-grit)*.24;
         float fleck=(seed-.5)*(1.-smoothstep(.013,.043,footprint));
-        vec3 tint=mix(vec3(.268,.219,.16),vec3(.168,.232,.094),leafy);
+        // 芝と土の色。協会の360度実写の日なたで、隣の床との明るさの比から決めた（一覧.md のS02）。
+        float dryTurf=smoothstep(.36,.72,textureLod(grain,P.xz*.083,1.).g*.6+humus.r*.4);
+        vec3 turfTone=mix(vec3(.308,.386,.174),vec3(.422,.415,.220),dryTurf*.6);
+        // 葉の束の陰影。立体の芝が届かない所でも、のっぺりした面に見せない。
+        float bunch=textureLod(grain,P.xz*vec2(.83,.91),clamp(log2(max(.5,dist*.29)),0.,5.)).g+.7*textureLod(grain,P.zx*.31+.4,clamp(log2(max(.5,dist*.1)),0.,4.)).r;
+        turfTone*=.62+.62*smoothstep(.45,1.15,bunch);
+        // 立体の草が届かない距離では、測量の丈が高い所に下草の色を出す。大阪市の空中写真と公式VR 360・369で、森の地面は下草に覆われ土が見えない。
+        float under=smoothstep(14.,30.,dist)*smoothstep(.09,.20,soil.g)*cover*(1.-collar);
+        turfTone=mix(turfTone,vec3(.205,.262,.142)*(.62+.62*smoothstep(.45,1.15,bunch)),under);leafy=max(leafy,.94*under);
+        vec3 tint=mix(vec3(.415,.385,.360),turfTone,leafy);
         ${outer?`
         // 679-0 の芝。接地部と日陰は既存の光源を使い、下地の植栽色のみ補う。
         if(all(lessThan(abs(P.xz-vec2(342.3,28.9)),vec2(2.3,2.5)))){
@@ -1262,13 +1347,13 @@ function surface(scene,field,open){
           tint=mix(tint,vec3(.487,.741,.216),turf);
           occ+=.15*turf*blend*(1.-occ);
         }
-        // 公式151-1・152-3。館名板の奥は短い黄緑の芝で、建物側にかけて土がのぞく。
+        // 公式151-1・152-3。館名板の奥は淡い砂地。敷いた砂の縁に残る土も同じ色にそろえる。
         vec2 nomo=P.xz-vec2(471.773,-16.906);
         float along=dot(nomo,vec2(-.63826,.76982)),behind=dot(nomo,vec2(.76982,.63826));
         float dryGrass=(1.-smoothstep(4.2,7.6,abs(along-1.1)))*(1.-smoothstep(3.7,7.4,abs(behind-3.4)));
         if(dryGrass>.0){
           float straw=smoothstep(.34,.79,.61*humus.g+.26*chips.g+.21*soil.r);
-          vec3 shortGrass=mix(vec3(.47,.416,.259),vec3(.349,.389,.163),straw);
+          vec3 shortGrass=mix(vec3(.505,.48,.515),vec3(.455,.435,.46),straw);
           tint=mix(tint,shortGrass,.91*dryGrass*(1.-collar));
         }
         // 公式109-2。東ゲートの樹下は低い草と褐色の地面。株元を避けた外周に白い小石。
@@ -1500,7 +1585,7 @@ function foliage(shrub,near,detail=false){
       for(let k=0;k<11;k++){
         const t=1-.075*k,l=.221+.203*rand()
         const hue=rand(),theta=a+2.4*k+rand()*.54,v=.181*rand()-.092
-        const tone=[.122+.197*hue,.234+.165*hue,.084+.08*hue]
+        const tone=[.205+.2*hue,.352+.165*hue,.124+.09*hue]
         if(near||j<3&&k%2===0)leaf(dx*t,t*h,dz*t,theta,l,v,.02+.063*l,near?.041+.021*hue:.142,tone)
         else rand()
       }
@@ -1616,6 +1701,8 @@ function leaves(light,park){
         float direct=.136+.758*max(0.,facing)+blade*diffusion*(.471*max(.0,-facing)+through*.71);
         float skyWeight=(.86+.36*abs(n.y))*openSky;
         vec3 indirect=mix(vec3(.59,.494,.337),sky,sat(.65+.35*n.y));
+        // 昼の草と低木: canopy.js の葉と同じ直し（陰の側だけを明るく、緑の鮮やかさを抑える）。
+        albedo*=mix(vec3(1.06,.93,1.10),vec3(1.),dusk);skyWeight*=mix(1.40,1.,dusk);
         vec3 c=albedo*(indirect*skyWeight+vis*key*direct);
         c+=albedo*vec3(.122,.154,.078)*openSky*sat(.44-.63*n.y);
         c+=mix(vec3(.069,.068,.035),vec3(.088,.082,.047),dusk)*albedo;
@@ -1706,7 +1793,7 @@ function specimens(t,ground){
     const w=Math.min(clear-jitter-.007,(bush?.204:top<.15?.077:.166)+rand()*.129+top*.194)
     const h=Math.min(.021+(bush?3.9:1.88)*w,top*(.68+.467*rand())),tone=.82+.336*rand()
     const angle=tau*rand(),hue=.879+.344*rand()
-    if(t.interior[i]!==1)continue
+    if(t.interior[i]!==1||!rows&&top<turfTop)continue
     // 同じ起点から伸ばし、株の中心を支持面にわずかに埋め込む。
     const y=ground(x,z)-.009
     if(rows)rows.push(x,y,z,w,h+.009,angle,tone,hue,+bush)
@@ -1734,11 +1821,12 @@ function specimens(t,ground){
   return new Float32Array(t.bankLimit?t.bankLimit(rows):rows)
 }
 
-function lowCover(t,ground){
+function lowCover(t,ground,cells){
   if(t.guide)return t.guide(lowCover,ground)
   if(t.monaco)return t.monaco(lowCover,ground,true)
   if(t.school)return t.school(lowCover,ground,true)
   if(t.local)return t.local[1]
+  if(!eastPatch(t)){const turf=turfRows(t,ground,cells,key);return new Float32Array(t.bankLimit?t.bankLimit(turf):turf)}
   const rand=random(Math.imul(t.x,554443)^Math.imul(t.z,317437)^89237)
   const east=eastPatch(t)
   const out=t.bankLimit||east?[]:null
@@ -1848,26 +1936,42 @@ function ribbons(near,under=false){
 
 function meadow(t){
   const rand=random(Math.imul(t.x,583181)^Math.imul(t.z,937813)^287445)
-  const data=t.data,span=[.214,.023,.055,.127],step=[.093,.018,.052,.085]
+  const data=t.data,step=[.093,.018,.052,.085]
+  // 測量の時に手すりや機器の陰で抜けた升も、隣の株から続く斜面の高さに植える。
+  const base=new Float32Array(N*N).fill(-9),far=(x,z)=>.3485*Math.hypot(x,z)
+  for(let i=0,k=N*N/8;i<N*N;i++)if(data[i>>3]&(1<<(i&7))){
+    base[i]=(data[k]+256*data[k+1])*.001-far(t.x+i%N*.2,t.z+Math.floor(i/N)*.2);k+=4
+  }
+  if(!base.some(v=>v>-200&&v!==-9)&&![0,4,7.9].some(u=>[0,4,7.9].some(v=>lawnHeight(t.x+u,t.z+v)>0))){const edge=[];linkBed(t.x,t.z,edge,rand);return new Float32Array(edge)}
+  const reach=new Float32Array(base)
+  for(let pass=0;pass<2;pass++){
+    for(let i=0;i<N*N;i++)if(reach[i]===-9)reach[i]=i%N&&reach[i-1]!==-9?reach[i-1]:i>=N?reach[i-N]:-9
+    for(let i=N*N-1;i>=0;i--)if(reach[i]===-9)reach[i]=(i+1)%N&&reach[i+1]!==-9?reach[i+1]:i<N*N-N?reach[i+N]:-9
+  }
   let end=N*N/8,size=0
   for(let i=0;i<N*N;i++){
-    if(!(data[i>>3]&(1<<(i&7))))continue
-    const k=end,y=(data[k]+256*data[k+1])*.001
-    end+=4
-    const u=t.x*5+i%N,v=t.z*5+Math.floor(i/N),width=data[k+3]>>6
+    const real=data[i>>3]&(1<<(i&7)),gx=t.x+i%N*.2,gz=t.z+Math.floor(i/N)*.2
+    const bed=bedGround(gx,gz),kind=bed?0:roofBand(gx,gz),lawn=lawnHeight(gx,gz)
+    if(lawn<0){if(real)end+=4;continue}
+    if(!real&&!(kind>0&&kind<7)&&!lawn&&!bed)continue
+    const k=real?end:-1,y=lawn||(real?(data[k]+256*data[k+1])*.001:bed||reach[i]+far(gx,gz))
+    if(real)end+=4
+    if(kind===7)continue
+    const u=t.x*5+i%N,v=t.z*5+Math.floor(i/N),width=real?data[k+3]>>6:0
     // 屋上.py と共通のハッシュ。緑地に再投影できた場所だけ座標をずらす。
     let seed=Math.imul(u+1720,73856093)^Math.imul(v+1720,19349663)
     seed=Math.imul(seed^(seed>>>16),0x7feb352d)
     seed=Math.imul(seed^(seed>>>15),0x846ca68b)
     seed^=seed>>>16
-    const move=(data[k+3]&32)?step[width]:0
+    const move=!real||data[k+3]&32?step[width]:0
     const x=u*.2+((seed&65535)/32767.5-1)*move,z=v*.2+((seed>>>16)/32767.5-1)*move
-    const radius=span[width]*(.88+.12*rand())
-    // 狭いマスクの縁で長い葉を束ねて立てず、支持幅に収まる低い部分だけ描く。
-    const h=Math.min(.019+radius*2.94,(.75+.25*rand())*data[k+2]*.01)
-    const tint=(data[k+3]&31)/31
-    const height=linkGrass(x,z,y,h),angle=tau*rand(),scale=.8+.32*rand(),phase=rand()
-    if(height>0)size=writePlant(size,x,y-.009,z,radius,height+.009,angle,scale,.847+.544*tint,phase)
+    const tint=real?(data[k+3]&31)/31:.35+.3*(seed>>>28)/15,angle=tau*rand(),scale=.8+.32*rand(),phase=rand(),keep=rand()
+    // 丈と密さは実写から（ext-r-roof-bands.js）。測量の丈は平均で28cmしかなく、葉先を拾えていない。
+    const [tall,share,spread,bright,red,shrub]=roofPlant(x,z,phase),bush=shrub>(seed>>>8&255)/255?20:0
+    if(keep>share)continue
+    const h=tall*(.74+.42*rand())*Math.min(1.12,Math.max(.85,real?(data[k+2]*.036)**.25:1))
+    const height=linkGrass(x,z,y,h),radius=height*spread*(.88+.24*rand())
+    if(height>0)size=writePlant(size,x,y-.009,z,radius,height+.009,angle,scale*bright,bush+(red>=10?red:(.94+.25*tint)*red),phase)
   }
   const extra=[]
   linkBed(t.x,t.z,extra,rand)
@@ -1955,6 +2059,8 @@ export async function seedbed(scene,light,nav,trees,mobile){
   function loadRoof(){
     if(!request)request=unpack('skymeadow').then(roofSurvey).then(value=>{
       roof=value
+      // 縁の張り出しだけがかかり、測量の株が無い区画。
+      for(const [i,j]of edgeTiles.concat(lawnTiles()))if(!roof.has(key(i,j)))roof.set(key(i,j),{x:i*8,z:j*8,data:new Uint8Array(N*N/8)})
       previous.x=Infinity
     }).catch(e=>{
       request=null
@@ -1974,7 +2080,17 @@ export async function seedbed(scene,light,nav,trees,mobile){
     if(!t.data[j]&&!t.data[j+1]&&!t.data[j+2]&&!t.data[j+3]&&!t.grass?.[i]&&t.interior?.[i]!==2)t.data[j]=4
   }
   moriInsideBeds(field.cells)
+  sandBeds(field.cells)
+  miraiBeds(field.cells)
+  futureBeds(field.cells)
+  binBeds(field.cells,binRows,[...taps,...tapSide.map(([x,z])=>[x-.35,z+.2])])
   fillWoods(nav.park)
+  nomoSand(field.cells)
+  nomoLawn(field.cells,key)
+  nttClear(field.cells)
+  eastVerge(field.cells)
+  dutchBed(field.cells,key);studioBed(field.cells,key);polandBed(field.cells,key)
+  coolBeds(field.cells)
   // P22 前庭の5704。左の入口と膜の継ぎ目の間。06OC95992A の茶色の地表が続く15中心。
   // 外装の板を切り欠く下で、既存の土と連続させる。既存の株の乱数と高さは維持。
   for(const [v,u0,u1] of [[663,835,836],[664,834,836],[665,834,836],[666,834,836],[667,835,837],[668,837,837]]){
@@ -1990,6 +2106,16 @@ export async function seedbed(scene,light,nav,trees,mobile){
       }
     }
   }
+  islandLawn(field.cells)
+  lowIsles(field.cells)
+  lawnPlot(field.cells)
+  isleCells(field.cells)
+  rockCells(field.cells)
+  gateCells(field.cells)
+  gateBedCells(field.cells)
+  cornerCells(field.cells)
+  electricCells(field.cells)
+  westCells(field.cells)
   // C03長椅子裏のG-4073。06OC95891Aで低木が続く北東寄りの欠け1中心だけ。
   {
     const u=948,v=-1131,t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N)))
@@ -1998,15 +2124,22 @@ export async function seedbed(scene,light,nav,trees,mobile){
       if(!t.data[j]&&!t.data[j+1]&&!t.data[j+2]&&!t.data[j+3]&&!t.grass?.[i]&&t.interior?.[i]!==2)t.data[j]=4
     }
   }
+  domeBeds(field.cells,key)
   const surfaceMap=surface(scene,field,openBeds(field,key,nav.park))
   arenaTurf(surfaceMap.plaza)
-  restLawn(surfaceMap.plaza,field.cells)
+  coolLawn(field.cells)
+  restLawn(surfaceMap.plaza,field.cells);forecourtPaint(surfaceMap.plaza);walletLawn(field.cells);plantGarden(field.cells);forestGarden(field.cells);eastGarden(field.cells)
+  restCage(scene,light)
   turfLawns(surfaceMap.plaza,field.cells)
-  dateGravel(T,scene,light)
+  miraiGarden(surfaceMap.plaza)
+  dateGravel(T,scene,light,field.cells,key,nav.park.ground)
   schoolStones(T,scene,light)
+  cellPlot(surfaceMap.plaza)
   eastSouthDetails228(T,scene,light,nav)
   const gravelAt=playGravel(T,scene,light)
+  forestWalk(surfaceMap.plaza,scene)
   bankFinish(surfaceMap.plaza)
+  civilFloor(field.cells)
   embankments(scene,nav,field,surfaceMap.plaza)
   // 夢洲の地面。携帯とPCの広域色を約18m幅に揃える。植樹床の変形面は対象外。
   const floor=surfaceMap.plaza
@@ -2024,9 +2157,11 @@ export async function seedbed(scene,light,nav,trees,mobile){
       groundTone=mix(groundTone,groundTone*`)
   stoneBorders(T,scene,light,nav.park.ground)
   nordicVerge(T,scene,light,nav,field.cells,key)
+  nordicFront(scene,light,nav.park.ground)
   ringEdge(T,scene,light,nav)
   ringRoots(T,scene,light,nav)
   playHedge(field.cells,key,nav.park.ground)
+  civilTurf(surfaceMap.plaza)
   // Hikari-34。06OC95894B/Cの低層のうち葉色と高さが連続する箇所。座標・幅・高さはcm。株姿は描画近似。
   const band=atob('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')+atob('MwY8AxBFEOEFgwMROA0=')+atob('wAAZARNGEg==')+atob('tgEpAg9qDAUCXAIIVQo=')+atob('6gMGAxFiEA==')+atob('iAi1AxhyD+YHkQMYTBHUB8cDGGYJiAgPBBdcC6wIZAMOQRIuCG0DCzMRUghOBBRSCLkH6wMOPwaaCDMEDUUO5gcPBBYuB5EIdgMMPRE=')
   for(let k=0;k<band.length;k+=7){
@@ -2089,6 +2224,8 @@ export async function seedbed(scene,light,nav,trees,mobile){
     ;(t.bank??=[]).push(x,nav.park.ground(x,z)-.009,z,w,h+.009,a,.99+.05*Math.cos(a),1.03+.04*Math.sin(a),0)
   }
   connect(nav.park.ground,specimens,lowCover)
+  bedGravel(scene,light,field.cells,key,nav.park.ground)
+  nomoBare(field.cells)
   // 各所の補正が全て終わった後だけ、空の接触陰影を読み取り専用で共有する。
   const blank=new Uint8Array(N*N)
   for(const t of field.cells.values()){
@@ -2100,25 +2237,84 @@ export async function seedbed(scene,light,nav,trees,mobile){
     if(t.bank&&!needsAdjustment(t))t.bank=new Float32Array(t.bank)
   }
   const material=leaves(light,nav.park)
+  const west=scrub(scene,material,skyView,mobile)
+  seaWastePlants(scene,material,skyView,mobile)
+  const wind=windTufts(scene,material,skyView,mobile)
+  const court=courtPlants(scene,material,skyView,mobile)
+  const nttEdge=edgePlants(scene,material,skyView,mobile,(x,z)=>nav.park.ground(x,z))
+  const southeast=southeastPlants(scene,material,skyView,(x,z)=>nav.park.ground(x,z),(x,z)=>nav.blocked?.(x,z),mobile,miraiBerm)
+  const miraiLawn=miraiLawns(scene,material,skyView,(x,z)=>nav.park.ground(x,z),(x,z)=>nav.blocked?.(x,z),mobile,miraiBerm)
+  const outer=outerVerge(scene,material,skyView,mobile)
+  const verge=solarVerge(scene,material,skyView,mobile)
+  const soilAt=(x,z)=>{
+    const u=Math.floor(x*5+1e-6),v=Math.floor(z*5+1e-6),t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N))),i=u-(t?.x??0)*5+N*(v-(t?.z??0)*5)
+    return !t||t.shadowOnly||!t.data[4*i]?null:t.data[4*i+1]*.01
+  }
+  const nttFoot=nttPlants(scene,material,skyView,soilAt,(x,z)=>nav.park.ground(x,z),(x,z)=>nav.blocked?.(x,z),mobile)
+  const isle=islePlants(scene,material,skyView,soilAt,(x,z)=>nav.park.ground(x,z),mobile)
+  const nomo=nomoPlants(scene,light,material,skyView,(x,z)=>nav.park.ground(x,z),mobile)
+  const southlot=southLot(scene,material,skyView,mobile)
+  const ledge=ledgePlants(scene,material,skyView,mobile)
+  const arena=arenaPlants(scene,material,skyView,mobile)
+  const arenaE=arenaEastPlants(material,skyView,mobile)
+  const hedge=bamboo(scene,material,skyView,mobile)
+  const shrubs=thicket(scene,material,skyView,(x,z)=>{
+    const u=Math.round(x*5),v=Math.round(z*5),t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N))),i=u-(t?.x??0)*5+N*(v-(t?.z??0)*5)
+    return !t||t.shadowOnly||!t.data[4*i]||t.interior?.[i]===2?null:{top:t.data[4*i+1]*.01,clear:t.data[4*i+3]*.01}
+  },nav.park.ground,mobile)
+  const pines=pineGrove(scene,material,skyView,nav.park.ground,mobile)
+  const palms=palmGrove(scene,material,skyView,nav.park.ground,mobile)
+  const feathers=featherGrove(scene,material,skyView,nav.park.ground,mobile)
+  const plaza=plazaShrubs(scene,material,skyView,nav.park.ground,mobile)
+  const swiss=swissGarden(scene,material,skyView,nav.park.ground,mobile)
+  const studio=studioShrubs(scene,material,skyView,nav.park.ground,mobile)
+  const hill=hillGrass(scene,material,skyView,mobile)
+  const gaps=gapBeds(scene,light,material,skyView,nav.park.ground,mobile)
+  const lows=lowBeds(scene,light,material,skyView,nav.park.ground,mobile)
+  const city=cityBeds(scene,light,material,skyView,nav.park.ground,mobile)
+  const gas=gasBeds(scene,material,skyView,nav.park.ground,mobile)
+  const wedge=wedgeBeds(scene,material,skyView,nav.park.ground,mobile)
+  const isleB=isleBBeds(scene,material,skyView,field.cells,nav.park.ground,mobile)
+  const rock=rockBeds(scene,material,skyView,field.cells,nav.park.ground,mobile)
+  const gate=gateBeds(scene,material,skyView,field.cells,nav.park.ground,mobile)
+  const gatePlaza=plazaBeds(scene,material,skyView,field.cells,nav.park.ground,mobile)
+  const foot=nomoFoot(scene,material,skyView,nav.park.ground,mobile)
+  const electric=electricBeds(scene,material,skyView,field.cells,nav.park.ground,mobile)
+  const shore=shoreGrass(scene,material,skyView,mobile)
+  const ringside=westBeds(scene,material,skyView,field.cells,nav.park.ground,mobile)
+  // 水辺の台の松。台ができてから作る。
+  const quay=quayPines.map(list=>{let grove=null;return p=>{if(!grove&&list.length)grove=pineGrove(scene,material,skyView,nav.park.ground,mobile,list);grove?.(p)}})
+  // 同じ台の低木と芝の斜面。
+  let quayBed=null;quay.push(p=>{if(!quayBed&&quayPlants.length)quayBed=plantBeds(scene,material,skyView,quayPlants,mobile);quayBed?.(p)})
+  const roadside=roadsidePlants(scene,material,skyView,(x,z)=>{
+    const u=Math.floor(x*5+1e-6),v=Math.floor(z*5+1e-6),t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N))),i=u-(t?.x??0)*5+N*(v-(t?.z??0)*5)
+    return !t||t.shadowOnly||!t.data[4*i]?null:t.data[4*i+1]*.01
+  },(x,z)=>nav.park.ground(x,z),(x,z)=>nav.blocked?.(x,z),mobile)
   const ranges=mobile?[4.8,16,28]:[7,24,38]
-  const groups=[0,1,2,3,4,5,6,7,8].map(i=>{
-    const sky=i===4||i===5,near=i<2||i===4||i>=6,bush=i%2===1,detail=i===6||i===7
-    const count=(mobile?[1400,1400,10500,10500,1650,13100,640,640,5350]:
-                        [2450,2450,23800,23800,3200,25300,1100,1100,9900])[i]
-    const shape=sky?ribbons(near):i===8?ribbons(true,true):foliage(bush,near,detail)
-    const m=new T.InstancedMesh(skyView(shape),material,count)
-    m.name='植樹床・'+(sky?'屋上草地':i===8?'下草':bush?'低木':'細葉')+(detail?'至近':near?'近景':'中景')
-    m.frustumCulled=false
+  sitePlants(scene,material,skyView,mobile)
+  const groups=[0,1,2,3,4,5,6,7,8,9].map(i=>{
+    const sky=i===4||i===5||i===9,near=i<2||i===4||i>=6&&i<9,bush=i%2===1,detail=i===6||i===7
+    const count=(mobile?[1400,1400,10500,10500,1650,5000,640,640,5350,13100]:
+                        [2450,2450,23800,23800,3200,9000,1100,1100,9900,25300])[i]
+    const shape=i===9?longTuftFar():sky?longTuft(near):i===8?turfTuft():bush?shrubTuft(detail?2:near?1:0):longTuft(near,true)
+    const form=skyView(shape),make=(count,way)=>{
+    const m=new T.InstancedMesh(form,material,count)
+    m.name='植樹床・'+(sky?i===9?'屋上草地遠':'屋上草地':i===8?'下草':bush?'低木':'細葉')+(detail?'至近':near?'近景':'中景')
+    m.frustumCulled=way!==undefined
+    if(way!==undefined)m.boundingSphere=new T.Sphere()
     m.count=0
     m.setColorAt(0,new T.Color())
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     m.instanceColor.setUsage(T.DynamicDrawUsage)
     scene.add(m)
     return m
+    }
+    return i===3||i===5||i===9?fan(make,count):one(make(count))
   })
+  const drawn=groups.flatMap(g=>g.part??g)
   let previous=new T.Vector3(Infinity,Infinity,Infinity),resident=new Set()
   const basis=new T.Matrix4(),tint=new T.Color()
-  const range=mobile?21:32
+  const range=mobile?34:60
   function update(p){
     const ringDistance=Math.abs(Math.hypot(p.x,p.z)-327)
     if(!request&&p.y>3&&p.y<48+range&&ringDistance<range+42&&performance.now()>retryAfter){
@@ -2127,8 +2323,9 @@ export async function seedbed(scene,light,nav,trees,mobile){
     if(previous.distanceToSquared(p)<.25)return
     previous.copy(p)
     surfaceMap.update(p)
+    pines(p);palms(p);feathers(p);plaza(p);swiss(p);gaps(p);lows(p);city(p);gas(p);studio(p);hill(p);wedge(p);isleB(p);rock(p);gate(p);nttEdge(p);gatePlaza(p);foot(p);electric(p);shore(p);ringside(p);for(const f of quay)f(p);west(p);hedge(p);shrubs(p);wind(p);court(p);southeast(p);miraiLawn(p);roadside(p);outer(p);southlot(p);verge(p);nttFoot(p);ledge(p);isle(p);nomo(p);arena(p);arenaE(p)
     gravelAt(p)
-    for(const m of groups)m.count=0
+    for(const m of drawn)m.count=0
     const active=new Set(),radius=ranges[2]
     // 俯瞰で草だけが先に消えないよう、縦方向の距離係数を表土と一致させる。
     if(p.y<(radius/.44)+4)for(let j=tile(p.z-radius);j<=tile(p.z+radius);j++){
@@ -2136,7 +2333,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         const t=field.cells.get(key(i,j))
         if(!t||t.shadowOnly||outside(t,p,radius))continue
         active.add(t)
-        const rows=t.rows??=c19LimitLeaves(t,bedGrass(t,fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground),field.cells,key,nav.park.ground,nav.blocked))
+        const rows=t.rows??=shortLawn(t,parted(turfFar(t,c19LimitLeaves(t,bedGrass(t,fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground),field.cells,key,nav.park.ground,nav.blocked)),nav.park.ground,field.cells,key)))
         for(let k=0;k<rows.length;k+=9){
           const x=rows[k],y=rows[k+1],z=rows[k+2]
           if(clayFloor(x,z))continue
@@ -2147,7 +2344,9 @@ export async function seedbed(scene,light,nav,trees,mobile){
           const limit=ranges[1]*(.76+.24*priority)+(radius-ranges[1])*Math.min(1,detail*2)*priority**3
           if(d>=limit*limit)continue
           const zone=d<((mobile?2.24:3.43)*(.93+.14*priority))**2?6:d<(ranges[0]*(.87+.21*priority))**2?0:2
-          const m=groups[zone+rows[k+8]]
+          const mat=rows[k+8]===9
+          if(mat&&d<((mobile?6.6:11)*(.46+.5*priority))**2)continue
+          const m=groups[mat?2:zone+rows[k+8]].pick(x-p.x,z-p.z)
           if(m.count>=m.instanceMatrix.count)continue
           const w=rows[k+3],h=rows[k+4],a=rows[k+5],v=rows[k+6]
           const c=w*Math.cos(a),s=w*Math.sin(a)
@@ -2156,12 +2355,12 @@ export async function seedbed(scene,light,nav,trees,mobile){
           m.setMatrixAt(m.count,basis)
           m.setColorAt(m.count++,tint.setRGB(v*rows[k+7],v,v*(2-rows[k+7])))
         }
-        const reach=mobile?5.68:8.31
+        const reach=mobile?6.6:11
         if(Math.abs(t.x+4-p.x)>reach+4||Math.abs(t.z+4-p.z)>reach+4||p.y>reach+5){
           if(t.low)t.low=null
           continue
         }
-        const low=t.low??=c19LimitLeaves(t,railPlanting(t,lowCover(t,nav.park.ground),nav.park.ground,true))
+        const low=t.low??=c19LimitLeaves(t,railPlanting(t,lowCover(t,nav.park.ground,field.cells),nav.park.ground,true))
         const m=groups[8]
         for(let k=0;k<low.length;k+=9){
           const x=low[k],y=low[k+1],z=low[k+2],a=low[k+5],w=low[k+3]
@@ -2175,6 +2374,29 @@ export async function seedbed(scene,light,nav,trees,mobile){
         }
       }
     }
+    // モナコ館の庭。北の通り（約35m）から植え込みが丸ごと消えていた。丈のある株だけを、離れても残す。
+    const yardReach=mobile?62:92,yx=p.x-31,yz=p.z+246
+    if(yx*yx+yz*yz<(yardReach+16)**2)for(let j=-33;j<=-29;j++)for(let i=2;i<=5;i++){
+      const t=field.cells.get(key(i,j))
+      if(!t||t.shadowOnly||outside(t,p,yardReach))continue
+      active.add(t)
+      const rows=t.rows??=shortLawn(t,parted(turfFar(t,c19LimitLeaves(t,bedGrass(t,fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground),field.cells,key,nav.park.ground,nav.blocked)),nav.park.ground,field.cells,key)))
+      for(let k=0;k<rows.length;k+=9){
+        const detail=rows[k+4]
+        if(detail<.24||rows[k+8]===9)continue
+        const x=rows[k],y=rows[k+1],z=rows[k+2],priority=rows[k+5]/tau
+        if(clayFloor(x,z))continue
+        const d=(x-p.x)**2+(z-p.z)**2+(.44*Math.max(0,p.y-y-1.8))**2
+        const limit=ranges[1]*(.76+.24*priority)+(radius-ranges[1])*Math.min(1,detail*2)*priority**3
+        if(d<limit*limit&&d<radius*radius||d>(yardReach*(.66+.34*priority))**2)continue
+        const m=groups[2+rows[k+8]].pick(x-p.x,z-p.z)
+        if(m.count>=m.instanceMatrix.count)continue
+        const w=rows[k+3],a=rows[k+5],v=rows[k+6],c=w*Math.cos(a),n=w*Math.sin(a),side=.731+.258*priority
+        basis.set(c,0,-n*side,x,0,detail,0,y,n,0,c*side,z,0,0,0,1)
+        m.setMatrixAt(m.count,basis)
+        m.setColorAt(m.count++,tint.setRGB(v*rows[k+7],v,v*(2-rows[k+7])))
+      }
+    }
     if(roof&&p.y>6&&p.y<24+range&&ringDistance<range+14){
       for(let j=tile(p.z-range);j<=tile(p.z+range);j++)for(let i=tile(p.x-range);i<=tile(p.x+range);i++){
         const t=roof.get(key(i,j))
@@ -2185,21 +2407,26 @@ export async function seedbed(scene,light,nav,trees,mobile){
           const x=rows[k],y=rows[k+1],z=rows[k+2]
           const d=(x-p.x)**2+(z-p.z)**2+Math.max(0,Math.abs(p.y-y)-1.5)**2
           const f=rows[k+8]
-          if(d>=(range*(.37+.63*f*f))**2)continue
-          const m=groups[d<((mobile?4.3:6)*(.83+.2*f))**2?4:5]
+          if(d>=range*range)continue
+          const [share,wide]=roofThin(d,mobile)
+          if(f>share)continue
+          const near=d<((mobile?4.3:6)*(.83+.2*f))**2,far=!near&&d>((mobile?10:14)*(.85+.3*f))**2,at=[x-p.x,z-p.z]
+          let m=groups[rows[k+7]>=20?near?1:3:near?4:far?9:5].pick(...at)
+          if(m.count>=m.instanceMatrix.count&&rows[k+7]<20&&!near&&!far)m=groups[9].pick(...at)
           if(m.count>=m.instanceMatrix.count)continue
-          const w=rows[k+3],h=rows[k+4],a=rows[k+5],v=rows[k+6]
+          const w=rows[k+3]*wide,h=rows[k+4],a=rows[k+5],v=rows[k+6]
           const c=w*Math.cos(a),s=w*Math.sin(a)
           basis.set(c,0,-s,x,0,h,0,y,s,0,c,z,0,0,0,1)
           m.setMatrixAt(m.count,basis)
-          m.setColorAt(m.count++,tint.setRGB(v*rows[k+7],v,v*.94))
+          m.setColorAt(m.count++,tint.setRGB(v*(rows[k+7]%10),v,roofBlue(v,rows[k+7])))
         }
       }
     }
     for(const t of resident)if(!active.has(t)){t.rows=null;t.low=null}
     resident=active
-    for(const m of groups){
+    for(const m of drawn){
       m.visible=m.count>0
+      if(m.visible&&m.boundingSphere)wrapSphere(m,m.boundingSphere)
       if(m.visible)for(const attr of [m.instanceMatrix,m.instanceColor]){
         attr.clearUpdateRanges()
         attr.addUpdateRange(0,m.count*attr.itemSize)

@@ -231,7 +231,7 @@ export const wallStripes=`
         edgeF=min(edgeF,abs(P.x+0.540*P.y-59.921)-0.2060);
         edgeF=min(edgeF,abs(P.x+0.535*P.y-60.789)-0.2030);
         float spanF=clamp(.56*fwidth(edgeF),.0002,.4);
-        base=mix(vec3(.162,.804,.685),base,smoothstep(-spanF,spanF,edgeF));
+        base=mix(vec3(.21,.70,.50),base,smoothstep(-spanF,spanF,edgeF));
       }`
 
 export function paint(kit){

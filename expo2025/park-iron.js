@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // いのちパークの丁字路。06OC95982D、Inochi-35、大阪市水道局の参考図392〜393頁。
 // 中心、外径、版面の方向は点群、凹凸の位置と色分けは会場の同図柄の実写。
 // 鋳出し高と文字形は描画近似。器種の個体番号と製造会社は未特定。
@@ -6,7 +7,7 @@ import * as T from './lib/three.module.min.js'
 export function parkIron(group,light){
   const rad=.2593,page=document.createElement('canvas')
   page.width=page.height=640
-  const c=page.getContext('2d')
+  const c=record(page)
   const rim='#423e43',red='#9d384f',iron='#777077',amber='#e19440'
   c.translate(320,320)
   c.scale(320/273,320/256)
@@ -132,7 +133,7 @@ export function parkIron(group,light){
   geo.computeVertexNormals()
   const tex=new T.CanvasTexture(page)
   tex.anisotropy=8
-  const mat=light.material(5,tex,[1,1,1])
+  const mat=follow(light.material(5,tex,[1,1,1]),tex)
   mat.fragmentShader=mat.fragmentShader.replace('base=weathered(base,n,P,dist,sampleGrit);','base=base;')
     .replace('vec3 base=tint*col;','vec3 raw=texture2D(tex,U).rgb;vec3 base=mix(raw,vec3(dot(raw,vec3(.2126,.7152,.0722))),.268)*vec3(.958,.949,1.016);')
   const cover=new T.Mesh(geo,mat)

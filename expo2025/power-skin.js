@@ -3,8 +3,10 @@ import {electricityVisit} from './electricity-visit.js'
 import {electricityLawn} from './electricity-lawn.js'
 import * as T from './lib/three.module.min.js'
 export function powerSkin(meshes,light,renderer){
- const base=meshes.find(m=>m.userData.label==='3-46-0')
- if(!base||meshes.some(m=>m.name==='E08 銀色の膜'))return
+ // 離れて見る形（byGroup の lo）も同じ実測の面を持つので、同じ割付の膜へ替える。館内と芝は近景だけ。
+ const far=!meshes.some(m=>m.userData.label==='3-46-0')
+ const base=meshes.find(m=>m.userData.label===(far?'2-2-0':'3-46-0'))
+ if(!base||!base.geometry.attributes.venue||meshes.some(m=>m.name.startsWith('E08 銀色の膜')))return
  const {position:p,venue}=base.geometry.attributes,I=base.geometry.index.array
  const P=[],V=[],remove=[]
  for(let j=0;j<I.length;j+=3){
@@ -23,7 +25,7 @@ export function powerSkin(meshes,light,renderer){
   }
   remove.push(j)
  }
- if(remove.length!==518)return
+ if(far?remove.length<500||remove.length>540:remove.length!==518)return
  const geo=panels(P,V)
  const mat=light.material(0,null,[.53,.596,.695],false,true,46)
  // 共有照明・影と会場の時刻を引き継ぎ、写真に焼き付いた別時刻の陰を取り除く。
@@ -69,7 +71,7 @@ export function powerSkin(meshes,light,renderer){
      float belt=abs(abs(dot(P.xz-vec2(369.945,-31.466),vec2(.431,.90235))+3.46)-.103);
      float line=1.-smoothstep(.004,.018+max(.001,fwidth(belt)*.6),belt);
      float exposure=smoothstep(-.48,.5,dot(n,sun))*(.47+.53*open);
-     vec3 skyShade=mix(vec3(.123,.182,.251),vec3(.252,.328,.449),up);
+     vec3 skyShade=mix(vec3(.235,.262,.305),vec3(.385,.42,.485),up) /* 139-2・3 では日陰側の膜も明るい銀灰で、紺色には沈まない */;
      metal=mix(skyShade,metal,exposure);
      metal+=.038*up*open*exposure+.043*pow(sat(dot(facet,sun)),12.)*open;
      metal*=.89+.11*smoothstep(.08,.44,P.y);
@@ -86,9 +88,10 @@ export function powerSkin(meshes,light,renderer){
 
     }
     gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);`)
- const item=new T.Mesh(geo,mat);item.name='E08 銀色の膜';item.userData.group=46
+ const item=new T.Mesh(geo,mat);item.name=far?'E08 銀色の膜（離れて見る形）':'E08 銀色の膜';item.userData.group=46
  for(const j of remove)I[j+1]=I[j+2]=I[j]
  base.geometry.index.needsUpdate=true;meshes.push(item)
+ if(far){renderer.add(item);return item}
  electricityVisit(meshes,light,item,renderer)
  // 芝は館内の部品と違い、区画の近景がある間は常に置く。離れても舗装や土に戻らない。
  const lawn=electricityLawn(light),visit=meshes.electricityView

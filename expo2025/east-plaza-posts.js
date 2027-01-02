@@ -1,5 +1,6 @@
 import {outlines as eastPostOutlines,catalog as eastPostCatalog} from './venue-outlines.js'
 import {fixedPrint} from './static-memory.js'
+import {inked,follow,pen2d} from './ext-l-ink.js'
 // 117-3の左から1、2、4基目。3基目の東ゲート広場案内所はgate-screen.jsに既設。
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
@@ -8,7 +9,8 @@ const bases=[
  [489.704,-107.267,1.31023,1],
  [454.501,-88.886,1.47513,2],
  // East-065。06OC95892E、植込み南の左向き案内。117-3の右向きとは別。
- [443.964,-154.184,1.86447,3],
+ [444.90,-153.49,1.86447,3],
+ // 上の案内は、実写133・134番の2地点の方位と、近くの蓋2枚・点字の線を基準に置き直した（点群の 443.964,-154.184 から1.2m）。
  // East-068。点字線が折れる奥の案内。06OC95891E。
  [467.789,-239.886,.24825,4],
  // East-056・057、点群06OC95990E。手前の灯柱とは別。
@@ -126,7 +128,8 @@ export function rangePrint(tex,face,paint,near,keep){
  face.onBeforeRender=(_renderer,_scene,_camera,_geometry,material)=>{
    if(material!==face.material||!next||detail===next)return
    release()
-   tex.image=paint(next)
+   tex.image=inked(face.material,tex,()=>paint(next))
+   follow(face.material,tex)
    detail=next
    fixedPrint(tex)
    tex.needsUpdate=true
@@ -186,14 +189,6 @@ function eastArrival(c){
  item('i',36.5,318.5,'東ゲート広場案内所',73.9,'East Gate Plaza Information Center',83)
  stroke([[45,377],[45,359],[18,359]]);stroke([[28,349],[18,359],[28,369]])
  stroke([[141,445],[141,426],[168,426]]);stroke([[158,416],[168,426],[158,436]])
- crossingInk(c,84,173,10,6,8,5,'001k0bGqLWFGGw',ink,.84)
- text('m',94.2,174.6,4,3.36)
- crossingInk(c,91,193,10,6,8,5,'0000llmGGHWH_M',ink,.84)
- text('m',101.2,194.6,4,3.36)
- crossingInk(c,87,213,10,6,8,5,'000005llGGGH_M',ink,.84)
- text('m',97.2,214.6,4,3.36)
- crossingInk(c,117,320,10,6,8,5,'Bg400g461lo50g',ink,.84)
- text('m',127.2,321.6,4,3.36)
  // East-028拡大、East-049の両乗場と英語版会場図。停留所の丸数字は公式の順番。
  function bus(x,y,code,title,en,start){
   const tone='#5d6070'
@@ -212,10 +207,6 @@ function eastArrival(c){
  }
  bus(23,390.2,'4','東ゲート南停留所','e Mover East Gate South Stop',36.5)
  bus(162,457.6,'5','東ゲート北停留所','e Mover East Gate North Stop',43.2)
- crossingInk(c,146,386,10,6,8,5,'0000mw6L0qZ05w',ink,.84)
- text('m',156.2,387.6,4,3.36)
- crossingInk(c,21,454,10,6,8,5,'0000qw6_0rY0qw',ink,.84)
- text('m',31.2,455.6,4,3.36)
 }
 
 // East-019・020。木の向こう側。Eと東ゲート、右折、近傍の図、下部の横長索引。
@@ -245,8 +236,6 @@ function westDeparture(c){
  c.fillStyle='#b0b1b6';c.fillRect(15,106.5,155,.57)
  arrow(155,131,Math.PI/2);strip(98,154,73.3)
  fit('05-06',126.5,167,35.8,9.8,'#fff')
- crossingInk(c,55,53,24,16,11,8,'00001k00qg02.lkrVlhHB01F005g00',ink,0.83)
- crossingInk(c,112,54,45,19,18,8,'000000g00000k00000g00000000000000000000000000000',ink,0.83)
  // 原位置から東の入口を上にして投影。中央の赤札は写真の中心に合わせる。
  c.save();c.beginPath();c.rect(13,201,158,146);c.clip()
  c.fillStyle='#eee8eb';c.fillRect(13,201,158,146)
@@ -275,15 +264,13 @@ function westDeparture(c){
  c.restore()
  c.fillStyle='#ededf1';c.fillRect(13,202,84,17)
  c.fillStyle=ink;c.fillRect(13,348,158,.4)
- crossingInk(c,17,206,78,13,54,10,'0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005k000000lg1lg00000qFg1llg1LBmGk00001L.g00401_FmBk0000lLWk00001KA5lg0000q_Vg00001qg00000',ink,0.62)
- crossingInk(c,16,350,149,29,115,24,'0006GGlll1llqG_WFlBlGL_GGlmFL____Vlklpw000llll0000lllGBll00lll000lhHWK_Fg505k000010000000005l0000000000005Fllg00001000000000000000000000005Bg000qg000000005l0000mBg001l0000000005GB0005k1lg5l0041lg001rWg000mk000000000qBg001lllk0lk050lk000mGk0005B0000000006Fk000lllg00001w5l0005Gk0000lg000000000lk0005k0000000o1lk005ql0000mB0lg000000000000lg0000l060llg01llk001r.Bmk0000000000005k0001lg1w5lg000llll0mGlll0g00000000001l0000lg1o1lg0001l0l00lg5l0lk0000k00000p00005k0m0lg0001lg1k0lg0k06Fg001llllllqg0001lg5Mlg0000qg0llll0001LA001qFlllmGA0000lk1I5l0000qk05lll0000qFg005llllllF00001l0r1l00006k01k0000000lk0000000005g0005lg6M500001l0000100g005lg000000006Flhg5qB1Y0g05g0lll005Gllk1qGAll1lk000r_.GBlGGgL0lllk01lll06LFlplH_VlllGFg006___FlH.FrM5lk001qllg1qBkllqKFg00mBg000r_GBglGBlI1lg000qA0005k0005llg000000000lk000000r0Fk000mF0001g0001g00000000000000000006Malg006Kg00000000000000000000000000001I2Bg000qFg001ll00000000000000000000000r',ink,0.68)
 }
 
 function arrivalFace(back,ratio,mobile){
  const a=document.createElement('canvas')
  const factor=ratio===1?(mobile?4:6):1.25
  a.width=Math.round(184*factor);a.height=Math.round(478*factor)
- const c=a.getContext('2d')
+ const c=pen2d(a)
  c.scale(a.width/184,a.height/478)
  c.fillStyle='#f9f9f8';c.fillRect(0,0,184,478)
  if(back)eastArrival(c)
@@ -297,7 +284,7 @@ function eastPlazaTitle(ratio,mobile){
  const a=document.createElement('canvas')
  const k=ratio===1?(mobile?4:6):1.25
  a.width=Math.round(162*k);a.height=Math.round(547*k)
- const c=a.getContext('2d'),ink='#25282d'
+ const c=pen2d(a),ink='#25282d'
  c.scale(a.width/162,a.height/547)
  c.fillStyle='#f6f5f4';c.fillRect(0,0,162,547)
  function stamp(t,x,y,w,h,b){
@@ -325,7 +312,7 @@ function moverPost(k,back,ratio,mobile){
  const direct=k===2||k===3,scale=ratio===1?(mobile?1.625:2.5):.4375
  const a=document.createElement('canvas')
  a.width=Math.round(448*scale);a.height=Math.round(1456*scale)
- const p=a.getContext('2d'),ink='#2d303a',paper='#f8f8f7'
+ const p=pen2d(a),ink='#2d303a',paper='#f8f8f7'
  p.scale(a.width/448,a.height/1456)
  p.fillStyle=paper;p.fillRect(0,0,448,1456)
  const dot=(x,y,r,col)=>{p.fillStyle=col;p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fill()}
@@ -367,7 +354,7 @@ export function moverSideSheet(ratio,mobile){
  const a=document.createElement('canvas')
  a.width=ratio===1?(mobile?416:616):104
  a.height=Math.round(a.width*1.43)
- const p=a.getContext('2d')
+ const p=pen2d(a)
  p.scale(a.width/420,a.height/1280)
  const navy='#283e75',red='#ba3d46',blue='#2867a3',paper='#f8f8f7'
  const box=(x,y,w,h,c)=>{p.fillStyle=c;p.fillRect(x,y,w,h)}
@@ -467,23 +454,15 @@ export function moverSideSheet(ratio,mobile){
  box(368,1199,43,56,paper);oval(380,1223,7,14,red);oval(380,1223,4,9,paper)
  p.fillStyle=paper
  moverType(p,'ラクラク移動！',207,1212,156,42,700)
- for(const [k,paths]of sideText.entries()){
-  p.fillStyle=k?paper:'#172540'
-  for(const [i,s]of paths.entries()){
-   p.globalAlpha=[.24,.29,.4,.64][i]
-   p.fill(new Path2D(s),'evenodd')
-  }
- }
  return a
 }
-const sideText=[["M300 818 297 824 300 836 322 839 318 830 312 831ZM279 762 280 768 290 767 294 771 299 764 303 771 309 770 309 756 299 761 292 754 281 764ZM199 759 199 769 211 765 221 767 219 756 205 754ZM259 747 256 772 264 763 268 775 269 747ZM232 747 230 768 233 771 245 765 249 773 253 762 248 747 240 747 237 754Z","M299 822 299 835 321 839 318 831 314 833ZM309 757 301 761 305 771 309 769ZM292 755 285 759 283 766 294 770 298 762ZM200 760 201 767 220 766 218 756 205 755ZM259 747 258 762 266 763 268 774 269 750ZM233 747 229 756 230 767 234 769 245 763 249 772 251 753 241 749 238 758Z","M298 825 299 834 319 839 318 833 313 834 302 824ZM309 758 302 763 304 769 309 768ZM292 756 285 765 294 769 297 761ZM202 759 204 766 220 764 218 757 205 756ZM241 753 241 763 244 759 248 765 251 757ZM233 749 230 765 234 768ZM261 747 259 761 267 763 268 751Z","M301 825 298 827 300 834 305 830ZM309 759 304 761 305 768 309 767ZM292 757 286 764 294 768 296 760ZM203 760 205 765 219 764 218 758 205 757ZM233 751 232 766 235 765ZM262 749 260 760 267 756Z"],["M182 1194 174 1194 174 1203ZM152 1194 155 1209 160 1213 167 1194 163 1194 162 1200ZM132 1194 132 1219 136 1219ZM257 1176 252 1197 258 1189 262 1193 256 1209 263 1209 263 1182ZM242 1176 231 1178 229 1199 239 1201 237 1209 244 1209 246 1204ZM279 1101 267 1102 266 1108ZM285 1097 282 1102 286 1105 288 1099ZM362 1027 358 1044 362 1043ZM341 1027 341 1038 345 1044 350 1044 346 1027ZM64 968 72 985 81 985 78 968ZM307 964 307 974 313 968 319 974 319 965ZM287 964 292 981 296 981 297 972ZM180 914 173 920 175 927ZM158 912 160 919 164 914 171 917 170 910ZM153 910 149 910 146 924 141 921 141 927 154 927 149 919ZM84 889 82 902 89 904 88 894 93 890 99 898 97 906 101 889Z","M132 1200 132 1219 136 1219ZM182 1194 175 1194 174 1202ZM153 1194 155 1208 161 1211 166 1194 161 1201ZM232 1178 230 1198 238 1194 238 1209 244 1209 244 1180ZM257 1177 252 1195 257 1189 262 1192 261 1203 256 1209 263 1209 263 1183ZM349 1037 346 1044 350 1042ZM65 968 73 977 74 985 80 985 73 968ZM289 966 295 979 297 975ZM146 926 154 927 149 922ZM160 911 160 917 164 911 169 916 168 910Z","M132 1202 132 1219 135 1219ZM164 1199 155 1201 157 1210 161 1210ZM263 1198 257 1209 262 1209ZM181 1194 175 1194 176 1202ZM242 1193 239 1209 244 1209ZM242 1179 232 1179 232 1198 242 1187ZM258 1178 253 1185 253 1195 258 1188 263 1193 263 1184ZM77 977 75 983 79 985Z"]]
 // Kaze-36・37 と 06OC95761E。背面の矢印だけが左向きで、和英の順と女性の位置は同じ。
-// 右矢印の面だけにある臨時の掲示は、元の濃淡に沿う輪郭のまま残す。
+// 右矢印の面だけにある臨時の掲示は、公式VR 281で全文を読んだ。
 function futureRestroom(back,ratio,mobile){
  const a=document.createElement('canvas')
  a.width=ratio===1?(mobile?768:1152):192
  a.height=a.width*3.25
- const p=a.getContext('2d',{alpha:false}),paper='#f7f7f7',ink='#2f3038'
+ const p=pen2d(a,{alpha:false}),paper='#f7f7f7',ink='#2f3038'
  p.scale(a.width/448,a.height/1456)
  p.fillStyle=paper;p.fillRect(0,0,448,1456)
  p.fillStyle=ink
@@ -526,7 +505,7 @@ function futureRestroom(back,ratio,mobile){
  if(!back)futureNotice(p)
  return a
 }
-// Kaze-36。横長の会期中の案内。英語2行目の冒頭は原画に残る筆画を濃淡別に置く。
+// Kaze-36。横長の会期中の案内。文面は黒いトイレ棟の貼り紙と同じ。
 function futureNotice(p){
  p.save()
  p.translate(126,740);p.scale(196/136,144/118)
@@ -554,20 +533,17 @@ function futureNotice(p){
  const ja='600 88px "A-OTF UD Shin Go Pr6N","Hiragino Sans","Yu Gothic",sans-serif'
  const en='600 80px "Clarimo UD PE","Helvetica Neue",Arial,sans-serif'
  line('EXPOアリーナでの',28.3,21.8,85.9,9.1,ja)
- line('イベント開催に伴い',28.3,34.4,85.9,9.2,ja)
+ line('イベント実施に伴い',28.3,34.4,85.9,9.2,ja)
  line('このトイレは使用できません',8.7,47.6,124.5,9.3,ja)
  line('Due to an event taking place',14.1,64.3,113.8,6.6,en)
- shape('#c4c7d0','M34.2 74.2L39.7 74 42.7 74.7 43.2 79.8 40.6 80.5 36.3 80 34.7 79Z')
- shape('#8c94a0','M34.8 75.4L37.2 74.4 41 74.7 42.1 76 42.2 79.6 37.8 79.9 35.6 79.3Z')
- shape('#545d70','M36 76L37.6 75.4 41 75.8 41.3 78.9 36.1 78.9Z')
- line('the EXPO Arena,',44.5,74.1,63.5,6.2,en)
+ line('at the EXPO Arena,',34.2,74.1,73.8,6.2,en)
  line('this toilet is unavailable.',24.6,84.3,92.8,5.4,en)
  p.restore()
 }
 function printFace(k,back=false,ratio=1){
  const a=document.createElement('canvas')
  a.width=448*ratio;a.height=1456*ratio
- const p=a.getContext('2d'),ink='#30333f'
+ const p=pen2d(a),ink='#30333f'
  p.scale(ratio,ratio)
  p.fillStyle='#f8f8f6';p.fillRect(0,0,448,1456)
  function label(s,x,y,font){
@@ -590,7 +566,7 @@ function villageLabel(ratio,mobile){
  const canvas=document.createElement('canvas')
  canvas.width=ratio===1?(mobile?564:834):148
  canvas.height=Math.round(canvas.width*4.5)
- const p=canvas.getContext('2d'),paper='#f2f2f5'
+ const p=pen2d(canvas),paper='#f2f2f5'
  p.scale(canvas.width/320,canvas.height/1440)
  p.fillStyle='#3e4152';p.fillRect(0,0,320,1440)
  p.fillStyle=paper
@@ -632,7 +608,7 @@ function restMarker(scene,light,row,mobile){
  const draw=corner?k=>villageLabel(k,mobile):()=>{
  const page=document.createElement('canvas')
  page.width=228;page.height=1080
- const p=page.getContext('2d')
+ const p=pen2d(page)
  p.fillStyle='#383d4e';p.fillRect(0,0,228,1080)
  p.fillStyle='#f1f1ee';p.beginPath();p.arc(114,93,54,0,2*Math.PI);p.fill()
  p.fillStyle='#383d4e'
@@ -707,7 +683,7 @@ function makePosts(scene,light,rows,mobile){
 
 function loadFace(tex,face,draw){
  if(!tex.image){
-  tex.image=draw()
+  tex.image=inked(face.material,tex,draw);follow(face.material,tex)
   fixedPrint(tex)
   tex.needsUpdate=true
  }
@@ -726,18 +702,7 @@ function crossingPost(scene,light,mobile,plazaDirections){
  box(1.038,.315,.384,.1575,edge)
  box(1.149,3.594,.444,2.106,edge)
  for(const k of [-1,1])box(.005,3.55,.415,2.106,white,k*.576)
- // 小さな数値と右下の施設印は別柱の数字を流用せず、551秒の濃淡のみを描く。
- function unconfirmed(c,ink){
-  crossingInk(c,96,91,14,7,14,7,'5llllmGGFmL_WFq_.GlqGGB1lll000000',ink,.72)
-  crossingInk(c,82,112,14,7,14,7,'1mFk0qLWB5H_.A6H_WglGGB05ll000000',ink,.72)
-  crossingInk(c,95,133,14,7,14,7,'0llk06HWB5H_.BmH_.BlGLFg5llg00000',ink,.72)
-  crossingInk(c,89,290,14,7,14,7,'0llg1qKGk5L_Gkm__Gkq_Wl0mGBg05l00',ink,.72)
-  crossingInk(c,89,311,14,7,14,7,'05lg05GGl1L_WB6__GkqLWBglGFk00lk0',ink,.72)
-  crossingInk(c,83,332,14,7,14,7,'000005qGl5G_.FmL_.FmGGGwklll00000',ink,.72)
-  crossingInk(c,82,490,14,7,14,7,'05lk05G.Fhq__F5H_.AlGGBglll000000',ink,.72)
-  crossingInk(c,54,510,14,7,14,7,'5GGk0mLWA1q_.A5r_Wg5qGl00l0000000',ink,.72)
-  crossingInk(c,126,503,28,21,28,21,'0000000000000000001llllllll0qGGGGGGGlq__GL__.Fm_______WBH______WBqL___GGGFlqGGGGGGBl5lllmllllg5lllllllk005qGllll001qGGGFlg00mL_GGFk00mL__.Gl005L___WBg05q__GGFk01lGGGGFl005lllllk0005lk0000000000000',ink,.85)
- }
+ // 距離の数値と右下の施設印は、公式の360度写真でも読めないので置かない（未確認）。
  const reverse=new T.Texture();reverse.anisotropy=mobile?4:8
  const rear=new T.Mesh(new T.PlaneGeometry(1.121,3.55),light.material(10,reverse,[1,1,1]))
  rear.position.set(0,2.106,-.225);rear.rotation.y=Math.PI;rear.name='第二柱の三段誘導'
@@ -746,7 +711,7 @@ function crossingPost(scene,light,mobile,plazaDirections){
   const canvas=document.createElement('canvas')
   const factor=ratio===1?(mobile?4:6):1.25
   canvas.width=184*factor;canvas.height=584*factor
-  plazaDirections(canvas.getContext('2d'),canvas.width,canvas.height,unconfirmed)
+  plazaDirections(pen2d(canvas),canvas.width,canvas.height)
   return canvas
  },9,14)
  const tex=new T.Texture();tex.anisotropy=4
@@ -758,23 +723,10 @@ function crossingPost(scene,light,mobile,plazaDirections){
  return (r,show)=>{root.visible=show;load(r,show);other(r,show)}
 }
 // 案内欄ごとの文字と細い印の濃淡。用紙・外枠・色帯と分けて描く。
-function crossingInk(c,x,y,w,h,n,m,source,col,opacity){
- const code='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
- c.fillStyle=col
- for(let j=0;j<m;j++)for(let i=0;i<n;i++){
-  const k=i+n*j
-  const a=code.indexOf(source[Math.floor(k/3)])>>(4-2*(k%3))&3
-  if(a){
-   c.globalAlpha=a*opacity/3
-   c.fillRect(x+i*w/n,y+j*h/m,w/n+.08,h/m+.06)
-  }
- }
- c.globalAlpha=1
-}
 function crossingArt(ratio){
  const sheet=document.createElement('canvas')
  sheet.width=608*ratio;sheet.height=1888*ratio
- const ctx=sheet.getContext('2d');ctx.scale(sheet.width/202,sheet.height/628)
+ const ctx=pen2d(sheet);ctx.scale(sheet.width/202,sheet.height/628)
  const dark='#303341',red='#c82c4c',paper='#faf9fa'
  ctx.fillStyle=paper;ctx.fillRect(0,0,202,628)
  function word(text,x,y,w,h,col=dark,weight=600){
@@ -817,7 +769,7 @@ function crossingArt(ratio){
   word(stop,origin+45.2,y-6.27,70,8.2)
   word(latin,origin,y+5,88.6,3.45,dark,500)
  }
- // East-049 142-1。直進、左、左折、右、右折の5区画。細い距離表示は字形を残す。
+ // East-049 142-1。直進、左、左折、右、右折の5区画。距離は公式の360度写真（142）でも読めないので置かない（未確認）。
  ctx.strokeStyle='#d0d0d6';ctx.lineWidth=.56
  for(const y of [132.4,225.2,332.3,428.1]){
   ctx.beginPath();ctx.moveTo(5.9,y);ctx.lineTo(196.1,y);ctx.stroke()
@@ -844,15 +796,8 @@ function crossingArt(ratio){
  arrow(184,449.9,1,true)
  route(117.6,478.3,69.9,'05-06')
  mover(178.6,528.9,'4','東ゲート南停留所','e Mover East Gate South Stop',49)
- crossingInk(ctx,123,57,15,6,15,6,'0000000l0001ll006GGl0m__G0q___',dark,.79)
- crossingInk(ctx,76,82,14,6,14,6,'05l1g1qGGw1LL_0mL_Y1r__M1qFl',dark,.79)
- crossingInk(ctx,70,103,57,8,57,8,'000000000000000000000000000000000000000l01ll5kk0000004g001GGGGllllk05llllllk5GG_.GGGGFlmGGGGGHF1GG_WGGGGGlGGGG___V1lGGGGGGFllGGGG___V5llllmGllllqGGGGGGF',dark,.79)
- crossingInk(ctx,131,104,19,7,19,7,'000000000000000000005lk000lGGFk1lH__Wklr__.B0',dark,.79)
- crossingInk(ctx,19,80,10,12,10,12,'05lgqFkr.B6_Fh_Wkv.B7_FhL.kaGA1lk4002k05',paper,.98)
- crossingInk(ctx,17,280,14,14,14,14,'Wl1mKlk0mBlg0mhk05k5g1Fgl1GB1k6GlqBqFmLW_WH___GGllGKk01qVg05LWllrM',paper,.98)
- crossingInk(ctx,171,282,15,7,15,7,'000000000001lll0lH_W0mL_.05G_G05lll',dark,.79)
- crossingInk(ctx,159,306,17,7,17,7,'0000000044000mGBl05L_GE0q___w1qX_W01lllk',dark,.79)
- crossingInk(ctx,25,525,18,7,18,7,'000000000000llll00qG_GlkqH__FkqGGGGglplllg',dark,.79)
+ word('E',21.4,81.6,5.6,8.4,paper,800)
+ word('ひがしゲートひろば',70.4,103.6,48.6,5,dark,500)
  return sheet
 }
 export function eastPlazaPosts(scene,light,mobile,plazaDirections){

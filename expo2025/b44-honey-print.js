@@ -1,6 +1,6 @@
 // 神戸養蜂場カフェの印刷面。2048角（携帯は半分）の1枚に、写真で読めた文字だけを書く。
 // 読めない札と、隠れて続きの分からない所は、線の濃淡と図形に留める。料理や飲み物は写真を写さず、形と色を描き起こす。
-import {fill,words,shape,dot,curve,jp,latin} from './convenience-kit.js?v=171a'
+import {fill,words,shape,dot,curve,jp,latin} from './convenience-kit.js?v=0dacb4685f'
 const serif='"Times New Roman","Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif',brush='"Klee One","YuKyokasho Yoko","YuKyokasho","Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'
 const tau=Math.PI*2,ink='#2b2722',W=2040
 // 描く時の大きさ [幅,高さ]。1枚の中では layout の大きさへ縮めて置く。
@@ -41,7 +41,7 @@ const text=(c,s,x,y,size,color,{w,align='left',weight=600,face=jp,slant=0,line=0
 const ring=(c,s,x,y,r,from,to,size,color,{inside=false,weight=700,face=latin}={})=>{
  const n=s.length;for(let i=0;i<n;i++){const a=(from+(to-from)*(i+.5)/n)*Math.PI/180;c.save();c.translate(x+r*Math.cos(a),y+r*Math.sin(a));c.rotate(a+(inside?-1:1)*Math.PI/2);c.font=weight+' '+size+'px '+face;c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.fillText(s[i],0,0);c.restore()}
 }
-const strokes=(c,x,y,w,h,n,color,seed=3)=>{const r=dice(seed);for(let i=0;i<n;i++)fill(c,x,y+h*i/n,w*(.55+.45*r()),Math.max(1,h/n*.42),color)}
+const strokes=(c,x,y,w,h,n,color,seed=3)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
 const hexPath=(x,y,r)=>Array.from({length:6},(_,i)=>{const a=-Math.PI/2+i*tau/6;return [x+r*Math.cos(a),y+r*Math.sin(a)]})
 const outline=(c,p,color,w)=>{c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.strokeStyle=color;c.lineWidth=w;c.lineJoin='miter';c.stroke()}
 const oval=(c,x,y,a,b,color,w,turn=0)=>{c.beginPath();c.ellipse(x,y,a,b,turn,0,tau);c.strokeStyle=color;c.lineWidth=w;c.stroke()}
@@ -109,7 +109,7 @@ const draw={
   const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#d1cfae');g.addColorStop(.16,'#d9c53a');g.addColorStop(.5,'#e8cf3c');g.addColorStop(.86,'#d8c02f');g.addColorStop(1,'#d6d5bd')
   shape(c,[[26,200],[66,168],[190,152],[312,168],[350,200],[316,640],[60,640]],'rgba(233,241,243,.72)');shape(c,[[44,322],[332,322],[306,618],[70,618]],g);shape(c,[[34,214],[342,214],[330,330],[46,330]],'rgba(247,249,247,.94)');blobs(c,40,23,[40,318,296,20],10,['rgba(247,249,247,.85)'],.6)
   text(c,'SUPER',188,232,26,'#b5232c',{align:'center',weight:700,face:serif,slant:.12});text(c,'“DRY”',188,284,58,'#b5232c',{align:'center',weight:800,face:serif,slant:.12});fill(c,72,298,232,22,'#33342f');text(c,'“KARAKUCHI”',188,315,17,'#e8e2c6',{align:'center',weight:700,face:serif})
-  for(let i=0;i<4;i++)fill(c,84,332+i*8,208-i*14,3.4,'rgba(60,62,60,.75)')
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   shape(c,[[40,716],[120,664],[232,658],[140,678],[70,724]],'rgba(150,196,226,.85)');text(c,'SUPER',186,690,28,'#c3252e',{align:'center',weight:700,face:serif,slant:.12});text(c,'“DRY”',192,740,60,'#c3252e',{align:'center',weight:800,face:serif,slant:.12});text(c,'辛口〈生〉',196,784,42,'#8fc6e8',{align:'center',weight:800,slant:.12,w:226})
   const p='rgba(240,243,246,.9)';text(c,'ストップ！20歳未満飲酒・飲酒運転。妊娠中や授乳期の飲酒は、胎児・乳児の発育に悪影響を',10,796,8,p,{w:330,weight:500});text(c,'与えるおそれがあります。ほどよく、楽しく、いいお酒。すべては、お客さまの「うまい！」のために。アサヒビール株式会社',10,807,8,p,{w:330,weight:500});oval(c,358,798,12,12,p,1.4);text(c,'お酒',358,802,10,p,{align:'center'})
  },
@@ -165,11 +165,11 @@ const draw={
  strip(c,w,h){
   const tone=['#f3efe6','#3f8fb6','#eebd2c','#a9508f','#ea8a2c','#f6e6cb'],x=i=>w*i/6;fill(c,0,0,w,h,tone[0])
   for(let i=1;i<6;i++){c.beginPath();c.moveTo(x(i)-10,0);c.bezierCurveTo(x(i)+26,h*.32,x(i)-34,h*.62,x(i)+12,h);c.lineTo(w,h);c.lineTo(w,0);c.closePath();c.fillStyle=tone[i];c.fill()}
-  for(let i=0;i<6;i++){if(i<3)text(c,['生ビール','ハイボール','はちみつビール'][i],x(i)+72,22,13,i===1?'#fff':ink,{align:'center',weight:700});strokes(c,x(i)+30,i<3?28:10,82,i<3?8:22,i<3?1:3,i===1||i===3?'rgba(255,255,255,.7)':'rgba(70,58,48,.6)',7+i);if(i<5)scaled(c,x(i)+78,h-8,1,()=>{c.rotate(.08);beer(c,96,{tone:['#ecb93a','#dcb95c','#eea13a','#e8bd52','#5a2c1a'][i],deep:['#cf9422','#b99638','#cd7a20','#c4963a','#371a10'][i]})});else{blobs(c,22,75,[x(5)+34,56,96,52],15,['#c96a2a','#b2541e','#dd8a3c'],.8);shape(c,[[x(5)+24,96],[x(5)+140,96],[x(5)+126,h-8],[x(5)+38,h-8]],'#d2622c');for(let j=0;j<6;j++)fill(c,x(5)+92+j*8,66+j%3*5,5,34,'#f0c454')}}
+  for(let i=0;i<6;i++){if(i<3)text(c,['生ビール','ハイボール','はちみつビール'][i],x(i)+72,22,13,i===1?'#fff':ink,{align:'center',weight:700});if(i<3)text(c,['（アサヒスーパードライ）','（ブラックニッカ）','（六甲ビール）'][i],x(i)+72,33,6.6,i===1?'#fff':ink,{align:'center',weight:600});strokes(c,x(i)+30,i<3?28:10,82,i<3?8:22,i<3?1:3,i===1||i===3?'rgba(255,255,255,.7)':'rgba(70,58,48,.6)',7+i);if(i<5)scaled(c,x(i)+78,h-8,1,()=>{c.rotate(.08);beer(c,96,{tone:['#ecb93a','#dcb95c','#eea13a','#e8bd52','#5a2c1a'][i],deep:['#cf9422','#b99638','#cd7a20','#c4963a','#371a10'][i]})});else{blobs(c,22,75,[x(5)+34,56,96,52],15,['#c96a2a','#b2541e','#dd8a3c'],.8);shape(c,[[x(5)+24,96],[x(5)+140,96],[x(5)+126,h-8],[x(5)+38,h-8]],'#d2622c');for(let j=0;j<6;j++)fill(c,x(5)+92+j*8,66+j%3*5,5,34,'#f0c454')}}
   fill(c,0,h-5,w,5,'#e8b84a')},
  red(c,w,h){fill(c,0,0,w,h,'#dc4652');text(c,'当店オリジナル！',14,60,42,'#fff',{w:210,weight:700});text(c,'はちみつビール',234,66,62,'#fff',{w:300,weight:800});fill(c,234,74,300,3.4,'#fff');text(c,'あります。',540,62,42,'#fff',{w:142,weight:700});text(c,'Try our original honey beer!',382,96,20,'#fff',{align:'center',w:216,weight:600,face:latin})},
  // 会計の脇の、決済方法の案内。上の帯と、並んだ小さな四角の色まで。商標は写さない。
- pay(c,w,h){fill(c,0,0,w,h,'#f8f8f7');for(let i=0;i<14;i++)dot(c,i*9+4,6+i%3*3,6,6,['#c8262f','#2a5fb0','#f4f4f2'][i%3]);fill(c,0,14,w,6,'#f8f8f7');const r=dice(9);for(const [y,n] of [[36,3],[62,8],[86,5],[98,5],[118,8],[132,5],[158,7],[170,7]]){fill(c,8,y-9,54,2,'rgba(60,60,64,.55)');for(let i=0;i<n;i++)fill(c,10+i*(100/n),y,Math.min(11,86/n),7,['#c8262f','#2a5fb0','#e08a24','#3b9a4c','#6a6d74','#d9d9dc'][Math.floor(r()*6)])}},
+ pay(c,w,h){fill(c,0,0,w,h,'#f8f8f7');for(let i=0;i<14;i++)dot(c,i*9+4,6+i%3*3,6,6,['#c8262f','#2a5fb0','#f4f4f2'][i%3]);fill(c,0,14,w,6,'#f8f8f7');const r=dice(9);for(const [y,n] of [[36,3],[62,8],[86,5],[98,5],[118,8],[132,5],[158,7],[170,7]]){/* 読めない行。描かない（未確認） */for(let i=0;i<n;i++)fill(c,10+i*(100/n),y,Math.min(11,86/n),7,['#c8262f','#2a5fb0','#e08a24','#3b9a4c','#6a6d74','#d9d9dc'][Math.floor(r()*6)])}},
  // 売店の前板。左からポテト、揚げ物、「FRIED CHICKEN」と箱、右の円。円の下側の続きは冷風機に隠れて読めない。
  front(c,w,h){
   fill(c,0,0,w,h,'#3a2a22');const r=dice(6);for(let i=0;i<30;i++)fill(c,0,h*r(),w,1.5,r()>.5?'#443228':'#33241d');for(let i=0;i<15;i++){const a=-.55+i*.075;c.save();c.translate(100,232);c.rotate(a);fill(c,-9,-190+Math.abs(i-7)*9,17,150,i%2?'#e9bd4c':'#dba636');fill(c,-9,-190+Math.abs(i-7)*9,5,150,'rgba(255,240,180,.35)');c.restore()}dot(c,246,104,62,88,'#d9c7a6',.12);clipOval(c,246,104,57,82,()=>{fill(c,180,10,140,190,'#8c5a34');blobs(c,16,78,[196,30,100,150],22,['#c4702c','#b35c20','#d98a3c'],.8)},.12);text(c,'FRENCH',186,222,29,'#f3ece0',{weight:900,face:serif,w:112});text(c,'FRIES',186,252,29,'#f3ece0',{weight:900,face:serif,w:84});text(c,'FRIED',470,56,34,'#f3ece0',{weight:900,face:serif,w:104});text(c,'CHICKEN',470,92,34,'#f3ece0',{weight:900,face:serif,w:158})

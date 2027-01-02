@@ -107,7 +107,7 @@ export function czechGlass(meshes,light){
    float grad=smoothstep(.01,.28,U.y)*(1.-smoothstep(.8,.99,U.y));
    vec3 refl=atmosphere(reflect(-v,n));
    vec3 day=mix(vec3(.38,.51,.50),vec3(.627,.725,.673),sunlit)*(.82+.12*grad);
-   vec3 lit=mix(vec3(.415,.505,.464),vec3(.914,.866,.747),smoothstep(4.,10.,P.y))*(.84+.18*grad);
+   vec3 lit=mix(vec3(.823,.779,.672),vec3(.914,.866,.747),smoothstep(4.,10.,P.y))*(.84+.18*grad);
    // 正射窓134の両端と下枠、チェコ夜の軒裏の線灯の反射。窓端の暗さは画面解像度で減衰。
    float side38=min(U.x,.4-U.x)*2.5;
    float seam38=1.-smoothstep(.005,.026+fwidth(U.x)*2.5,side38);

@@ -82,4 +82,5 @@ function make(n){
  }
  return {build}
 }
-export const parkEdges=[132,133,134].map(make)
+import {saunaShore} from './ext-sauna-shore.js'
+export const parkEdges=[...[132,133,134].map(make),saunaShore]

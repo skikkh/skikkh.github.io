@@ -1,9 +1,10 @@
 // 光の広場。座面中心X、Z、長手角。06OC95894B/C・95990C、協会167-2・168-2/3・198-4。
 // ベトナム館側7台は公式2地点から再投影。可動の席は測量と会期写真を重ねない。北西は写真に見える4本の連結列を採用。
 import * as T from './lib/three.module.min.js'
-import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
 import {stageParts} from './east-stage.js'
 import {contacts} from './contacts.js'
+import {sunned,benchRows,benchShade} from './ext-common-p-bench.js'
+import {edgeParasols} from './ext-common-p-parasol.js'
 
 const rows=[
  // 遊具の西
@@ -35,6 +36,11 @@ const bounds=rows.map(([x,z,t])=>[x,z,Math.cos(t),Math.sin(t)])
 export function hikariBlocked(x,z){
  if(x<236||x>296||z< -55||z>13)return false
  if((x<253||z< -33)&&(x>240||z> -47))return false
+ {
+   // 傘の重し（支柱から布の側へ0.25m、0.62×1.12m）
+   const [a,b,t]=hikariParasol,c=Math.cos(t*Math.PI/180),s=Math.sin(t*Math.PI/180),u=(x-a)*c+(z-b)*s-.25,v=(z-b)*c-(x-a)*s
+   if(Math.hypot(Math.max(0,Math.abs(u)-.31),Math.max(0,Math.abs(v)-.56))<.19)return true
+ }
  for(const [a,b,c,s] of bounds){
    const u=x-a,v=z-b
    if(u*u+v*v>1.27)continue
@@ -110,47 +116,19 @@ function broadcast(group,light,ground){
    uv.setXY(a,0,0);uv.setXY(b,0,75);uv.setXY(c,33,75);uv.setXY(d,33,0)
  }
 }
-function seats(group,wood,material,ground){
- const occlude=contacts(group),frame=stageParts(),black=0x272627
- const timber=new T.InstancedMesh(new RoundedBoxGeometry(1.79,.091,.0915,1,.0032),wood,rows.length*4)
- timber.name='天然木の角材・四本組の座面'
- const o=new T.Object3D()
- let i=0
- for(const [x,z,t]of rows){
-   const c=Math.cos(t),s=Math.sin(t)
-   const p=(a,y,b)=>V(x+c*a-s*b,y,z+s*a+c*b)
-   const floor=(a,b)=>ground(x+c*a-s*b,z+s*a+c*b)
-   const top=.44+(floor(-.81,0)+floor(.81,0))*.5,under=top-.091
-   for(let k=-1.5;k<=1.5;k++){
-     o.position.copy(p(0,top-.0455,k*.0954))
-     o.rotation.y=-t;o.updateMatrix();timber.setMatrixAt(i++,o.matrix)
-   }
-   for(const sign of [-1,1]){
-     const a=.81*sign,h=.008,d=.17
-     frame.box(p(a,under-.012,0),.057,.024,.348,black,t)
-     frame.tube(p(a,under-.012,0),p(a+.031*sign,under-.012,0),.0075,0x969485,8)
-     const left=floor(a,-d),right=floor(a,d)
-     for(const k of [-1,1]){
-       const base=k===-1?left:right
-       frame.box(p(a,(under-.024+base)/2,d*k),.054,under-.024-base,h,black,t)
-       frame.tube(p(a,base+.004,.142*k),p(a,base+.016,.142*k),.009,0x77736c,6)
-     }
-     // 下桟の両端を同じ地表の高さで接続。底面は1mm埋める。
-     const line=(side,y,k)=>p(a+.027*side,(k<0?left:right)+y,k*d)
-     for(const side of [-1,1]){
-       frame.quad(line(side,-.001,-1),line(side,h,-1),line(side,h,1),line(side,-.001,1),black)
-       const y=side===1?h:-.001
-       frame.quad(line(-1,y,-1),line(1,y,-1),line(1,y,1),line(-1,y,1),black)
-     }
-     const q=p(a,0,0)
-     occlude(q.x,q.z,.054,.35,.56,-t,Math.min(left,right)+.003,.066)
-   }
-   occlude(x,z,1.73,.35,.21,-t,floor(0,0)+.002,.28)
- }
- timber.computeBoundingSphere()
- group.add(timber)
- frame.mesh(group,material,'黒い脚・下桟と取付金具')
+// 長椅子は会場の共通の型K（角材4本、平鋼を曲げたU字の脚）。協会の360度実写 167-2、168-2・3で確認。
+// ベトナム館前の植え床の傘1張。167-2・168-3（2地点）を長椅子6台の位置から解いた。重しは布の側に2個（167-2・168-3）。
+export const hikariParasol=[284.56,9.94,100.4]
+function seats(group,light,ground){
+ const [px,pz,pa]=hikariParasol,shadeRow=[[px,ground(px,pz),pz,pa*Math.PI/180]]
+ edgeParasols(group,light,shadeRow,shadeRow,'光の広場・白い傘','half')
+ const occlude=contacts(group),list=rows.map(([x,z,t])=>{
+   const c=Math.cos(t),s=Math.sin(t),y=(ground(x-.81*c,z-.81*s)+ground(x+.81*c,z+.81*s))/2
+   benchShade((X,Z,w,d,o,r,h,p)=>occlude(X,Z,w,d,o,r,ground(X,Z)+h,p),x,z,t)
+   return [x,z,t,'K',sunned,y]
+ })
  occlude.add()
+ return benchRows(group,light,list,{name:'光の広場・木の長椅子',open:true})
 }
 
 // 白い粗い砂利。植込みに向かって左から右へ法線を取る。
@@ -234,69 +212,21 @@ function gravel(scene,group,material,ground){
  return edge.mesh(group,scene.getObjectByName('光の広場・植え込みの砂利')?.material||material,'ベンチの背後・白い敷き砂利')
 }
 
-// 協会167・168と会期映像5127.16秒。上面から側面へ木目を回し、木口を区別する。
-// 米国館向かいの1台だけ前縁の濃い斑を逆投影。ほかの板の細かな木目と節は近似。
-function planks(light){
- const mat=light.material(5,null,[.623,.519,.458])
- const varying='varying vec4 plank;\n'
- mat.vertexShader=varying+mat.vertexShader.replace('  U=uv;',`  U=uv;
-   plank=vec4(position,0.);
-   #ifdef USE_INSTANCING
-     plank.w=float(gl_InstanceID);
-   #endif`)
- mat.fragmentShader=varying+mat.fragmentShader.replace('if(U.x>8.){',`
-    vec2 cut=vec2(plank.x,plank.z-plank.y);
-    vec2 offset=fract(vec2(.63315,.35841)*(plank.w+1.));
-    float size=max(.0003,max(fwidth(cut.x),fwidth(cut.y)));
-    float endFace=smoothstep(.890,.895,abs(cut.x));
-    float band=1.-smoothstep(.009,.028,size);
-    float cell=floor(cut.x*3.16+offset.x);
-    vec3 rnd=fract((cell+6.+offset.y)*vec3(.587,.823,.359)+offset.x*vec3(.93,.57,.35));
-    vec2 eye=vec2((cell+.22+.56*rnd.x-offset.x)/3.16,(rnd.y-.5)*.165);
-    vec2 radius=vec2(.013,.0095)*(.73+.62*rnd.z);
-    if(abs(plank.w-147.)<.1&&cut.y>-.018&&cut.x<.47){
-      vec4 mark=cut.x<-.68?vec4(-.843,.019,.016,.012):
-        cut.x<-.47?vec4(-.517,.024,.017,.010):
-        cut.x<-.382?vec4(-.423,.062,.012,.010):
-        cut.x<-.24?vec4(-.340,-.004,.018,.008):
-        cut.x<-.069?vec4(-.137,.013,.016,.011):
-        cut.x<.085?vec4(.001,.035,.013,.008):
-        cut.x<.258?vec4(.170,.051,.014,.011):vec4(.346,.057,.014,.008);
-      eye=mark.xy;radius=mark.zw;
-    }
-    vec2 around=cut-eye;
-    float curl=exp(-dot(around*vec2(14.,36.),around*vec2(14.,36.)));
-    vec2 uvGrain=vec2(cut.x*.452,(cut.y+around.y*.72*curl)*1.68)+offset;
-    float endR=length(plank.yz+(offset-.5)*.087);
-    float rings=cos(endR*775.+3.*offset.x)*(1.-smoothstep(.001,.006,size));
-    uvGrain=mix(uvGrain,plank.yz*2.2+offset,endFace);
-    float fibre=dot(texture2D(wood,uvGrain).rgb,vec3(.27,.62,.11));
-    float knot=1.-smoothstep(.37,1.42,length(around/(radius+size*.23)));
-    float warm=.956+.112*offset.x;
-    float seam=1.-smoothstep(.039,.046,abs(plank.z))*.28*max(0.,n.y);
-    base*=mix((.330+1.26*fibre)*mix(vec3(1.),vec3(1.14,1.209,1.315),max(0.,n.y)),vec3(1.115,1.012,.966)*(.474+1.20*fibre+.062*rings),endFace);
-    base*=vec3(warm,1.,1.045-.074*offset.y)*(.93+.134*offset.y)*seam;
-    base*=1.-(1.-endFace)*band*(.475*knot+.056*curl);
-    gloss=.057;
-    if(U.x>8.){`)
- return mat
-}
-
 export function hikariSeats(scene,light,ground){
- let group,edge,pending
+ let group,edge,pending,near
  return p=>{
    const range=(p.x-275)**2+(p.z+12)**2+p.y*p.y,active=range<188**2
    if(!group&&active){
      group=new T.Group()
      group.name='光の広場・木製ベンチと植込みの放送設備'
      const material=light.material(10,null,[1,1,1],true)
-     seats(group,planks(light),material,ground)
+     near=seats(group,light,ground)
      broadcast(group,light,ground)
      edge=gravel(scene,group,material,ground)
      pending=edge.material===material
      scene.add(group)
    }
-   if(group)group.visible=active
+   if(group){group.visible=active;if(active)near(range<48**2)}
    // 遠方から歩いて来た場合は、遊具の砂利が準備できた時点で材質を共有。
    if(pending&&range<136**2){
      const src=scene.getObjectByName('光の広場・植え込みの砂利')

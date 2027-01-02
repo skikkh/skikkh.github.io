@@ -3,6 +3,9 @@ import * as T from './lib/three.module.min.js'
 
 // 舗装からの比高と低い植生の位置は2区画の点群から。葉姿、粒状感と個体数は描画近似。
 export function alignStock(trees){
+  // アイルランド館の前。葉のかたまりの中心は根元から約0.8m南東。協会の360度実写 190・193、2025年の空中写真。
+  const irish=trees.find(a=>a[0]===260.194&&a[1]===-108.528)
+  if(irish?.length===16){irish[0]=258.95;irish[1]=-109.75;irish[3]=.5;irish[4]=.65}
   const row=trees.find(a=>a[0]===-19.068&&a[1]===10.574)
   if(!row||row.length<6)return
   row[0]-=.075;row[1]+=.203
@@ -191,7 +194,8 @@ export function bankFinish(mat){
       vec2 earthUv=vec2(.458*P.x+.889*P.z,.889*P.x-.458*P.z)+P.y*vec2(.4,.26);
       vec3 flecks=textureLod(grain,earthUv*3.3,clamp(log2(max(.65,dist*.89)),0.,5.)).rgb;
       float fineGround=(1.-smoothstep(.006,.036,footprint))*strength;
-      tint=mix(tint,tint*vec3(.702,.784,.891),1.-leafy);
+      // 土の色はS02で会場の資料に合わせた。濃い茶色だった頃の青寄せは外し、明るさの差だけを残す。
+      tint=mix(tint,tint*.776,1.-leafy);
       #ifdef RAISED_BED
         float rootOnly=smoothstep(.12,.97,forestTone.r);
         float shadeTone=forestTone.g/max(.001,forestTone.r)-.5;
@@ -218,7 +222,7 @@ export function bankFinish(mat){
       float n1=soilGrain(floor(fineUv)+.421);
       vec2 mote=fract(fineUv)-.5+.5*(vec2(n0,n1)-.5);
       float mineral=(1.-smoothstep(.002,.009,footprint))*(1.-smoothstep(.09,.35,length(mote)));
-      tint*=vec3(.944,.973,1.085)*(1.+.53*mineral*(n0-.38));
+      tint*=.977*(1.+.53*mineral*(n0-.38));
       normalEarth.xz+=.52*mote*mineral;
       n=normalize(mix(n,normalEarth,blend*.84)+vec3(flecks.g-.51,0.,flecks.r-.45)*(.46*blend*fineGround));
     }

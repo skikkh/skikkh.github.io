@@ -295,7 +295,7 @@ export function hallPrints(){
  lamp('lampTomoe','tomoe');lamp('lampCrest','crest');lamp('lampText','text')
  add('memo',84,150,(c,w,h)=>{
   // 壁の貼り紙。上の数行と下の図の位置だけを確認できる。
-  c.fillStyle='#e9e9e7';c.fillRect(0,0,w,h);c.fillStyle='#b9bbbd';for(let i=0;i<5;i++)c.fillRect(12,14+11*i,i===4?34:60,4);c.fillStyle='#c9c4bb';c.fillRect(12,78,60,56)
+  c.fillStyle='#e9e9e7';c.fillRect(0,0,w,h);/* 読めない行。描かない（未確認） */c.fillStyle='#c9c4bb';c.fillRect(12,78,60,56)
  })
  add('white',12,12,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h)})
  add('flag',120,300,(c,w,h)=>{c.fillStyle='#c81d2b';c.fillRect(0,0,w,h);c.fillStyle='#f6efe9';for(const j of [38,56,74])c.fillRect(0,j,w,9);crest(c,w/2,166,34,'#f6efe9','#c81d2b')})

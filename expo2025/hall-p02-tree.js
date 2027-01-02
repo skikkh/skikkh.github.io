@@ -49,15 +49,15 @@ export function yard(b,fine){
   for(let i=0;i<(fine?n:n*.45);i++){const [p,q]=tips[i%tips.length],f=.35+r()*.75,s=crown*.17;chip([0,1,2].map(k=>p[k]+(q[k]-p[k])*f+(r()-.5)*2*s*(k===1?flat:1)),size*(fine?1.45:2.1)*(.75+r()*.5),size*(fine?1.05:1.5),pick(tone))}
  }
  const green=[0x5d7040,0x6d8049,0x4f6338,0x7d8b55],olive=[0x7b8257,0x8d9166,0x697349],ruby=[0xa3322f,0xb8433a,0x8c2a2c],plum=[0x5a4553,0x6d5563,0x4a3a48],lime=[0xa9ad45,0xbdb94f,0x8f9c3f],rust=[0x8d5038,0x9c6245,0x74402f],moss=[0x66803f,0x7d9450,0x57703a]
- const soil=0xa3967f,sand=0xb59f7c
+ const soil=0x8c9089,sand=0xbebcb7
  // 園路と、その両側の土。土は園路より5cm高い。
  const E=39.42,edge=l=>l.map(([u,v])=>[Math.max(E,u),v]),A=edge(trackA),B=edge(trackB),lift=Y3+.05
  b.poly([...A,...[...B].reverse()],[],Y3,sand)
  b.poly([[E,7.62],[39.95,7.55],[46.3,.95],[46.5,.95],[46.5,25.7],[43.7,28.5],[E,28.5],...[...A].reverse()],[],lift,soil)
  b.poly([...B,[E,PODIUM[3]],[PODIUM[2],PODIUM[3]],[PODIUM[2],PODIUM[1]],[E,PODIUM[1]]],[],lift,soil)
- for(const l of [A,B])b.strip(l,Y3-.01,lift,0,0,0x857760)
+ for(const l of [A,B])b.strip(l,Y3-.01,lift,0,0,0x999890)
  for(const [p,q] of [[[E,7.62],A[0]],[B[0],[E,PODIUM[1]]],[[E,PODIUM[3]],B.at(-1)],[A.at(-1),[E,28.5]]])b.strip([p,q],Y3-.02,lift+.03,0,0,0x3a3b3e)
- for(const l of [pot,arc])b.poly(l,[],SOIL,0x8c7c66)
+ for(const l of [pot,arc])b.poly(l,[],SOIL,0x888b84)
  // 楕円の植え枡。赤紫の葉の大きな木、南西の落葉した木、ヤシ、剣葉、低い株。
  tree(30,15.4,SOIL,4.1,2.25,1900,[0x6d3f45,0x7c4a4e,0x5b353d,0x8b5c58],{girth:.085,fork:.36,size:.12,limbs:9,flat:.8,skin:0x6f625a})
  tree(23.05,13.0,SOIL,4.3,1.75,46,olive,{girth:.055,fork:.3,limbs:7,flat:1.5,skin:0xb1a797})
@@ -85,6 +85,8 @@ export function yard(b,fine){
  for(const [u,v,h,w] of [[45.05,12.9,3.7,1.35],[45.6,6.3,3.3,1.1],[44.6,4.2,3.0,1.0],[45.7,3.0,3.1,1.0],[42.6,6.0,2.9,.95],[45.75,10.4,3.2,1.05],[45.6,16.2,3.4,1.15],[45.7,19.7,3.3,1.1],[45.1,21.9,3.5,1.2],[45.5,24.7,3.1,1.05],[43.6,27.4,3.2,1.05],[41.2,27.7,3.0,1.0]])tree(u,v,lift,h,w,fine?700:640,pick([green,olive,green]),{girth:.04+r()*.02,fork:.4,skin:pick([bark,0xaca08f])})
  palm(44.95,23.1,lift,1.7,1.3);fan(44.85,14.0,lift,.95);fan(45.6,7.2,lift,.9);paddle(45.75,11.4,lift,.95,.75);paddle(45.9,8.9,lift,1,.7);paddle(45.05,20.8,lift,1.05,.1)
  for(const [u,v,t] of [[44.6,12.2,rust],[45.3,13.9,rust],[44.3,14.9,ruby],[44.9,15.6,lime],[45.6,17.8,moss],[45.4,18.9,rust],[44.5,22.3,ruby],[44.6,24.2,lime],[44.2,26.2,moss],[42.4,27.6,rust],[40.2,27.6,moss],[43.6,6.6,moss],[44.8,5.4,rust],[45.7,4.5,lime],[45.75,7.6,rust],[41.4,7.4,rust],[40.4,8.3,moss],[45.9,1.8,moss]])for(let k=0;k<(fine?3:2);k++)clump(u+(r()-.5)*.35,v+(r()-.5)*.35,lift,.24+r()*.1,.2,38,t,.085)
+ // 庭の地面を覆う低い草。園路と舞台には載せない。
+ for(const [bed,n] of [[bedA,fine?230:90],[bedB,fine?80:32]])for(let i=0,k=0;i<6000&&k<n;i++){const u=E+r()*7,v=1.2+r()*27;if([[.24,0],[-.24,0],[0,.24],[0,-.24]].some(([x,z])=>!inside(bed,u+x,v+z)))continue;k++;clump(u,v,lift-.02,.26+r()*.2,.08+r()*.1,fine?26:20,pick([moss,moss,green,olive]),.12)}
  // 横たわる壺三つ。白、青、口をこちらへ向けた赤。
  const jar=(u,v,y,t,l,q,c,mouth)=>{const d=[Math.cos(t),0,Math.sin(t)],at=f=>[u+d[0]*l*f,y+q*.92,v+d[2]*l*f],k=[[-.5,.45],[-.46,.62],[-.25,.92],[0,1],[.25,.9],[.42,.68],[.5,.66]];b.pipe(k.map(([f])=>at(f)),k.map(([,s])=>s*q),c,0,fine?16:9);b.pipe([at(-.499),at(-.5)],[q*.45,.001],c,0,fine?16:9);b.pipe([at(.5),at(.46),at(.1),at(.099)],[q*.66,q*.56,q*.6,.001],mouth,0,fine?16:9)}
  jar(23.03,11.93,SOIL-.03,2.55,.62,.25,0xd8d0a4,0x4b4538);jar(23.19,13.78,SOIL-.04,2.2,.5,.19,0x2d86b5,0x1d4963);jar(23.84,14.45,SOIL-.02,2.35,.36,.27,0xb8382b,0x5d1c18)

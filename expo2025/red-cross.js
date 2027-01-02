@@ -1,5 +1,7 @@
 // registration.js の原点から右へ x、鉛直 y、広場側 z。単位 m。
 // 案内上は P31。P32 と同棟で、登録済みの近景グループにまとめる。
+import {movement,shape} from './institution-flags.js'
+import {record,sheet} from './ext-l-ink.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {printContours} from './red-cross-lettering.js'
@@ -50,6 +52,11 @@ function structure({g:parent,light,metal,wall,rod}){
  panel.position.set(15.92665,5.08795,.16)
  panel.name='看板の白地と縦継ぎ'
  parent.add(panel)
+ // 白い面の中央の、国際赤十字・赤新月運動の丸い印（協会のVR 23番。直径は面の高さの約6割）。
+ const mark=document.createElement('canvas');mark.width=1400;mark.height=590
+ const ink=record(mark);ink.translate(690,305);ink.scale(11.6,11.6);ink.translate(-16,-16)
+ for(const [d,color]of movement)shape(ink,d,color)
+ sheet(panel,mark,light,{name:'国際赤十字・赤新月運動の印'})
  // 共通壁の上端。写真1で3mごとの縦継ぎ、5、8で外壁の水平目地。
  const limits=[...lamps,21.905]
  for(let i=1;i<limits.length;i++){

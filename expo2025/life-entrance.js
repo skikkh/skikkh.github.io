@@ -1,5 +1,6 @@
 // 検品069。五つのラッパ状の入口、待合いと館内の二層の動線。
 import * as T from './lib/three.module.min.js'
+import {record,follow} from './ext-l-ink.js'
 import {air,vert,varying} from './light.js'
 
 import {waterLight,feed} from './cascades.js'
@@ -637,6 +638,7 @@ function displays(meshes,light,board,wall,tri){
    if(P.z<50.&&P.x>8.){day*=mix(vec3(.37,.24,.23),vec3(.87,.77,.79),smoothstep(1.,6.,cameraPosition.x));dark=b*vec3(3.2,2.65,1.84);}
    gl_FragColor=vec4(haze(mix(day,dark,e),P),1.);
   }`})
+ follow(mat,tex)
  const size=1024,p=[],uv=[],index=[]
  function face(a,b,c,d,x,y,w,h){
   const k=p.length/3
@@ -675,7 +677,7 @@ function displays(meshes,light,board,wall,tri){
   if(material!==mat||tex.image)return
   const page=document.createElement('canvas')
   page.width=page.height=size
-  const c=page.getContext('2d'),black='#20252c',white='#f2f2ef'
+  const c=record(page),black='#20252c',white='#f2f2ef'
   function text(t,x,y,w,h,color=black,align='left',family='"Hiragino Sans",sans-serif'){
     c.textAlign=align;c.textBaseline='middle';c.font='bold '+h+'px '+family
     c.fillStyle=color;c.fillText(t,x,y,w)
@@ -744,8 +746,6 @@ function displays(meshes,light,board,wall,tri){
   note('3種類の入館方法があります',124,99,8)
   c.save();c.translate(184,184);c.rotate(-.013)
   c.fillStyle='#edeef5';c.fillRect(-82,-54,164,108)
-  c.fillStyle='#535875'
-  for(let i=0;i<3;i++)for(let j=0;j<19-i*4;j++)c.fillRect(-73+j*1.7,-49+i*1.8,1,.52)
   const red='#98343c'
   for(const [str,y,w] of [['AD証・デバイス',-24,86],['での入館はできません',-11,117]]){
    small(str,0,y,w,11,red);line([[-w*.5,y+6],[w*.5,y+6]],red,.65)
@@ -761,7 +761,6 @@ function displays(meshes,light,board,wall,tri){
   c.fillRect(-12,-4,23,9);c.fillRect(-14,-2,4,6);c.fillStyle='#8d919b'
   c.fillRect(-12,-4,24,2);c.restore()
   small('防犯カメラ作動中',0,30,54,6.6,'#3b2e2a')
-  c.fillStyle='#6c574c';for(let j=-24;j<24;j+=2)c.fillRect(j,35,1,.9)
   c.restore()
   note('本パビリオンを事前登録していない方は',245,134,6)
   note('②当日登録または③キャンセル待ち整理券が必要です。',255,153,6)
@@ -796,33 +795,16 @@ function displays(meshes,light,board,wall,tri){
   note('QRコードをお手元にご準備ください',496,229,13.4)
   note('Have your QR code ready',521,229,17)
   c.restore()
-  // 門内掲示の表。公式VRの黒い見出しと7列の写真の明暗を個々に残す。
-  // 文言を確かめられない行は、元の印刷で見える字の密度と行の切れ目まで。
-  const ink=(x,y,w,h,tone,seed)=>{
-   c.fillStyle=tone
-   for(let k=0;k<w;k+=h*.73){
-    let h0=h*(.69+.31*Math.sin(k*17+seed))
-    c.fillRect(x+k,y,h*.54,h0)
-   }
-  }
+  // 門内掲示の表。写真の並び（7列4段）と明暗だけ。見出しと写真の下の行は、公式VR 229の最大の細かさでも読めないので空ける。
   c.save();c.translate(405,373)
   c.fillStyle='#f5f1ea';c.fillRect(0,0,348,194)
-  ink(61,12,224,7,'#30282a',23)
-  ink(93,23,161,3,'#62534f',51)
   const faces=['6056669','4506762','8685623','9583311']
   for(let j=0;j<7;j++){
    const x=14+46*j
-   ink(x+5,34,30,4,'#50474a',j)
    for(let i=0;i<4;i++){
     const y=45+i*34,z=Number(faces[i][j])
     c.fillStyle=['#e2d9c7','#d9cbb4','#baa391','#99877a','#8e7e77','#635b54','#4a494c','#393837','#362522','#211922'][z]
     c.fillRect(x,y,40,21)
-    for(let k=0;k<23;k++){
-     c.fillStyle=k%3?'#fcf3dd45':'#17182345'
-     c.fillRect(x+2+(j*7+i*9+k*11)%29,y+2+(j*13+i*3+k*3)%14,2+k%9,1+k%4)
-    }
-    ink(x+2,y+23,35,1.8,'#4c454b',j+i)
-    ink(x+2,y+26,21+z,1.7,'#716457',z)
    }
   }
   c.restore()

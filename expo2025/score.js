@@ -9,7 +9,8 @@ import {staircase} from './steps.js'
 import {austriaWalk} from './austria-walk.js'
 import {stalls} from './stalls.js'
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
-const cream=0xf3c784,red=0xbe3922
+// 斜材と弦材。27-0・28-1・29-1 のどれでも、外から見ると淡い木の色。赤く見えるのは内側の網。
+const cream=0xe4cbaa
 const L=91,W=4.30
 
 // 面上の座標。幅に合わせて法線をもう一度直交化し、交差する木材の層を分ける。
@@ -122,7 +123,7 @@ function truss(parent,near,light,point){
    const b=Math.max(.173,Math.min(L-.173,mid+span*.5))
    const h=1.926
    const ya=(a-mid)*(2*h)/span,yb=(b-mid)*(2*h)/span
-   const color=[red,0xc24127,0xbe3924,0xac2c20,0xb93b25][(i*7)%5]
+   const color=[0xdcc2a4,0xd5b998,0xe0c8ad,0xcfb393,0xd9bfa2][(i*7)%5]
    rods.add(a,ya,b,yb,.108,.13,.067*orientation,color,Math.max(4,Math.ceil(Math.hypot(b-a,yb-ya)*3.83)),i*.357)
    for(const [x,y] of [[a,ya],[b,yb]]){
      if(Math.abs(y)>1.902)for(const side of [-1,1])for(let j=0;j<2;j++)bolt(x+j*.075-.0375,Math.sign(y)*2.046,.2*side,side,.032)

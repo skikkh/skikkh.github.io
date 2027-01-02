@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // 会期の写真を転写しない。協会の輸送実績報告資料集129・134・135頁で読める文字と配置。
 // 面ごとの描画対象は表示時に初めて作る。近景を外れたときは枠と白板だけを残す。
 import * as T from './lib/three.module.min.js'
@@ -66,7 +67,7 @@ function move(c){
  word(c,'第2交通',134,174,17,86);word(c,'ターミナル',138,196,16,90)
  car(c,74,361,.63,true)
  for(const [j,t] of ['タクシーアプリ乗車は','第2交通ターミナル','に変わります'].entries()){
-   Array.from(t).forEach((a,i)=>word(c,a,215-j*25,333+i*22,21,23))
+   Array.from(t).forEach((a,i)=>{if(a==='ー'){c.save();c.translate(215-j*25,333+i*22);c.rotate(Math.PI/2);word(c,a,0,0,21,23);c.restore()}else word(c,a,215-j*25,333+i*22,21,23)})
  }
 }
 function appSign(c){
@@ -89,7 +90,7 @@ function zone(c){
      rect(c,x,y,67,1.6,'#b5acaf')
      word(c,String(j?10+i:9-i),x+(j?19:49),y+20,25,34)
    }
-   Array.from('アプリタクシー乗車ゾーン').forEach((t,i)=>word(c,t,x+(j?52:15),138+i*24,20,22))
+   Array.from('アプリタクシー乗車ゾーン').forEach((t,i)=>{if(t==='ー'){c.save();c.translate(x+(j?52:15),138+i*24);c.rotate(Math.PI/2);word(c,t,0,0,20,22);c.restore()}else word(c,t,x+(j?52:15),138+i*24,20,22)})
  }
  rect(c,153,482,86,29,red);word(c,'現在地',196,496,21,79,'#fff')
  arrow(c,238,474,-1.21,31,19,red)
@@ -131,7 +132,7 @@ export function signShop(light){
  const pool=new Map()
  return (S,p,a,pitch,w,h,key)=>{
    if(!pool.has(key)){
-     const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+     const tex=new T.Texture(),mat=follow(light.material(10,tex,[1,1,1]),tex)
      mat.side=T.FrontSide
      pool.set(key,{tex,mat})
    }
@@ -143,7 +144,7 @@ export function signShop(light){
      const [width,height,draw]=panels[key]??[144,112,c=>word(c,String(key),72,60,95,129,ink,500)]
      const paper=document.createElement('canvas'),scale=panels[key]?1.5:1
      paper.width=width*scale;paper.height=height*scale
-     const c=paper.getContext('2d',{alpha:false})
+     const c=record(paper,paper.getContext('2d',{alpha:false}))
      c.scale(scale,scale);rect(c,0,0,width,height,'#f3f3f0');draw(c)
      tex.image=paper;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true
    }
@@ -171,7 +172,7 @@ export function secondSigns229(light,near){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(index);g.computeVertexNormals()
-  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+  const tex=new T.Texture(),mat=follow(light.material(10,tex,[1,1,1]),tex)
   mat.side=T.FrontSide
   const m=new T.Mesh(g,mat)
   m.name='タクシー掲示・第2の番号 '+entries.map(q=>q.key).join('・')
@@ -179,7 +180,7 @@ export function secondSigns229(light,near){
    if(material!==mat||tex.image)return
    const page=document.createElement('canvas')
    page.width=W;page.height=H
-   const c=page.getContext('2d',{alpha:false})
+   const c=record(page,page.getContext('2d',{alpha:false}))
    rect(c,0,0,W,H,'#f3f3f0')
    for(let i=0;i<entries.length;i++)word(c,String(entries[i].key),i%3*148+74,Math.floor(i/3)*116+62,95,129,ink,500)
    tex.image=page;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true

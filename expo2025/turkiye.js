@@ -129,6 +129,25 @@ function side(k){
 
 // 管ごとの位置は実測形状。土1.jpg一枚で区別できる群の中心に近い管を白色にする。
 // 隠れている区間と反対側に照明の並びを推定・複写しない。時系列は扱わない。
+// 赤い縦材は直径5.6cmの細い丸い管。元の測量の形はこれより太く、すき間が塞がって黒ずんだ1枚の壁に見えていた。
+// 太さは協会の360度実写 RL-in26・27 の白い端の幅（約5.4〜5.7cm）。軸の位置と下端の高さは変えない。
+export const TUBE=28
+function thin(mesh){
+ const pos=mesh.geometry.getAttribute('position'),cell=new Map(),k=(a,b)=>Math.floor(a/100)*4000+Math.floor(b/100)
+ for(const [x,,z]of ends){const i=k(x,z);cell.has(i)?cell.get(i).push([x,z]):cell.set(i,[[x,z]])}
+ let n=0,wide=0
+ for(let i=0;i<pos.count;i++){
+  const dx=(pos.getX(i)-X)*1000,dz=(pos.getZ(i)-Z)*1000,x=dx*C-dz*S,z=dx*S+dz*C
+  if(Math.abs(x)>8700||z<-36300||z>3300)continue
+  let hit
+  for(let a=-1;a<2&&!hit;a++)for(let b=-1;b<2&&!hit;b++)hit=cell.get(k(x+a*100,z+b*100))?.find(q=>Math.hypot(x-q[0],z-q[1])<45)
+  if(!hit)continue
+  const r=Math.hypot(x-hit[0],z-hit[1]);if(r<TUBE)continue
+  const u=(hit[0]+(x-hit[0])*TUBE/r)*.001,w=(hit[1]+(z-hit[1])*TUBE/r)*.001
+  pos.setX(i,X+u*C+w*S);pos.setZ(i,Z-u*S+w*C);n++;wide=Math.max(wide,r)
+ }
+ pos.needsUpdate=true;mesh.userData.thin=[n,wide]
+}
 function tips(mesh){
  const geo=mesh.geometry,pos=geo.getAttribute('position'),uv=geo.getAttribute('uv')
  const tip=new Float32Array(pos.count)
@@ -221,7 +240,7 @@ export function turkiyeFront(scene,light){
    a[j*3+1]=a[j*3+2]=a[j*3]
   }
   index.needsUpdate=true
-  tips(m);illuminate(m)
+  tips(m);thin(m);illuminate(m)
   group.visible=true
  }
  return {group,split}

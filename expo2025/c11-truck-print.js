@@ -1,5 +1,7 @@
 // 2台の車の文字と図柄。会期の写真で読めた文言だけを描き直す。写真の画素は使わない。
 // 品書きは2025年6月29日・7月4日の掲示と、同じ版面を近くで写した8月の写真から。料理の絵は形と色だけの略図。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 
 const heavy='"Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Arial Black","Noto Sans JP",sans-serif'
@@ -13,7 +15,7 @@ export function prints(mobile){
  if(typeof document==='undefined')return null
  const canvas=document.createElement('canvas'),size=mobile?512:1024
  canvas.width=canvas.height=size
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  g.scale(size/1024,size/1024)
  for(const [k,[x,y,w,h]] of Object.entries(spots)){
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y)

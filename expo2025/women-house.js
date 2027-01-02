@@ -8,6 +8,10 @@ const wallU=d=>-18.138-d*.414
 const jamb=d=>wallU(d)+1.948
 // 頂点は西から東、北から南。通り庭は外周と水盤・樹木の判定を優先。
 export function womenWay(x,z){
+ if(x>440&&x<443.2&&z>18.5&&z<22){
+  const u=(x-382.98)*c-(z-30.13)*s,d=(z-30.13)*c+(x-382.98)*s
+  if(u>58&&u<annexSteps.u1+.05&&d>annexSteps.d0-.1&&d<annexSteps.d1+.1)return false
+ }
  if(x<349.84||x>441.39||z<13.38||z>31.64)return
  const u=(x-382.98)*c-(z-30.13)*s,d=(z-30.13)*c+(x-382.98)*s
  if(x>423.32){
@@ -107,6 +111,22 @@ void main(){
  }
  gl_FragColor=vec4(haze(rgb,P),alpha);
 }`
+// 屋根の縦の山 [西, 東, 下の高さ, 北, 南, 下地, 間隔] と白い見切り [西, 東, 下, 上, 北, 南]（局所座標）
+// 東棟の北面と東面の濃い縦の目地、角の金物、灯（公式VR 152・157の2地点。目地は0.1m以内で一致）。東面の南側の4本は、同じ間隔で続くと見た推定。
+export const annexSeams={north:[43.99,45.82,47.6,49.43,51.23,53.02],east:[-14,-12.15,-10.33,-8.5,-6.68,-4.85]}
+// [u, 屋根の縁から下, 幅, 高さ, 出]
+export const annexLamps=[[54.32,1.64,.30,.22,.28],[48.79,1.47,.26,.2,.26],[47.9,1.49,.22,.2,.26],[45.25,1.47,.28,.22,.28],[48.87,5.58,.28,.2,.26],[45.35,5.6,.22,.18,.22],[42.35,5.56,.22,.18,.22],[51.85,3,.16,.18,.1]]
+// 東棟と外階段を上げる高さ。実物の地面は東の広場からリング側へ約2m上がるが、3Dの広場は平らな0mなので、館の床（-0.714m）のままだと東棟が沈む。
+// 測量点群（天端は広場から9.2〜9.3m）、公式VR 152・153・157（8.8〜9.2m）、元の形の測量値（9.1m）の3つから、天端を9.13mにした。
+export const annexLift=2.05
+// 外階段の一番下の段。測量点群から。[u, 奥行きd]。踊り場から東へ7段で広場まで下りる。
+export const annexSteps={u0:58.04,u1:59.93,d0:-10.445,d1:-8.95,n:7}
+// 東棟の壁の地の色。赤みの砂色だったのを、ほぼ無彩色の明るい灰に。測量点群と公式VR 152・157の2種類とも、広場の床と比べた色味が赤1.01・青0.96前後。明るさは元のまま。
+const annexWall=[.695,.709,.708]
+// 北面の白い管3本（測量点群と公式VR 157）。[u, 壁からの出, 上端の会場の高さ]
+export const annexPipes=[[53.45,.56,4.55],[53.77,.56,4.55],[54.07,.56,4.55]]
+export const roofRibs=[[-3.1,9.8,8.465,-15.9,-2.6,'west',.45],[32.0,39.1,8.465,-15.9,-2.6,'east',.45],[41.83,54.79,7.796+annexLift,-15.95,-9.3,'annex',.6],[41.83,54.79,7.796+annexLift,-8.5,-3.13,'annex',.6]]
+export const roofTrims=[[9.84,10.2,8.46,8.53,-16.04,-2.48],[31.55,31.92,8.46,8.53,-16.04,-2.48],[39.22,39.975,8.46,8.53,-16.04,-2.48],[10.2,31.55,8.46,8.5,-16.04,-15.78],[41.78,55.5,7.79+annexLift,7.90+annexLift,-9.24,-8.56]]
 export function womenHouse(meshes,light){
  const sand=[.723,.619,.511],eaves=[.795,.697,.583],earth=[.642,.552,.466]
  const metal=[.67,.692,.676],white=[.899,.898,.87],shadow=[.241,.22,.191]
@@ -114,9 +134,10 @@ export function womenHouse(meshes,light){
  const lamp=[1,.99,.86],glass=[.44,.605,.644],timber=[.568,.416,.244]
  const set=()=>({xyz:[],uv:[],color:[],idx:[]})
  const solid=set(),clear=set()
+ let lift=0
  function face(q,t,k=0){
   const out=k===4?clear:solid,i=out.xyz.length/3
-  for(const a of q){out.xyz.push(...world(...a));out.color.push(...t);out.uv.push(k,0)}
+  for(const a of q){out.xyz.push(...world(a[0],a[1]+lift,a[2]));out.color.push(...t);out.uv.push(k,0)}
   for(let j=1;j<q.length-1;j++)out.idx.push(i,i+j,i+j+1)
  }
  function panel(a,b,y,Y,t,k=0){
@@ -247,17 +268,28 @@ export function womenHouse(meshes,light){
  for(const x of [10.52,19.32,28.33,36.61])tube([x,upper,-4.528],[x,7.95,-4.528],.11,eaves,0,10)
  // 2階連絡通路と東棟、東妻面にある折返し階段。
  const l=41.82,r=54.793
- box(l,r,-1.43,7.602,-15.94,-3.153,stone)
- box(l-.048,r+.049,7.603,7.796,-15.981,-3.107,zinc,1)
+ box(l,r,-1.43,7.602+annexLift,-15.94,-3.153,annexWall)
+ box(l-.048,r+.049,7.603+annexLift,7.796+annexLift,-15.981,-3.107,zinc)
+ // 屋根（大阪市の2025年の空中写真）。東棟は棟の白い帯と縦の山、本体は区画の境の白い見切りと、東西の区画の縦の山。山の間隔と高さは推定。
+ for(const [x0,x1,y,d0,d1,t,step] of roofRibs)for(let x=x0+step/2;x<x1;x+=step){
+  const q=[[x-step*.22,y,d0],[x-step*.22,y,d1],[x-step*.1,y+.035,d1],[x-step*.1,y+.035,d0],[x+step*.1,y+.035,d0],[x+step*.1,y+.035,d1],[x+step*.22,y,d1],[x+step*.22,y,d0]]
+  face([q[0],q[1],q[2],q[3]],t==='west'?eaves:t==='east'?stone:zinc);face([q[3],q[2],q[5],q[4]],t==='west'?eaves:t==='east'?stone:zinc);face([q[4],q[5],q[6],q[7]],t==='west'?eaves:t==='east'?stone:zinc)
+ }
+ for(const [x0,x1,y0,y1,d0,d1] of roofTrims)box(x0,x1,y0,y1,d0,d1,white)
  for(const x of [l+.049,r-.049])for(const d of [-15.895,-3.21])
-  box(x-.083,x+.083,-1.13,7.69,d-.084,d+.084,metal,1)
+  box(x-.083,x+.083,-1.13,7.69+annexLift,d-.084,d+.084,metal,1)
  for(let j=1;j<14;j++){
   const x=l+(r-l)*j/14
-  panel([x-.009,-3.139],[x+.009,-3.139],-.824,7.591,zinc)
+  panel([x-.009,-3.139],[x+.009,-3.139],-.824,7.591+annexLift,zinc)
  }
+ const seam=[.33,.325,.315]
+ for(const u of annexSeams.north)box(u-.035,u+.035,-1.42,7.6+annexLift,-15.955,-15.938,seam)
+ for(const d of annexSeams.east)box(r-.002,r+.015,-1.42,7.6+annexLift,d-.035,d+.035,seam)
+ for(const [u,t,w,h,o] of annexLamps){box(u-.02,u+.02,7.796+annexLift-t-.03,7.796+annexLift-t+.03,-15.94-o*.6,-15.938,metal,1);box(u-w/2,u+w/2,7.796+annexLift-t-h/2,7.796+annexLift-t+h/2,-15.94-o,-15.94-o*.45,white)}
  box(last,l,3.51,upper,-11.325,-9.119,stone)
  for(const d of [-11.24,-9.159])screen([last,d],[l,d],2,upper,6.79,.027)
  box(last,l,6.792,7.08,-11.338,-9.106,eaves)
+ lift=annexLift
  // 東妻面。06OC95990Dの断面で東側が下段、西側が上段。南の踊場で折り返す。
  const east=58.04,center=56.458
  box(r+.003,east,-.163,.028,-10.445,-8.713,metal,1)
@@ -266,7 +298,7 @@ export function womenHouse(meshes,light){
  for(const y of [0,upper])
   panel([r+.015,-9.11],[r+.015,-10.29],y,y+2.08,shadow)
  for(const x of [r+.111,east-.09]){
-  for(const d of [-5.465,-3.933])tube([x,-1.02,d],[x,2.027,d],.079,zinc,1,6)
+  for(const d of [-5.465,-3.933])tube([x,-floor-annexLift-.03,d],[x,2.027,d],.079,zinc,1,6)
  }
  function rail(x,z,X,Z,y,Y,n,first=0,last=n){
   for(let i=first;i<=last;i++){
@@ -293,6 +325,28 @@ export function womenHouse(meshes,light){
  rail(east-.119,-3.922,east-.119,-5.55,2.,2.,4,1,3) // 端支柱は続く手すりと同じ
  rail(center-.102,-8.713,center-.102,-10.493,upper,upper,4)
  rail(center-.102,-10.493,r+.105,-10.493,upper,upper,4,1)
+ lift=0
+ // 上の扉の前の庇、北と東の軒の張り出し（測量点群）。板の厚みは推定。
+ {
+  const Y=7.796+annexLift,g=-floor
+  box(r,r+.98,6.79+annexLift,6.87+annexLift,-11.08,-8.3,zinc)
+  box(l-.048,r+.32,Y-.2,Y-.02,-16.44,-15.97,zinc)
+  box(r+.04,r+.32,Y-.2,Y-.02,-15.97,-3.107,zinc)
+  for(const [u,o,top] of annexPipes){
+   tube([u,g-.05,-15.94-o],[u,g+top,-15.94-o],.085,white,0,10)
+   tube([u,g+top-.07,-15.94-o],[u,g+top-.07,-15.9],.085,white,0,10)
+   for(const h of [1.2,2.9])box(u-.1,u+.1,g+h-.025,g+h+.025,-15.94-o+.06,-15.938,zinc,1)
+  }
+  // 一番下の段。手すりは両側、柱は上下と中ほど。
+  const {u0,u1,d0,d1,n}=annexSteps,T=.028+annexLift,k=(T-g)/n,w=(u1-u0)/n
+  for(let i=0;i<n-1;i++)box(u0+w*i,u0+w*(i+1)+.02,T-k*(i+1)-.045,T-k*(i+1),d0,d1,zinc,1)
+  for(const d of [d0+.09,d1+.1])for(const u of [r+.111,u0-.09])tube([u,g-.03,d],[u,T-.15,d],.05,zinc,1,6)
+  for(const d of [d0+.03,d1-.03]){
+   face([[u0,T-.2,d],[u0,T+.03,d],[u1,g+.1,d],[u1-.2,g,d]],zinc,1)
+   for(const t of [0,.5,1]){const u=u0+(u1-u0)*t,h=T+(g-T)*t;tube([u,h-.05,d],[u,h+1.1,d],.022,zinc)}
+   for(const h of [.55,1.1])tube([u0,T+h,d],[u1,g+h,d],h>1?.031:.014,zinc)
+  }
+ }
  // 679-1、西口の銀柱と白鎖は別々の列。独立した案内板はここでは扱わない。
  {
   const at=(x,z,y)=>[(x-382.98)*c-(z-30.13)*s,y-floor,(x-382.98)*s+(z-30.13)*c]
@@ -325,35 +379,7 @@ export function womenHouse(meshes,light){
    column(x,z,y-.013,y+.009,.026,shadow)
    if(i)cord(row[i-1],row[i],.131,.0078,[.453,.469,.486])
   }
-  // 679-0/4、西庭の通路沿い。下の細い軸と折り重なる上下二段。06OC95990C、D。
-  const parasols=[[344.42,18.68,-.1854],[343.18,21.37,-.2708],[345.70,20.50,-.2924],
-                  [346.85,22.80,-.4169],[347.929,25.20,-.5414],[349.20,27.66,-.612]]
-  for(const [x,z,y] of parasols){
-   column(x,z,y-.014,y+.034,.18,dark,0,8)
-   column(x,z,y+.026,y+2.625,.022,[.34,.114,.081],1,6)
-   const pleat=(i,h,r)=>at(x+Math.sin(i*Math.PI/6)*r,z+Math.cos(i*Math.PI/6)*r,y+h)
-   for(let i=0;i<12;i++){
-    const j=i+1
-    for(const [a,b,r,t] of [[1.121,2.486,.316,.07],[2.327,2.592,.128,.031]]){
-     const low=k=>pleat(k,a+.035*(k%2),r*(1-.287*(k%2)))
-     const high=k=>pleat(k,b,t*(1-.19*(k%2)))
-     face([low(i),low(j),high(j),high(i)],cloth)
-    }
-   }
-  }
-  const X=340.506,Z=32.888
-  const deck=[[X-.298,Z-.291],[X+.298,Z-.291],[X+.298,Z+.291],[X-.298,Z+.291]].map(([x,z])=>{
-   const [u,,d]=at(x,z,0);return [u,d]
-  })
-  slab(deck,-floor-.005,-floor+.035,dark)
-  column(X,Z,.032,.311,.035,dark)
-  column(X,Z,.309,2.57,.023,[.34,.114,.081])
-  const ring=(i,y,r,fold=0)=>at(X+Math.sin(i*Math.PI/8)*(r-(i%2)*fold),Z+Math.cos(i*Math.PI/8)*(r-(i%2)*fold),y)
-  for(let i=0;i<16;i++){
-   for(const [h,H,r,R,a,b]of [[1.158,2.421,.367,.074,.102,.018],[2.292,2.523,.136,.039,.037,.011]]){
-    face([ring(i,h+.037*(i%2),r,a),ring(i+1,h+.037*((i+1)%2),r,a),ring(i+1,H,R,b),ring(i,H,R,b)],cloth)
-   }
-  }
+  // 西庭の通路と門の横の日傘は、遠くからも見えるよう ext-women-shades.js に移した。
   for(const [x,z]of [[339.223,32.01],[339.384,33.102]]){
    column(x,z,-.004,.062,.121,dark,0,10)
    column(x,z,.061,.652,.023,white,0)

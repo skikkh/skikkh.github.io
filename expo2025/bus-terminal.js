@@ -1,5 +1,4 @@
-import {京阪掲示,京阪運行,高速運行,降車運行} from './bus-print-lines.js'
-import {traces} from './bus-stop-print.js'
+import {record,follow} from './ext-l-ink.js'
 // 第1交通ターミナル。西ゲートの座標系。協会の旅客船案内図にないC-8は
 // 神姫バスの案内、5月14日の実写と配置図、オルソの折れ曲がりを合わせた。
 import * as T from './lib/three.module.min.js'
@@ -125,7 +124,7 @@ function cabinetPaper(c,id){
   c.fillStyle='#287752'
   for(const y of [0,316])c.fillRect(0,y,340,30)
   for(const x of [4,316])c.fillRect(x,0,20,346)
-  traces(c,京阪掲示,23,22,294,300,'#222a3a')
+  // 紙の本文は未確認。
   return
  }
  // 4月末以後の舞洲E行き臨時案内。撮影時に見える1枚に限定。
@@ -148,7 +147,7 @@ function cabinetPaper(c,id){
 function westFirstGuides(near,light,metal){
  const cones=batch(near,metal,new T.CylinderGeometry(.033,.144,.637,12))
  const bands=batch(near,metal,new T.CylinderGeometry(.415,.5,1,12,1,true))
- const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+ const tex=new T.Texture(),mat=follow(light.material(10,tex,[1,1,1]),tex)
  mat.side=T.FrontSide
  const pos=[],uv=[],indices=[]
  function guide(x,z,id){
@@ -173,7 +172,7 @@ function westFirstGuides(near,light,metal){
   m.onBeforeRender=(_r,_s,_c,_g,material)=>{
    if(mat!==material||tex.image)return
    const p=document.createElement('canvas');p.width=704;p.height=240
-   const c=p.getContext('2d',{alpha:false}),ink='#36404b'
+   const c=record(p,p.getContext('2d',{alpha:false})),ink='#36404b'
    c.fillStyle='#e8e8e5';c.fillRect(0,0,704,240)
    function down(str,x,y,d){
     for(const [i,s] of [...str].entries())word(c,s,x,y+i*d,d-2,d,ink)
@@ -219,7 +218,7 @@ function prints(S){
   mesh.onBeforeRender=all[0].onBeforeRender
   parent.add(mesh);faces.delete(parent)
  }
- const shared=new T.Texture(),printed=S.light.material(10,shared,[1,1,1])
+ const shared=new T.Texture(),printed=follow(S.light.material(10,shared,[1,1,1]),shared)
  const labels=[],atlas=shared,displays=new Map(),notes=new Map()
  // 1536×880のうち上612行は無地の筐体を露出させて番号の周りだけを収める。
  // 下264行はC-1とD-7の正面、6月の写真で車路寄りに札のある側面の4枚。
@@ -238,7 +237,7 @@ function prints(S){
  }
  function notice(group,x,y,z,a,id,w,h){
   if(!notes.has(id))notes.set(id,new T.Texture())
-  const tex=notes.get(id),mat=S.light.material(10,tex,[1,1,1])
+  const tex=notes.get(id),mat=follow(S.light.material(10,tex,[1,1,1]),tex)
   mat.side=T.FrontSide
   const m=new T.Mesh(new T.PlaneGeometry(w,h),mat)
   m.position.set(x,y,z);m.rotation.y=a;m.name='乗降場・'+id+' 掲示'
@@ -247,14 +246,14 @@ function prints(S){
    const p=document.createElement('canvas')
    p.width=id==='C-8'?1024:id==='C-1'?340:320
    p.height=id==='C-8'?718:id==='C-1'?346:994
-   cabinetPaper(p.getContext('2d',{alpha:false}),id)
+   cabinetPaper(record(p,p.getContext('2d',{alpha:false})),id)
    tex.image=p;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true
   }
   group.add(m)
  }
  function face(group,x,y,z,a,id,color,screen=false){
   if(screen&&!displays.has(id))displays.set(id,new T.Texture())
-  const tex=screen?displays.get(id):atlas,mat=screen?S.light.material(11,tex,[1,1,1]):printed
+  const tex=screen?displays.get(id):atlas,mat=screen?follow(S.light.material(11,tex,[1,1,1]),tex):printed
   mat.side=T.FrontSide
   const geo=new T.PlaneGeometry(screen ? .89:.867,screen ? .501:.596)
   if(!screen){
@@ -282,7 +281,7 @@ function prints(S){
    const p=document.createElement('canvas')
    const size=id==='C-8'?1:.5
    p.width=screen?1024*size:1536;p.height=screen?576*size:880
-   const c=p.getContext('2d',{alpha:false})
+   const c=record(p,p.getContext('2d',{alpha:false}))
    if(screen){
     c.scale(size,size)
     if(id==='C-8')schedule(c)
@@ -290,8 +289,6 @@ function prints(S){
      c.fillStyle='#141a24';c.fillRect(0,0,1024,576)
      c.fillStyle=id==='C-1'?'#1c355a':'#394655';c.fillRect(162,0,862,76)
      c.fillStyle='#667788';c.fillRect(162,76,862,43);c.fillRect(162,532,862,44)
-     const record={'C-1':京阪運行,'C-7':高速運行,'D-7':降車運行}[id]
-     if(record)traces(c,record,0,0,1024,576,'#738294')
      if(id!=='D-7')word(c,id,82,48,54,146,'#e8ecf4')
 
      if(id==='C-7'||id==='B-8'||id==='B-9'){

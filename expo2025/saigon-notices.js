@@ -1,13 +1,14 @@
 // 店頭と注文口の掲示。9月の来場者写真で判読できた品目・価格を採用。
 // 写真を複製せず、絵の大きさ、配色、見出しと図案の並びを描き起こす。
 import * as T from './lib/three.module.min.js'
+import {record} from './ext-l-ink.js'
 import {L} from './saigon-plan.js'
 import {batch} from './saigon-surfaces.js'
 const TAU=Math.PI*2
 export function notices(mobile){
   const sheet=document.createElement('canvas'),size=mobile?1536:2048
   sheet.width=sheet.height=size
-  const g=sheet.getContext('2d'),faces=batch()
+  const g=record(sheet),faces=batch()
   g.scale(size/2048,size/2048)
   const cream='#fff4d5',gold='#efc15f',ruby='#a20c1e',brown='#3e221c',jade='#107373',teal='#113c46'
   function box(c,x,y,w,h){g.fillStyle=c;g.fillRect(x,y,w,h)}
@@ -92,7 +93,6 @@ export function notices(mobile){
         const x=91+158*j
         label(['アイス','ソフトドリンク','アルコール'][j],x,85,22,138)
         label(['Soft cream','Soft drink','Alcohol'][j],x,115,14,136)
-        for(let q=0;q<5;q++){box('#f2dbbfab',x-59,143+q*10,82+(q%3)*9,2.8);box('#fed5cfab',x+49,142+q*10,9,3)}
         label(['¥700','¥480','¥900'][j],x,231,28,125)
       }
     }else{
@@ -164,7 +164,6 @@ export function notices(mobile){
     for(let t of [0,1]){
       const a=112+t*50,b=247+t*192
       if(t)box('#9ed078',a-36,b-48,111,142)
-      for(let j=0;j<9;j++)box('#1d2e5294',a-(t?20:0),b+j*8,j%5===2?41:72,2)
     }
     mask(170,364,62,3)
   })
@@ -198,7 +197,6 @@ export function notices(mobile){
     for(let j=0;j<6;j++)scroll(165+63*Math.cos(i+j*.84),211+42*j,37,j*.65,j%2?cream:gold)
     mask(164,169+i%2*84,108,i)
     box('#6e3021',44,463,243,57)
-    for(let j=0;j<4;j++)box('#f0d398b0',72,474+j*9,(i+j)%4?183:123,2.5)
   }))
   const orderSign=square(1523,563,502,153,'#3b7055',(w,h)=>{rim(w,h,5,cream);label('注文',251,50,52,256);label('ORDER',251,112,42,269)})
   const pickSign=square(1523,729,502,155,'#913322',(w,h)=>{rim(w,h);label('お受け取り',251,48,48,328);label('PICK UP',251,109,42,267)})

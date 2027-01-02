@@ -36,7 +36,7 @@ export function artwork(small){
  }
 // 飲食の店の表示だけは内装の担当の区画。元の描き方を残す。
 const rowsShop=(x,y,n,w,step=5,f='rgba(240,240,236,.62)',h=1.7)=>{
-  for(let i=0;i<n;i++){let a=0;const end=w*(i===n-1?.6:.94+.06*r());while(a<end){const l=3+r()*9;rect(x+a,y+i*step,Math.min(l,end-a),h,f);a+=l+2}}
+  for(let i=0;i<n;i++){let a=0;const end=w*(i===n-1?.6:.94+.06*r());while(a<end){const l=3+r()*9;a+=l+2}}/* 読めない行。乱数の順番だけ進める（未確認） */
  }
 
  const part=(name,draw)=>{const [x,y,w,h]=sheet[name];c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);draw(w,h);c.restore()}
@@ -321,10 +321,25 @@ const rowsShop=(x,y,n,w,step=5,f='rgba(240,240,236,.62)',h=1.7)=>{
   text('Early Straits Eclectic Style',14,104,8.6);house(94,112,'#5f7f86');rows(12,118,7,70,5.4);text('Late Straits Eclectic Style',14,178,8.6);house(94,186,'#4f8f6a');rows(12,192,7,70,5.4);weave(0,h-18,w,18,20,'#ee7a4a',3)
  })
  part('menu',(w,h)=>{
-  rect(0,0,w,h,'#1f7f80');line([[6,250],[40,190],[30,120],[60,60]],'rgba(170,220,214,.4)',2);text('MAKAN MAKAN',14,26,17,'#f6f2e6',700,'Georgia,serif');text('MENU',118,44,17,'#f6f2e6',700,'Georgia,serif')
-  const dish=(x,y,a,f,g)=>{rect(x,y,a,40,'#c9a06a');disc(x+a/2,y+21,a*.36,'#f7f5ef',15);disc(x+a/2-6,y+20,a*.17,f,8);disc(x+a/2+9,y+23,a*.13,g,6)}
-  dish(10,52,72,'#d9a441','#a5522c');dish(98,52,72,'#8a4b28','#5e8a3a');dish(10,102,72,'#f0ede4','#9b4422');dish(98,102,72,'#c97a35','#70963f');dish(10,152,72,'#e7c34d','#f0ede4');dish(98,152,72,'#7e3f25','#efe6d0')
-  rect(8,204,164,48,'#efeade');rowsShop(14,210,5,68,8,'rgba(40,44,44,.8)',3);rowsShop(94,210,5,70,8,'rgba(40,44,44,.8)',3);rowsShop(14,97,1,60,5,undefined,3);rowsShop(100,97,1,60,5,undefined,3)
+  rect(0,0,w,h,'#1f7f80');line([[6,250],[40,190],[30,120],[60,60]],'rgba(170,220,214,.4)',2);text('MAKAN MAKAN',14,20,14.5,'#f6f2e6',700,'Georgia,serif','left',94);text('MENU',68,37,15,'#f6f2e6',700,'Georgia,serif')
+  // 品名、値段、並びは来場者の写真2枚（2025年3月、同じ品書き）で読めた。22番、26番、32番は写真の下で切れていて、読めないので空ける。
+  text('Muslim',9,36,9,'#f0a04a',700,'"Brush Script MT",cursive');text('Friendly',22,47,9,'#f0a04a',700,'"Brush Script MT",cursive')
+  const ink='#22282a',J='"Hiragino Sans","Noto Sans JP",sans-serif',S='Georgia,serif'
+  const dish=(n,x,y,a,b,f,g,[tag,name,en,p,q])=>{rect(x,y,a,b,'#c9a06a');disc(x+a/2,y+b*.5,a*.4,'#f7f5ef',b*.42);disc(x+a/2-6,y+b*.48,a*.19,f,b*.24);disc(x+a/2+9,y+b*.56,a*.15,g,b*.18);rect(x,y,6.5,7,'#15181a');text(n,x+3.2,y+5.6,6,'#fff',400,S,'center')
+   const L=x+a-34;rect(L,y+b-4,36,14.5,'#f2f3f3');text(tag,L+1.2,y+b-.4,2.7,'#b8434f',400,J,'left',33);text(name,L+1.2,y+b+4.1,4.2,ink,400,J,'left',33);text(en,L+1.2,y+b+8.6,3.1,ink,400,S,'left',14);text(p,L+27,y+b+8.6,3.4,ink,400,S,'right',12);text(q,L+27.6,y+b+8.6,2.1,ink,400,S,'left',7.4)}
+  dish('1',8,56,48,27,'#a5522c','#8a4b28',['南国のやきとり','サテ アヤム','Sate Ayam','¥908','¥980'])
+  dish('2',8,99,48,27,'#f0ede4','#9b4422',['南国のスパイスをブレンド','マレーシアチキンカレー','Chicken Curry','¥1,500','¥1,620'])
+  dish('3',8,142,48,27,'#f0ede4','#d9a441',['やさしい味のお豆のカレー','ダル カレー','Dal Curry','¥1,500','¥1,620'])
+  dish('4',64,44,46,42,'#e7c34d','#a5322c',['伝統料理しっとりした食感！','ロティ ジャラ','Roti Jala','¥1,380','¥1,490'])
+  dish('5',64,104,46,58,'#efe6d0','#c97a35',['屋台の定番の料理','ナシアヤム','Nasi Ayam','¥1,800',''])
+  dish('6',118,6,54,28,'#d9a441','#a5522c',['サクモチ食べたことがない味','ロティーチャナイ','Roti Canai','¥1,680','¥1,814'])
+  dish('7',118,51,54,27,'#efe6d0','#7e3f25',['マレーシアの郷土料理','ナシ ラマ','Nasi Lemak','¥1,600','¥1,728'])
+  dish('8',118,95,54,27,'#7e3f25','#5e8a3a',['南国マーレシアの焼きそば','ミーゴレン カンポン','Mee Goreng','¥1,600','¥1,728'])
+  dish('9',118,139,54,27,'#8a4b28','#5e8a3a',['南国マーレシアの焼めし','ナシゴレン カンポン','Nasi Goreng','¥1,600','¥1,728'])
+  rect(62,184,112,13,'#8f9152');[['10',65,'フライドチキン','Fried Chicken','¥820'],['11',120,'フライドポテト','Fried Potato','¥750']].forEach(([n,x,a,b,p])=>{rect(x,187,7,7,'#15181a');text(n,x+3.5,192.4,5,'#fff',400,S,'center',6);rect(x+9,186,40,9.6,'#f2f3f3');text(a,x+10.5,190.4,4,ink,400,J);text(b,x+10.5,194.4,3,ink,400,S,'left',20);text(p,x+44,194.4,3.3,ink,400,S,'right')})
+  rect(8,201,166,55,'#efeade');text('お飲み物',13,208,5,ink,400,J);text('Soft Drinks',36,208,4,ink,400,S);text('デザート',132,208,4.6,ink,400,J);text('Dessert',154,208,4,ink,400,S);rect(121,204,.7,49,'#4a5254')
+  for(const [n,x,y,a,b,p] of [['20',13,217,'テータレ','Teh Tarik','¥649'],['21',13,230,'コーヒー（ICE/HOT）','Coffee','¥649'],['23',67,209,'マンゴジュース','Mango Juice','¥649'],['24',67,221,'アップルジュース','Apple Juice','¥649'],['25',67,233,'パインジュース','Pineapple Juice','¥649'],['30',125,217,'バニラソフト','Vanilla Softcream','¥649'],['31',125,230,'バニラシェイク','Vanilla Shake','¥741']]){rect(x,y-3.8,5,4.6,'#15181a');text(n,x+2.5,y-.2,3.6,'#fff',400,S,'center',4.4);text(a,x+7,y,4.4,ink,400,J,'left',38);text(b,x+7,y+4.4,3.1,ink,400,S,'left',24);text(p,x+45,y+4.4,3.4,ink,400,S,'right')}
+  rowsShop(14,210,5,68,8,'rgba(40,44,44,.8)',3);rowsShop(94,210,5,70,8,'rgba(40,44,44,.8)',3);rowsShop(14,97,1,60,5,undefined,3);rowsShop(100,97,1,60,5,undefined,3)
  })
  part('aik',(w,h)=>{rect(0,0,w,h,'#26262a');c.beginPath();c.roundRect(34,16,232,52,26);c.fillStyle='#d8232f';c.fill();c.strokeStyle='#f4f1ea';c.lineWidth=4;c.stroke();text('AIK CHEONG',150,53,33,'#fff',800,undefined,'center',206);text('Since 1955',150,92,18,'#f0ede6',400,undefined,'center')})
  part('kapten',(w,h)=>{rect(0,0,w,h,'#2a2724');disc(150,26,13,'#d9c49a');disc(150,26,8,'#2a2724');text('KAPTEN BATIK',150,66,25,'#e2d0a8',600,undefined,'center')})

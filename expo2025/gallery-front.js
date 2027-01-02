@@ -103,7 +103,6 @@ function cedar(part){
  rect(100.059,1.547,.221,.059,0xb2a090,.004)
  rect(99.93,1.793,.182,.015,0x736966,.004)
  rect(99.972,1.511,.387,.009,0x807777,.004)
- for(let j=0;j<5;j++)rect(99.94,1.721+j*.014,.113-.013*(j%2),.005,0x998d80,.006)
  // Kaze-14。北壁の4か所。点群の上下はこの壁の上端を基準にした。
  for(const a of [1.006,4.621,8.956,11.992]){
   const at=(i,d,r)=>[a+r*Math.cos(i*Math.PI/8),d,4.037+r*Math.sin(i*Math.PI/8)]
@@ -287,7 +286,6 @@ function barriers(part){
   const pt=(t,r)=>[-1.104,109.78+r*Math.cos(t),.747+r*Math.sin(t)]
   polygon([pt(x,.075),pt(x,.059),pt(y,.059),pt(y,.075)],0x9c413a)
  }
- for(let i=0;i<3;i++)wall([-1.104,109.684],[-1.104,109.873],.504+.03*i,.515+.03*i,0x726871)
  for(let i=0;i<cones.length;i++){
   const p=cones[i],h=ground(p)
   round(p,h-.019,h+.036,.20,.195,0x374748,8)

@@ -1,3 +1,4 @@
+import {pen2d} from './ext-l-ink.js'
 import {firstPrint} from './panel-print.js'
 // 協会VR RU-in02・61・17・30・50。通路の両方向は矢印の先から順に記す。
 // e エスカレーター、s 階段、l エレベーター、t お手洗い。数字は床の表記（m）。
@@ -125,7 +126,7 @@ function print(light){
   firstPrint(mat,tex,()=>{
     const page=document.createElement('canvas')
     page.width=1024;page.height=1152
-    c=page.getContext('2d')
+    c=pen2d(page)
     c.fillStyle=navy;c.fillRect(0,0,page.width,page.height)
     c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round'
     for(const draw of pages)draw()

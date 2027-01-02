@@ -1,7 +1,7 @@
 // 菓匠芭蕉堂 和スイーツカフェの店内。近づいたときだけ b44-basho-plan.js から読む。
 // 2025年10月4日の店内写真を基準に、同年4〜9月の写真で隠れた面を補った。人は置かない。
 // 寸法は b44-basho-plan.js の plan だけで決まる。x は右、d は店内への奥行き、y は高さ（m）。
-import {print} from './b44-basho-print.js?v=b2'
+import {print} from './b44-basho-print.js?v=704c933698'
 const quarter=Math.PI/2
 const pine=0xe0b987,top=0xd9ab7c,pale=0xe9cfa4,oak=0xa98564,steel=0x8f8b86,sash=0xc9c7c2,black=0x1b1b1d,white=0xeeece6
 const lowWall=0xb1ab99,highWall=0xbcae8e

@@ -95,11 +95,15 @@ vec3 cube(vec3 eye,vec3 n,float power,float direct){
   // 側面では横方向が -Z、奥行きが X。格子の視差も面ごとに回す。
   vec3 paneEye=sideFace>.5?vec3(-eye.z,eye.y,eye.x):eye;
   vec2 frame=panel-.119*paneEye.xy/max(.42,abs(paneEye.z));
-  float grid=max(line(frame.x,.036),line(frame.y,.039));
-  float edge=max(line(panel.x*3.,.019),line(panel.y,.012));
+  // 174-1 の元の細かさの画像では、面は横に9段、縦に27本の細い継ぎ。約49cmごとの縦継ぎが目立ち、1.47mごとの太い縦線は無い。
+  float grid=max(line(frame.x,.036)*.12,line(frame.y,.045));
+  float edge=max(line(panel.x*3.,.030)*1.35,line(panel.y,.012)*.4);
   float ribs=cos(xy.x*513.)*(1.-smoothstep(.002,.014,fwidth(xy.x)));
   vec3 skyLight=mix(vec3(.775,.82,.896),vec3(.085,.122,.219),power);
   vec3 c=skyLight*(.902+.081*direct+.023*ribs-.084*edge-(.063+.219*power)*grid);
+  // 縦の一枚ごとに、わずかに丸い面が空の明るさを変える。
+  float bow=fract(panel.x*3.)-.5,haze9=1.-smoothstep(.08,.45,fwidth(panel.x*3.));
+  c*=1.+haze9*(.055*bow-.05*bow*bow)+.03*sin(xy.y*1.7+.8*sin(xy.x*.55)+2.*eye.x)*(1.-power);
   float height=(Q.y-3.67)/6.645;
   float band=exp(-max(0.,height-.21)*2.38)*(1.-smoothstep(.91,1.3,height));
   float base=.68-.028*abs(Q.x)+.33*eye.x;
@@ -115,14 +119,15 @@ vec3 courtyardLight(vec3 eye,float power,float direct){
   float width=12.267-.13824*d;
   float left=width+Q.x-.373,right=width-Q.x-2.118;
   float rear=smoothstep(35.,36.,d);
-  float planks=mix(Q.x,d,rear)/.144;
-  float grain=texture2D(wood,vec2(d*.258,Q.x*1.758)).r;
-  float joint=line(planks,.021)*.66+line((d+.827*floor(planks))/3.74,.00043)*.44;
-  float variation=sin(floor(planks)*13.2+floor((d+.827*floor(planks))/3.74)*7.);
+  // 板は正面と平行に張る（174-1）。
+  float planks=d/.144;
+  float grain=texture2D(wood,vec2(Q.x*.258,d*1.758)).r;
+  float joint=line(planks,.021)*.66+line((Q.x+.827*floor(planks))/3.74,.00043)*.44;
+  float variation=sin(floor(planks)*13.2+floor((Q.x+.827*floor(planks))/3.74)*7.);
   float v=(.726+grain*.497+.038*variation)*(1.-joint);
   float shade=smoothstep(20.,24.,d)*(1.-smoothstep(33.,39.,d));
   float ambient=1.-shade*.283;
-  vec3 c=vec3(.861,.711,.531)*v*ambient*vec3(.841,.897,.986)*(.772+.413*direct);
+  vec3 c=vec3(.85,.735,.62)*v*ambient*vec3(.841,.897,.986)*(.772+.413*direct);
   float foot=max(exp(-abs(left)*2.62),1.68*exp(-abs(right)*3.72));
   vec3 indirect=mix(wall(-1.,d/27.31,.48,6.),wall(1.,d/27.31,.48,6.),smoothstep(-8.,8.,Q.x));
   vec3 light=vec3(.099,.094,.112)+indirect*vec3(.128,.102,.128)*(1.-smoothstep(20.,32.,d));
@@ -205,6 +210,12 @@ void main(){
       }
     }else if(k==5){
       color=vec3(.70,.746,.764)*illumination*(1.-.20*line(Q.z*.591,.009));
+      // 上から見える屋根は濃い灰色の膜。約4.95mごとの折り目が光る（大阪市の2025年の空中写真）。立方体の屋上は白い縁を残す。
+      if(n.y>.6&&(Q.y<16.5||abs(Q.x)<5.7&&Q.z> -35.1&&Q.z< -23.6)){
+        float fold=(Q.z+77.63)/4.95,crest=abs(fract(fold+.5)-.5);
+        float mid=.5+.5*cos((abs(Q.x)-13.5)*.62);
+        color=vec3(.265,.275,.265)*illumination*(.86+.24*fract(fold)+(.22+.75*mid*mid)*exp(-crest*13.));
+      }
     }else if(k==16){
       color=vec3(.31,.368,.426)*illumination+vec3(.061)*top;
     }else if(k==20){

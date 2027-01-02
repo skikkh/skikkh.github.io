@@ -1,4 +1,6 @@
-import {thinParts} from './thin-parts.js'
+import {outside} from './isle-edge.js'
+import {roofRails} from './ext-r-rails.js'
+import {weatheredDeck} from './ext-r-landing-rails.js'
 import {britishGarden} from './uk-garden.js'
 import {seatBritishBed} from './uk-planting.js'
 import {bambooBeds} from './pavilion-bamboo.js'
@@ -13,6 +15,7 @@ import {ringWalk} from './ring-walk.js'
 import {innerSkyBeds} from './sky-inner-beds.js'
 import {port} from './port.js'
 import {coast} from './yume-coast.js'
+import {farHorizon} from './ext-r-horizon.js'
 import {southRails} from './south-quay.js'
 import {crossedBamboo} from './crossed-bamboo.js'
 import {seatRows} from './seat-rows.js'
@@ -92,8 +95,6 @@ export function batch(scene,material,geo=new T.BoxGeometry()){
 }
 function horizon(scene,light){
   const distant=new T.Group()
-  // 建物用の格子窓とその夜灯は対岸の棟だけに付ける。海岸線と荷役設備は通常の不透明材。
-  const building=batch(distant,light.material(6,null,[1,1,1]))
   const solid=light.material(5,null,[1,1,1])
   const add=batch(distant,solid)
   // 阪神国際港湾の2025年4月配置図。C12に4基、C11に2基、C10に3基。
@@ -185,34 +186,9 @@ function horizon(scene,light){
   // 地理院海岸線を橋の測線（橋軸s、横断u）に移す。舞洲の端は (417.6,-73.9)〜(475.1,103.6)。
   const L=Math.hypot(12.906,23.716),A=12.906/L,B=23.716/L,K=57.5/177.5
   const start=417.6+73.9*K
-  for(let i=0;i<930;i++){
-    const a=rand()*4.05-3.22,r=Math.max(1670+rand()*952+48*Math.sin(a*17.),rim(a)+38)
-    const h=7+rand()**4*(67+52*Math.sin(a*8.1)**4)
-    const x=c(a)*r,z=s(a)*r
-    const w=11+rand()*23,d=17+rand()*24
-    // 既存の遠景が海面や橋の取付に入り込むところだけ省く。遠景の並びは変えない。
-    if(x>1410&&x<1870&&z< -1100){
-      const s=(x-1379.2)*A-(z+911.9)*B,u=(x-1379.2)*B+(z+911.9)*A
-      if(Math.abs(u)<127&&s<start+u*K+34||Math.abs(u)<48&&s<530)continue
-    }
-    building(x,h*.5-3,z,w,h,d,[0x8193a4,0x576882,0x728090,0xb7b4aa][i%4],a)
-    if(h>65)building(x,h-1,z,14,14,14,0x9a9ea0)
-  }
-  // 湾岸の稜線。東から北にかけて奥行きの異なる山並みを重ねる
-  for(let j=0;j<3;j++){
-    const pos=[],idx=[]
-    for(let i=0;i<=860;i++){
-      let a=i/860*tau
-      const r=Math.max(2090,rim(a)+102)+j*340
-      const h=(66+23*s(a*9+j)+12*s(a*23+j*4)+28*s(a*3+j)+7*rand()+j*42+4*s(a*37)+5*s(a*55+j))*(.71-.37*s(a))
-      pos.push(r*c(a),-21,r*s(a),r*c(a),h,r*s(a))
-      if(i>0)idx.push(i*2-2,i*2-1,i*2,i*2-1,i*2,i*2+1)
-    }
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-    g.setIndex(idx)
-    distant.add(new T.Mesh(g,light.material(4,null,[.12,.24,.32])))
-  }
+  // 対岸の棟と山並みは ext-r-horizon.js。以前の乱数の消費数だけ進め、後に続く配置を変えない。
+  for(let i=0;i<7233;i++)rand()
+  distant.userData.follow=farHorizon(distant,light,batch,rng(20251013))
   for(let i=0;i<88;i++){
     const a=i*.048-3.3,near=rim(a),far=Math.max(2177.5,near+124),r=(near+far)*.5
     if(i===54||i===55){
@@ -223,8 +199,7 @@ function horizon(scene,light){
     }else add(c(a)*r,-.3,s(a)*r,far-near,3.8,106,0x435463,-a)
   }
   add.add().name='港の荷役設備と対岸の地盤'
-  building.add().name='対岸の建物'
-  add.close();building.close()
+  add.close()
   scene.add(distant)
   return distant
 }
@@ -304,76 +279,36 @@ function nearRailDepth(scene,light,source,sky){
     depth.visible=true
   }
 }
-function rails(scene,light,nav){
+function rails(scene,light,nav,ring){
   const box=new T.BoxGeometry()
   const add=batch(scene,light.material(5,null,[1,1,1]),box)
-  // 屋上の横材だけを分離。支柱、足元、照明、移動判定は従来通り。
-  const rail=batch(scene,thinParts(light.material(5,null,[1,1,1]),'rail'),box)
-  const steel=0x827e76,silver=0xaba9a4,stone=0xc5baad,wood=0xb1845c
-  // 網と開口を共用。端部と折れ点の柱を笠木の内側まで立て、斜路の床に合わせる。
-  const post=new Set()
-  for(const line of nav.sky.rails){
-    for(let j=1;j<line.length;j++){
-      const p=V(...line[j-1]),q=V(...line[j])
-      const span=p.distanceTo(q),n=Math.max(1,Math.round(span/1.52))
-      for(let i=0;i<=n;i++){
-        const a=p.clone().lerp(q,i/n)
-        const id=Math.round(a.x*20)+'/'+Math.round(a.z*20)+'/'+Math.round(a.y*20)
-        if(post.has(id))continue
-        post.add(id)
-        const top=nav.sky.high(a.x,a.z)??nav.sky.slab(a.x,a.z)
-        const h=top!==undefined&&Math.abs(a.y-top-1.15)<.16?a.y-top:1.17
-        add(a.x,a.y-h*.5-.012,a.z,.056,h-.024,.048,silver,-Math.atan2(a.z,a.x))
-      }
-      // 局所Xを長手にし、折れ点で断面がねじれたり網が上に抜けたりしないようにする。
-      const m=p.clone().lerp(q,.5),yaw=-Math.atan2(q.z-p.z,q.x-p.x),slope=Math.asin((q.y-p.y)/span)
-      const bar=(offset,h,d,color)=>rail(m.x,m.y+offset,m.z,span+Math.min(.068,d+.006),h,d,color,yaw,0,slope)
-      // 曲面の上面には折れ点をまたぐ対角辺がある。軸からの最大の張り出し約41 mmを覆う。
-      bar(-.019,.056,.084,silver)
-      bar(-.34,.034,.034,steel)
-      bar(-1.03,.032,.032,steel)
-    }
-  }
-  const beams=rail.add()
-  beams.name='大屋根リング・笠木と横材'
-  const updateRailDepth=nearRailDepth(scene,light,beams,nav.sky)
+  weatheredDeck(scene)
+  // 屋上の手すりは ext-r-rails.js。支柱の間隔、握り棒、網の枠を実写に合わせる。
+  const steel=0x827e76,wood=0xb1845c
+  const updateRailDepth=roofRails(scene,light,nav.sky,ring.find(m=>m.userData.group===200).geometry,batch,nearRailDepth)
   // 海上部の連絡路と基礎
   const span=tau/612
   for(let i=0;i<612;i++){
-    const a=span*(i+.5),x=322*c(a),z=322*s(a)
+    const a=span*(i+.5),x=322*c(a),z=322*s(a),q=322.4
     // 78番は陸上の樹床と園路。海側のフェンスは横断通路から約9m先で始まる。
     if(z-202-.292*x < -18||i>=84&&i<=86)continue
-    add(x,-.39,z,30.4,.765,3.51,0x90877e,-a)
-    // 南西の5区間は実測の柱脚が連絡路の外側へ張り出す。
-    if(i>=264&&i<=268)add(337.6*c(a),-.38625,337.6*s(a),.8,.7725,3.51,0x90877e,-a)
-    for(let r of [306.95,337.1]){
-      add(r*c(a),.49,r*s(a),.056,1.12,.064,steel,-a)
-      for(let h of [.09,.57,1.03])add(r*c(a),h,r*s(a),.078,.065,span*r+.01,steel,-a)
-    }
+    // 土台は中心から304〜340.8m（会場の測量点群、X36〜216の間）。内側も外側も柱の列より約4m広く、縁に柵は無い（協会の360度実写 46-0）。
+    add(q*c(a),-.39,q*s(a),36.8,.765,3.51,0x90877e,-a)
+    // 水際の縁は斜めに落ちる。測量では上端304m、水面近くで302.6m。
+    add(303.5*c(a),-.78,303.5*s(a),1.4,.75,3.32,0x90877e,-a)
     if(i%3===0)for(let r of [309,321,335]){
       add(r*c(a),-1.28,r*s(a),1.33,1.38,1.52,0x665e59,-a)
     }
   }
   southRails(add)
   // 西棟、段床、M棟とレイガーデン車道は各々の柵を持つ。
-  // 旧柵を残す区間は X=-409〜-282.1 と 157.82〜211.4。終端は柱だけ。
-  for(const [first,last] of [[0,45],[201,220]])for(let i=first;i<=last;i++){
+  // 旧柵を残す区間は X=-409〜-282.1。終端は柱だけ。東の X157.82〜211.4 は陸で、柵は無い（会場の測量点群と2025年の空中写真）。
+  for(const [first,last] of [[0,45]])for(let i=first;i<=last;i++){
     const x=i*2.82-409,z=200.5+.292*x
     add(x,.56,z,.09,1.16,.09,steel)
     if(i===last)continue
     for(let y of [.12,.5,.8,1.11])
       add(x+1.41,y,z+.412,2.99,y===1.11?.092:.03,.073,y===1.11?wood:steel,-.284)
-  }
-  for(let i=0;i<105;i++){
-    const a=i*tau/105
-    const r=305.8
-    if(r*s(a)>196+.292*r*c(a))continue
-    // 61・02・40番柱側の横断路は座板も台座もない。柱間の実測席は seatRows で描く。
-    if(i===0||i===49||i===84)continue
-    // 内周の縁石と木製ベンチ
-    const x=r*c(a),z=r*s(a)
-    for(const d of [-1,1])add(x-d*1.8*s(a),.23,z+d*1.8*c(a),.48,.45,.32,stone,-a)
-    for(let j=-2;j<=2;j++)add(x+j*.119*c(a),.47,z+j*.119*s(a),.105,.075,4.6,wood,-a)
   }
   add.add()
   return updateRailDepth
@@ -436,7 +371,8 @@ export async function scenery(scene,light,nav,mobile,ring){
   philippineWalk(scene,light,nav,batch,ring)
   const view=horizon(scene,light)
   port(scene,light,mobile)
-  const updateRailDepth=rails(scene,light,nav)
+  const updateEdge=await outside(scene,light,mobile)
+  const updateRailDepth=rails(scene,light,nav,ring)
   const updateBamboo=crossedBamboo(scene,light,nav,mobile)
   const updateSouth=womenGarden(scene,light,{base:womenSouthBase})
   const updateWest=westPlants(scene,light,'west',-.714)
@@ -450,5 +386,5 @@ export async function scenery(scene,light,nav,mobile,ring){
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   const updatePlaza=plazaLamps(scene,light,nav,batch)
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p,fov){updateRailDepth(p);updateInnerSky(p,fov);plants.update(p);feet(p);updateBamboo(p);updateBritish?.(p,fov);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
+  return {view,updateEdge,trees:plants.trees,loadRoof:plants.loadRoof,update(p,fov){view.userData.follow(p);updateRailDepth(p);updateInnerSky(p,fov);plants.update(p);feet(p);updateBamboo(p);updateBritish?.(p,fov);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
 }

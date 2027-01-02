@@ -1,3 +1,4 @@
+import {record} from './ext-l-ink.js'
 // 会期中のメニューのうち、tc41 のバーガーセット版。tc14 の別時期のプレートと混ぜない。
 // 文字と図は同一のアトラス。実写の画像データや判別できない細字は使用しない。
 import * as T from './lib/three.module.min.js'
@@ -6,7 +7,7 @@ export const printAreas=[[736,0,420,500],[0,0,720,1016],[1160,0,360,252],
 export function usaPrint(){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=1024
-  const c=canvas.getContext('2d'),pi=Math.PI
+  const c=record(canvas),pi=Math.PI
   const red='#a02337',blue='#132957',dark='#151b2b',white='#fffef7',gold='#ba822c'
   function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
   function dot(x,y,r,color){
@@ -70,7 +71,6 @@ export function usaPrint(){
     column(183,['*スパークバーガーセット','とろけるアメリカンチーズに特製 BBQ ソース、','カリッと揚げたオニオンリング、レタス、','トマトをふんわりトーストバンズでサンド','','以下から1品、お好きな物をお選びください','アイダホフライ＆ビッグディッパーソース','マウイ・オニオンリング','','シングルスパークバーガーセット　￥2430','ダブルスパークバーガーセット　￥3030','','*デザート','ロッキーロード ブラウニー アラモード　￥1200','マシュマロ、クルミ、チョコチップ入りの','しっとりブラウニーにバニラソフトをトッピング','','キーライム カウントダウンバー　￥800','グラハムクラッカーとキーライムの爽やかな酸味が','広がるクリーミーなデザート','ラズベリーパウダーとバニラホイップクリーム付き','','ロケットフューエル アフォガート　￥1200','バニラソフトに、熱々エスプレッソをかけて完成','','フロート　￥900','コーラ または オレンジソーダに','バニラソフトクリームをのせた一杯','','季節限定サンデーもございます。','スタッフにお尋ねください。'])
     column(536,['*ソフトドリンク　各￥400','コカ・コーラ','コカ・コーラ ゼロ','カナダドライ ジンジャーエール','ファンタオレンジ','スプライト','フルーツジュースボックス','キリン おいしい天然水','神戸居留地スパークリングウォーター','','*ドラフトビール　各￥1500','バドワイザー','グースアイランド IPA','','*ワイン','ボーグル シャルドネ　￥950','シーグラス ロゼ　￥875','ライダー ピノ・ノワール　￥875','','*コーヒー　各￥800','ホットまたはアイス','（レギュラー／デカフェ選択可）','アメリカーノ','ラテ','マキアート','','*紅茶','ホットまたはアイスでご提供','ピーチマンゴーレモネード　￥1000','グリーンティー　￥800','ハワイアン マンゴーピーチ ブラックティー　￥800'])
     // 下部の未転記の小さな行と赤青の色面。
-    for(let j=0;j<16;j++)rect(313+j*6,968,2+j%3,4,'#919096')
     const ink=c.createLinearGradient(0,805,0,937);ink.addColorStop(0,blue);ink.addColorStop(1,red)
     for(let i=0;i<5;i++)dot(360+50*Math.sin(i*2*pi/5),861+50*Math.cos(i*2*pi/5),22,ink)
     dot(360,861,55,ink)
@@ -125,7 +125,7 @@ export function usaPrint(){
 }
 
 // 万博を楽しみたい「アメリカ」掲載の触知案内。図と文字は別に描画。
-// 未読部分の点字は意味を与えず、印字の範囲と段落だけ残す。
+// 点字は読めないため描かない（未確認）。
 function wayfinding(c){
   const paper='#e8edf1',ground='#2e3238',red='#ef524b'
   function fill(x,y,w,h,color=paper){c.fillStyle=color;c.fillRect(x,y,w,h)}
@@ -156,8 +156,6 @@ function wayfinding(c){
   disc(36,87,9,ground);label('i',34,92,13,5)
   label('触知案内図',48,92,14,88,ground)
   label('USA Pavilion',146,86,8.5,65,ground);label('Information Map',143,95,8.4,68,ground)
-  for(let i=0;i<6;i++)for(let j=0;j<29-i*1.6;j++)
-    if((j*7+i*3)%10>2)fill(30+3*j,107+i*5,1.8,1.18,'#92969e')
   for(const y of [27,111])stroke([[250,y],[250,y+82],[611,y+40]],2.3,paper,true)
   label('1F',585,190,19,29);label('2F',29,181,22,32)
   for(const y of [191,277])stroke([[29,y],[29,y+83],[380,y+41]],2.3,paper,true)
@@ -228,7 +226,7 @@ function wayfinding(c){
 export function tactilePrint(){
   const canvas=document.createElement('canvas')
   canvas.width=1280;canvas.height=760
-  const ctx=canvas.getContext('2d')
+  const ctx=record(canvas)
   ctx.scale(2,2);wayfinding(ctx)
   const tex=new T.CanvasTexture(canvas)
   tex.anisotropy=4

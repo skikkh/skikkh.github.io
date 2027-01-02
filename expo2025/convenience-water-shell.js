@@ -2,7 +2,7 @@
 // 座標は店と同じ。x は右、y は上、d は室内へ（m）。寸法は公式VR Shinpo-30 の撮影位置を解き、棟の焼き込み画像を真正面へ展開して測った。
 // 右の入口の奥の階段と2階2店は b84-dining*.js が作る。ここには窓越しに外から見える面と、1階の前室を残す。
 
-import {stairs,openDoors,secondFloor} from './b84-dining.js?v=230a'
+import {stairs,openDoors,secondFloor} from './b84-dining.js?v=92dc442743'
 
 // 既存の外壁を外す範囲。1階は店と右の入口、2階は連窓だけ。庇・幕板・上の壁・側面は元のまま残す。
 export const cuts=[{label:'3-84-0',flat:[0,22.47,-.027,3.03]},{label:'3-84-0',flat:[0,22.47,4.22,7.2]}]

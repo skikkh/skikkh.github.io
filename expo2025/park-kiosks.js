@@ -1,7 +1,7 @@
 // 協会の Chowa-01〜03 と Inochi-27、28。同じ2台を表・裏から位置合わせ。
 // 方向は後部から運転席へ向かう長辺。営業前のシャッターと天幕。車名・型式や通年の停車は未確定。
 import * as T from './lib/three.module.min.js'
-import {incandescent} from './fixtures.js'
+import {record,follow} from './ext-l-ink.js'
 const rows=[
  // 荷箱の後端（通路側） X,Z,回転,長さ,幅,上端,後軸,軸距,庇,色
  [20.141,80.494,.297,3.56,1.747,2.63,1.284,2.446,.612,0xe19437],
@@ -270,7 +270,6 @@ for(const [x,z,a,u,v] of lamps){
  frame(u,v,0).stop(0,0,.351,.351)
 }
 function discs(base,ink,shadow,light,group){
- const lenses=sheets(incandescent(light,[1,.879,.676],2.04,.9),false)
  for(const [index,[x,z,a,X,Z]] of lamps.entries()){
    const F=frame(x,z,a)
    const {pipe,box,drop,ink:band}=shop(base,ink,F,shadow,a)
@@ -290,31 +289,16 @@ function discs(base,ink,shadow,light,group){
    box(.258,5.03,-.177,.022,.311,.208,black)
    box(.477,4.365,0,.84,.027,.028,gray)
    for(const u of [.224,.746])box(u,4.307,0,.023,.128,.017,0x858381)
-   shaft(5.811,.077,.082)
-   shaft(5.879,.092,.326,.313)
-   shaft(5.971,.031,.302,.233,0x55575c)
-   shop(lenses,ink,F,shadow,a).pipe([0,5.84,0],[0,5.881,0],.291,0xffffff,24)
+   // 笠と光る面は四角い形で ext-common-q-disc-lamp.js が描く。
    // P09で確認した同型の色と下向きの配光を使う。ここでの個別実測照度は不明。
    light.rig.line([x-.155,5.823,z],[x+.155,5.823,z],[16.2,13.02,8.63],11.56,.83,.983,[0,-1,0])
    drop(0,0,.23,.23,.433,.264)
-   // 表裏で異なる配色。波打ちの大きさは撮影ごとに異なる。
-   for(const side of [-1,1]){
-     const part=2*index+(side>0?1:0)
-     const at=(i,j)=>[.158+i*(.65+.049*j),2.728+1.526*j+.034*i*(1-j),side*.009+.042*(1-j)*Math.sin(7.6*i+3*j+index)]
-     const uv=(i,j)=>[508+128*part+(side>0?i:1-i)*121,378-j*271]
-     for(let i=0;i<5;i++)for(let j=0;j<5;j++){
-       const p=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([r,s])=>[r/5,s/5])
-       if(side<0)p.reverse()
-       band(p.map(t=>at(...t)),p.map(t=>uv(...t)))
-     }
-   }
    const cone=shop(base,ink,frame(X,Z,.174),shadow,.174)
    cone.box(0,.022,0,.356,.044,.356,0x5b232c)
    const h=[.044,.157,.257,.355,.453,.548,.69],r=k=>.139-.171*k
    for(let i=1;i<h.length;i++)cone.pipe([0,h[i-1],0],[0,h[i],0],r(h[i-1]),i%2===0&&i<6?0xe9d6c6:0xb42732,12,r(h[i]))
    cone.drop(0,0,.329,.329,.42,.126)
  }
- group.add(lenses.mesh('円盤灯の下面'))
 }
 function patterns(c){
  for(let i=0;i<4;i++){
@@ -374,7 +358,8 @@ function serviceBoxes(base,ink,shadow){
 }
 // 228-3と6-3の蓋は同じもの。点群の暗部と縁を別に取り、生成済みの誘導帯との間を確保。
 // 西側と東側で約3cmずつ南北を調整。受枠は接地表示のみで通行判定は追加しない。
-const lids=[[-.38,74.924,.318,.399],[4.905,74.948,.305,.401],[25.146,81.112,.316,.377]]
+// 3枚の蓋は ext-common-q-lid-spots.js（228-0、6-0、7-0）へ移した。位置は点群で測ったこの値のまま。
+const lids=[]
 function sockets(base,ink,shadow){
  for(const [x,z,r,R] of lids){
    const {face}=shop(base,ink,frame(x,z,.231),shadow,.231)
@@ -398,7 +383,7 @@ function words(i){return [8+498*i,4,486,84]}
 function makePrint(tex){
  const page=document.createElement('canvas')
  page.width=1024;page.height=512
- const c=page.getContext('2d')
+ const c=record(page)
  c.fillStyle='#e4dfd5';c.fillRect(0,0,1024,512)
  for(let i=0;i<2;i++){
    const x=498*i
@@ -473,8 +458,8 @@ function makePrint(tex){
    }
    rect(0,7,112,34,b);text(36,21,9,'SPY×FAMILY','#ebe5da')
    for(let a=0;a<3;a++)for(let m=0;m<2;m++)oval(6+a*11,17+m*12,4,4,'#ddd6cd')
-   for(let a=0;a<4;a++)rect(39+14*a,27,12,3,'#bfbab4')
-   rect(0,368,112,23,b);rect(12,374,84,3,'#d8c1b1');rect(27,380,51,2,'#b39582')
+
+   rect(0,368,112,23,b);
    c.restore()
  }
  patterns(c)
@@ -482,7 +467,7 @@ function makePrint(tex){
 }
 export function westKiosks(parent,light,metal,shadow){
  const tex=new T.Texture()
- const printed=light.material(10,tex,[1,1,1])
+ const printed=follow(light.material(10,tex,[1,1,1]),tex)
  const base=sheets(metal,false),ink=sheets(printed,true)
  for(const [i,r] of rows.entries()){
    const o=shop(base,ink,frame(...r.slice(0,3)),shadow,r[2])

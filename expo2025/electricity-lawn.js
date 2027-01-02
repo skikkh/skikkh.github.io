@@ -209,7 +209,7 @@ void main(){
    float reach=.52+.48*seed,radius=.56*(1.-.72*tall/reach);
    if(tall>reach||dot(offset,offset)>radius*radius*detail)discard;
   #endif
-  float mottled=texture2D(grass,q*.061).g-.379,patchy=texture2D(grass,q*.49).g-.379,fibre=texture2D(grass,q*3.27).g-.379;
+  float mottled=texture2D(grass,q*.061).g-.379,patchy=texture2D(grass,q*.49).g-.379,fibre=(texture2D(grass,q*3.27).g+texture2D(grass,mat2(.79,.61,-.61,.79)*q*2.03).g)*.62-.47;
   base=vec3(.352,.488,.26)*(1.+.20*mottled+.25*patchy+.36*fibre);
   // 緑と黄緑の二色の芝糸。
   base=mix(base*vec3(.93,1.,1.02),base*vec3(1.11,1.02,.88),sat(.46+1.7*patchy+.9*fibre));

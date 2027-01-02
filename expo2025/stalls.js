@@ -1,3 +1,4 @@
+import {record,follow} from './ext-l-ink.js'
 // 現地で記録された3棟の外接形と軒の高さ。軒と腰の間接照明、店内の棚と機器を分離。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -54,7 +55,7 @@ function chips(light){
 function sheets(light){
  const canvas=document.createElement('canvas')
  canvas.width=768;canvas.height=1024
- const c=canvas.getContext('2d')
+ const c=record(canvas)
  c.fillStyle='#fff9eb';c.fillRect(0,0,768,1024)
  c.textAlign='center';c.fillStyle='#b3342e';c.font='bold italic 62px Georgia'
  c.fillText('Flavors to Go',384,117)
@@ -69,7 +70,7 @@ function sheets(light){
  c.fillStyle='#b3342e';c.fillRect(0,974,768,50)
  const tex=new T.CanvasTexture(canvas)
  tex.anisotropy=8
- return light.material(11,tex,[1,.97,.961])
+ return follow(light.material(11,tex,[1,.97,.961]),tex)
 }
 
 function roofFans(box,pipe,fin,x,y,z){

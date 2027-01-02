@@ -4,7 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {at,edge,toLocal,toWorld,way,height} from './b44-honey-plan.js?v=240a'
 
-const version='240a',wall='一般施設207',view='一般施設207 店内の見える硝子',building='3-44-0'
+const version='a8175f89bf',wall='一般施設207',view='一般施設207 店内の見える硝子',building='3-44-0'
 const middle=toWorld(-39.6,5.5)
 let shop=null
 const opened=()=>!!(shop?.parts&&shop.base.parent)

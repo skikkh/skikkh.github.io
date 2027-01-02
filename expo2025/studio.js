@@ -1,19 +1,22 @@
 import * as T from './lib/three.module.min.js'
 import {axis,V,forward,attach,panes,meshBatch} from './join.js'
 import {incandescent} from './fixtures.js'
+import {marketGuide} from './ext-w-market-west.js'
 
 const ferro=0x545358,dark=0x333234,zinc=0xb4b5b3,white=0xf6f2e8,alloy=0x8b8c92
-function panels(S,face,start,end,h0,h1,color=ferro){
+// 外壁は幅約9.6cmの平らな面と細い溝の繰り返し。間隔は実写702番の折り目117本から12.2cm。
+// seams: 上下の見切り。正面は折り目が地面から2階の床まで続き、間に明るい見切りが無い。origin: 折り目を数え始める角。
+const PITCH=.1222
+function panels(S,face,start,end,h0,h1,color=ferro,seams=[h0+.015,h1-.013],trim=alloy,origin=end){
   const width=end-start
-  const n=Math.ceil(width/.143)
   const h=h1-h0,y=(h1+h0)*.5
-  face.metal((start+end)*.5,y,-.069,width,h,.136,color)
-  for(let j=0;j<n;j++){
-    const u=start+(j+.5)*width/n
-    face.metal(u,y,.027,.048,h-.004,.058,0x676669)
-    face.metal(u-.027,y,.009,.011,h-.012,.034,0x414144,.253)
+  face.metal((start+end)*.5,y,-.069,width,h,.136,0x414144)
+  for(let j=Math.floor((origin-end)/PITCH);;j++){
+    const a=Math.max(start,origin-(j+1)*PITCH+.013),b=Math.min(end,origin-j*PITCH-.013)
+    if(origin-j*PITCH<=start)break
+    if(b-a>.012)face.metal((a+b)*.5,y,.027,b-a,h-.004,.058,color)
   }
-  for(let v of [h0+.015,h1-.013])face.metal((start+end)*.5,v,.038,width,.027,.069,alloy)
+  for(let v of seams)face.metal((start+end)*.5,v,.038,width,.027,.069,trim)
 }
 // W01の正面入口。2階の床・手すり・軒天と灯具は西市場の外廊下に含まれる。
 function canopy(S,face,w){
@@ -26,10 +29,11 @@ function canopy(S,face,w){
     face.beam(u,h-.097,-1.251,.147,[3.171,2.834,2.511],5.446,.482,[0,-1,0],.051)
   }
 }
-function doors(S,face,start,end,glass,h0=.027,h1=3.142,n=9,door=1){
-  const w=(end-start)/n,mid=(h0+h1)*.5,H=h1-h0
+// posts を渡すと、方立を等間隔でなく実測の位置に立てる。
+function doors(S,face,start,end,glass,h0=.027,h1=3.142,n=9,door=1,posts){
+  const mid=(h0+h1)*.5,H=h1-h0
   for(let j=0;j<=n;j++){
-    const u=start+w*j
+    const u=posts?posts[j]:start+(end-start)/n*j,w=posts?(posts[j+1]??u)-u:(end-start)/n
     face.metal(u,mid,0,.056,H,.097,alloy)
     face.metal(u+.011,mid,.051,.009,H,.013,zinc)
     if(j===n)continue
@@ -63,11 +67,16 @@ function entrance(S,block,glass){
   const base=4.60
   panels(S,W,0,25,0,11.324)
   panels(S,W,25,W.len,0,base)
-  panels(S,F,0,2.83,0,3.15)
-  panels(S,F,11.91,14.403,0,3.15)
-  panels(S,F,0,14.403,3.151,base)
+  panels(S,F,0,2.83,.87,3.15,ferro,[.885],dark,14.403)
+  // 左端の腰は灰色のコンクリート（実写702番、高さ約.87m）。
+  F.box(1.415,.435,-.03,2.83,.87,.14,0xb9b8b4)
+  // 硝子の右端と方立は、協会の360度実写702番で、右の角から外壁の折り目を数えて決めた。
+  panels(S,F,10.518,14.403,0,3.15,ferro,[.015],dark)
+  panels(S,F,0,14.403,3.151,base,ferro,[base-.013],dark)
   canopy(S,F,11.023)
-  doors(S,F,2.822,11.904,glass,.025,3.144,10,1)
+  marketGuide(S,F)
+  // 左の4本は館内の入口（hall-w01.js）が使う開口に合わせてあり、動かさない。
+  doors(S,F,2.822,10.512,glass,.025,3.144,9,1,[2.822,3.73,4.638,5.547,6.106,6.989,7.871,8.747,9.626,10.512])
   // W01の案内板は動線に沿った2面。側面の角に入るアルミ止縁。
   const luminous=incandescent(S.light,[.82,.91,.95],1.81,1.29)
   const blue=S.light.material(5,null,[.068,.314,.573]),navy=S.light.material(5,null,[.045,.106,.173]),red=S.light.material(5,null,[.711,.143,.173])
@@ -86,7 +95,7 @@ function entrance(S,block,glass){
   }
   box(7.424,.006,-1.813,9.377,.017,3.726,0x9f9a92)
   box(7.416,1.597,-3.612,9.301,3.193,.163,0xdcdad1)
-  for(let x of [2.876,11.862])box(x,1.604,-1.692,.13,3.216,3.347,0xd5d3d1)
+  for(let x of [2.876,10.47])box(x,1.604,-1.692,.13,3.216,3.347,0xd5d3d1)
   box(4.508,1.212,-3.51,1.587,2.418,.072,0x34333b)
   box(4.505,1.718,-3.467,1.541,1.13,.011,0xd29d61)
   for(let i=0;i<3;i++)metal(4.497,1.287+.296*i,-3.421,1.56,.034,.061,0x373539)
@@ -96,7 +105,7 @@ function entrance(S,block,glass){
   for(const [t,x,y,w,h,c]of [['大阪を代表するグルメが集結',7.753,1.959,3.04,.159,navy],['1000',7.699,1.686,.676,.203,red],['席',8.226,1.679,.205,.194,navy],['フードコート',7.83,1.418,2.29,.211,navy]]){
     print(t,V(x,y,-3.461),forward,w,h,.008,c)
   }
-  for(const x of [4.46,7.863,10.156]){
+  for(const x of [4.46,7.32,9.6]){
     lens(x,3.052,-1.543,1.288,.033,.282,0xfdfbf4)
     beam(x,2.926,-1.63,1.029,[6.311,6.014,5.339],4.211,.618,[0,-.91,-.24],.54)
   }
@@ -106,76 +115,9 @@ function entrance(S,block,glass){
   panels(S,E,0,E.len,0,base)
   block(.006,.015,14.4,.015,.209)
 }
-function terrace(S,block){
-  const {metal,pipe,box}=S
-  const canopy=S.light.material(14,null,[.931,.91,.847])
-  const g=new T.BufferGeometry()
-  const points=[],idx=[]
-  const coord=(s,t)=>{
-    const d=Math.max(Math.abs(s),Math.abs(t))
-    return V(s,3.526-d*.183-.121*(1.-Math.abs(Math.abs(s)-Math.abs(t))*.366)**2*(1.-Math.abs(1.-d/2.746)),t)
-  }
-  const sides=[[-1,-1],[1,-1],[1,1],[-1,1]]
-  const p=(j,u)=>coord(...sides[j].map((v,k)=>2.746*(v*(1-u)+sides[(j+1)%4][k]*u)))
-  for(let i=0;i<4;i++)for(let j=0;j<12;j++)for(let r=0;r<8;r++){
-    const a=p(i,j/12),b=p(i,(j+1)/12),start=points.length/3
-    for(const [t,k]of [[a,r],[b,r],[a,r+1],[b,r+1]]){
-      const v=t.clone().lerp(V(0,3.536,0),1-k/8)
-      const y=v.y-.081*Math.sin(k/8*Math.PI)*Math.sin((j+1)/12*Math.PI)
-      points.push(v.x,y,v.z)
-    }
-    idx.push(start,start+1,start+2,start+2,start+1,start+3)
-  }
-  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  g.setIndex(idx);g.computeVertexNormals()
-  const seat=new T.Shape()
-  seat.moveTo(-.323,.011);seat.lineTo(-.282,.315)
-  seat.quadraticCurveTo(-.271,.418,-.193,.42);seat.lineTo(.193,.42)
-  seat.quadraticCurveTo(.271,.418,.282,.315);seat.lineTo(.323,.011);seat.lineTo(.294,.011)
-  seat.quadraticCurveTo(.206,.311,0,.311);seat.quadraticCurveTo(-.206,.311,-.294,.011);seat.closePath()
-  const bench=meshBatch(S,S.light.material(5,null,[1,1,1]),new T.ExtrudeGeometry(seat,{depth:.383,steps:1,curveSegments:7,bevelEnabled:true,bevelSize:.005,bevelThickness:.007,bevelSegments:2}).translate(0,0,-.1915))
-  // W01正面の一基だけ。外階段前の二基は northernDining の卓・脚・接地影と一体。
-  for(const [x,z,angle]of [[8.714,3.614,-.057]]){
-    // 店内外から天蓋の下へ漏れる光
-    S.beam(x,2.849,z-1.771,2.466,[3.931,3.291,2.517],6.49,1.768,[0,-.381,.633],.11)
-    const m=attach(S,'広場の幕と放射状の支持骨',g,canopy);m.position.set(x,0,z);m.rotation.y=angle
-    const pole=V(x,0,z)
-    const to=a=>a.applyAxisAngle(V(0,1,0),angle).add(pole)
-    pipe(x,1.768,z,.099,3.548,.099,0xe1e0d8)
-    pipe(x,2.361,z,.127,.173,.127,zinc)
-    pipe(x,3.526,z,.187,.118,.187,white)
-    box(x,.171,z,.767,.334,.767,0x464448)
-    for(let j=0;j<8;j++){
-      const tip=to(p(j%4,j<4?0:.5))
-      const single=V(x,3.454,z)
-      const mid=tip.clone().lerp(single,.37)
-      pipe.bar(single,tip,.046,white)
-      pipe.bar(V(x,2.389,z),mid,.033,zinc)
-      if(j<4)pipe.bar(tip,to(p(j,.5)),.014,white)
-    }
-    block(x,z,x,z,.478)
-    // 木の曲げ脚と座面の小口を作り分ける。傘の支柱を避けて二列。
-    for(let side of [-1,1]){
-      const tx=x+side*1.377,tz=z-side*.129
-      box(tx,.723,tz,.914,.066,2.705,0xae7844)
-      for(let j=0;j<7;j++)box(tx,.759,tz+(j-3)*.383,.953,.023,.377,j%2?0xcc955c:0xc58b51)
-      for(let j of [-1,1])for(let k of [-1,1]){
-        metal(tx+j*.311,.367,tz+k*1.086,.068,.694,.066,0x3f3933,0,0,-.133*j)
-      }
-      block(tx,tz-1.22,tx,tz+1.22,.549)
-      for(let j of [-1,1]){
-        for(let k=-1;k<=1;k++){
-          bench(tx+j*.735,.006,tz+k*.741,1,1,1,[0xb68049,0xb57b42,0xbc844d][k+1],Math.PI/2)
-        }
-        block(tx+j*.738,tz-.855,tx+j*.738,tz+.855,.327)
-      }
-    }
-  }
-  bench.add()
-}
+// 前の卓、腰掛け、傘は avenue-fittings.js の northernDining が、ほかの店先と同じ部品で置く。
 export function studio(S,block){
   const glass=panes(S,[.184,.241,.271],.319)
   entrance(S,block,glass)
   glass.add()
-  terrace(S,block)
 }

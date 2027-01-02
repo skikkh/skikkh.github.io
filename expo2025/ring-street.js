@@ -1,5 +1,7 @@
+import {pen2d} from './ext-l-ink.js'
 import {mapPanelFocus} from './map-panel-focus.js'
 import {guardianPage} from './guardian-page.js'
+import {ringMaps} from './ext-l-ring-maps.js'
 import {fixedPrint} from './static-memory.js'
 import {printedPanel} from './panel-print.js'
 import {japanMap,japanMapBlocked} from './map-at-japan.js'
@@ -23,6 +25,32 @@ import {chowaFittings,chowaBlocked} from './chowa-fittings.js'
 import {ringDrains} from './ring-drain.js'
 import {southStreet,southBlocked} from './south-street.js'
 import {discAt} from './philippine-walk.js'
+import {discLampRow} from './ext-common-q-disc-lamp.js'
+import {sixLampRow} from './ext-common-q-six-lamp.js'
+import {slotPostRow} from './ext-common-q-slot-post.js'
+import {laneGate} from './ext-common-q-lane-gate.js'
+import {stageGear} from './ext-common-q-stage-gear.js'
+import {mastRow} from './ext-common-q-mast.js'
+import {speakerPoleRow} from './ext-common-q-speaker-pole.js'
+import {cellTowerRow} from './ext-common-q-cell-tower.js'
+import {lowSpeakerRow} from './ext-common-q-low-speaker.js'
+import {plazaOdds} from './ext-common-q-plaza-odds.js'
+import {villageKit} from './ext-common-q-village-kit.js'
+import {ringMast} from './ext-common-q-ring-mast.js'
+import {fieldKit} from './ext-common-q-field-kit.js'
+import {aedBoxes} from './ext-common-q-aed.js'
+import {shoreCabinet} from './ext-common-q-shore-cabinet.js'
+import {groundLids,lidSpots} from './ext-common-q-ground-lid.js'
+import {bins} from './ext-common-q-bins.js'
+import {sortBins} from './ext-common-q-sort-bin.js'
+import {fountains} from './ext-common-q-fountain.js'
+import {futureVendor} from './ext-common-q-future-vendor.js'
+import {tapSides} from './ext-common-q-tap-side.js'
+import {ringCabinets} from './ext-common-q-ring-cabinet.js'
+import {goldFountains} from './ext-common-q-gold-tap.js'
+import {wideTap} from './ext-common-q-wide-tap.js'
+import {grooves} from './ext-common-q-lid-spots.js'
+import {tapes} from './ext-common-q-floor-tape.js'
 import {directory,mapAt77,ringMap02,groundPlazaPage} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
@@ -113,7 +141,7 @@ function westBoardsAt(scene,light,batch,surface){
       const draw=()=>{
       const page=document.createElement('canvas')
       page.width=360;page.height=816
-      const c=page.getContext('2d')
+      const c=pen2d(page)
       c.fillStyle='#f6f6f3';c.fillRect(0,0,360,816)
       const mark=(x,y,r,k,l=0)=>{
         c.fillStyle=k;c.beginPath();c.roundRect(x-r-l/2,y-r,2*r+l,2*r,r);c.fill()
@@ -178,7 +206,7 @@ function lawnHit(x,z){
 function lawnPage(front){
   const page=document.createElement('canvas')
   page.width=page.height=768
-  const c=page.getContext('2d')
+  const c=pen2d(page)
   const grad=(g,colors)=>{
     colors.forEach((k,i)=>g.addColorStop(i/(colors.length-1),k))
     return g
@@ -390,7 +418,7 @@ function groundPlazaAt(scene,light,nav,batch,surface,mobile){
 function columnPrint13(){
   const leaf=document.createElement('canvas')
   leaf.width=1296;leaf.height=1792
-  const c=leaf.getContext('2d')
+  const c=pen2d(leaf)
   c.fillStyle=c.strokeStyle='rgb(68,55,48)'
   const ink=d=>c.fill(new Path2D(d),'evenodd')
   const dot=(x,y,a,b=a)=>{c.beginPath();c.ellipse(x,y,a,b,0,0,2*Math.PI);c.fill()}
@@ -479,22 +507,23 @@ function columnPrint13(){
     grain(106,580,248,38,189)
     sphere(118,701,95)
     ink('M-137 593 C-125 824 108 824 238 744 Q227 780 152 814 C56 868 -124 815 -137 593Z')
-    if(left){
-      comet(-89,100,20);comet(288,486,10)
+    {
+      comet(-89,100,20);if(left)comet(288,486,10)
       ink('M-98 215 C-118 160 -33 137 15 229 C-78 159 -79 224 -64 244 Q-93 236 -98 215Z')
       ink('M-176 501 Q-200 427 -162 365 Q-96 401 -132 470 Q-87 454 -60 410 C-72 463 -64 528 -180 580 Q-122 518 -116 478 Q-152 480 -176 501Z')
       ink('M-103 748 C-242 552 -14 520 -28 409 C45 519 -123 548 -103 748Z')
       ink('M-126 716 C-106 803 0 823 86 811 C32 799 17 759 -1 748 Q-23 728 -42 719 Q-75 683 -83 699 L-38 758 L-70 751 Q-126 680 -126 716Z')
       for(let i=0;i<3;i++)line('M'+(-116+10*i)+' '+(688-12*i)+' Q-58 785 4 793',6)
       ink('M-120 400 C-107 368 -83 350 -39 352 Q-53 373 -74 392 Q-101 387 -120 400Z')
-    }else{
+    }
+    if(!left){
       comet(264,213,21);comet(338,331,11)
       sphere(358,355,82)
       ink('M349 695 Q235 622 235 423 Q306 439 328 504 Q330 428 408 409 Q392 498 336 532 Q266 606 349 695Z')
       ink('M171 112 Q323 89 346 232 C343 92 288 21 199 36 Q285 34 294 129 C298 176 233 152 171 112Z')
-      line('M160 799 Q180 840 245 805',9)
-      for(let i=0;i<8;i++)place(247,804,1,1,i*Math.PI/4,()=>ink('M-5 0 L0 -27 L6 0Z'))
     }
+    line('M160 799 Q180 840 245 805',9)
+    for(let i=0;i<8;i++)place(247,804,1,1,i*Math.PI/4,()=>ink('M-5 0 L0 -27 L6 0Z'))
   }
   function animals(left){
     // 群れの外側を回る尾、鳥、跳ぶ獣、下側の顔の位置は両面で異なる。
@@ -534,8 +563,8 @@ function columnPrint13(){
 }
 function installColumnPrint(scene,light){
   const pts=[],uv=[],index=[]
-  // 木の実断面から立面を作る。手前から花、動物、横断帯の先の動物、花。
-  for(const [x,z,w,d,theta,side,pattern]of [[-281.578,-133.7765,0.42079,0.41989,-2.70935,1,0],[-278.896,-139.282,0.42041,0.42042,-2.66732,-1,1],[-284.84732,-135.28391,0.4197,0.42059,-2.70887,1,3],[-282.09801,-140.92751,0.42064,0.41975,-2.66676,-1,2],[-291.38689,-138.29795,0.42058,0.42083,-2.7104,1,2],[-288.50249,-144.2185,0.41953,0.41952,-2.66621,-1,3],[-294.65649,-139.8055,0.41971,0.4197,-2.70885,1,1],[-291.70451,-145.864,0.41974,0.42065,-2.66677,-1,0]]){
+  // 木の実断面から立面を作る。手前から花、動物、横断帯の先の花、動物。
+  for(const [x,z,w,d,theta,side,pattern]of [[-281.578,-133.7765,0.42079,0.41989,-2.70935,1,0],[-278.896,-139.282,0.42041,0.42042,-2.66732,-1,1],[-284.84732,-135.28391,0.4197,0.42059,-2.70887,1,3],[-282.09801,-140.92751,0.42064,0.41975,-2.66676,-1,2],[-291.38689,-138.29795,0.42058,0.42083,-2.7104,1,1],[-288.50249,-144.2185,0.41953,0.41952,-2.66621,-1,0],[-294.65649,-139.8055,0.41971,0.4197,-2.70885,1,2],[-291.70451,-145.864,0.41974,0.42065,-2.66677,-1,2]]){
     const c=Math.cos(theta)*side,s=Math.sin(theta)*side
     const offset=.003
     const a=w/2+offset,b=d/2+offset
@@ -598,7 +627,27 @@ export function ringStreet(scene,light,nav,batch,mobile){
   const markers=deckPosts(scene,light,nav.sky,batch)
   const waterside=waterShade(scene,light,nav,batch)
   const western=westGatePost(scene,light,nav,batch)
+  const discs=discLampRow(scene,light,nav.park.ground)
+  const sixes=sixLampRow(scene,light,nav.park.ground)
+  const slots=slotPostRow(scene,light,nav.park.ground)
+  const lanes=laneGate(scene,light,nav.park.ground)
+  const gear=stageGear(scene,light,nav.park.ground)
+  const mast=mastRow(scene,light,nav.park.ground)
+  const speaker=speakerPoleRow(scene,light,nav.park.ground)
+  const cells=cellTowerRow(scene,light,nav.park.ground)
+  const lows=lowSpeakerRow(scene,light,nav.park.ground),odds=plazaOdds(scene,light,nav.park.ground),village=villageKit(scene,light,nav.park.ground),turbines=ringMast(scene,light,nav.park.ground)
+  const arenaKit=fieldKit(scene,light,nav.park.ground),aed=aedBoxes(scene,light,nav.park.ground),shore=shoreCabinet(scene,light,nav.park.ground)
+  const covers=groundLids(scene,light,nav.park.ground,[...lidSpots,...grooves,...tapes])
+  const dustbins=bins(scene,light)
+  const sorting=sortBins(scene,light)
+  const drinking=fountains(scene,light)
+  const future=futureVendor(scene,light)
+  const sideTap=tapSides(scene,light)
+  const cabinets=ringCabinets(scene,light)
+  const goldTap=goldFountains(scene,light)
+  const wide=wideTap(scene,light)
   const signs=pavementSigns(scene,light,nav)
+  const besideMaps=ringMaps(scene,light,nav,mobile)
   const westLids=westPaving(scene,light,nav)
   const chowa=chowaFittings(scene,light,nav,batch)
   const drain=ringDrains(scene,light)
@@ -801,12 +850,31 @@ export function ringStreet(scene,light,nav,batch,mobile){
   parts.name='丸蓋・丸窓・側管'
   shade.add()
   return p=>{
+    discs(p)
+    sixes(p)
+    slots(p)
+    lanes(p)
+    gear(p)
+    mast(p)
+    speaker(p)
+    cells(p)
+    lows(p);odds(p);village(p);turbines(p)
+    arenaKit(p);aed(p);shore(p)
+    covers(p)
+    dustbins(p)
+    sorting(p)
+    drinking(p)
+    future(p)
+    sideTap(p)
+    cabinets(p)
+    goldTap(p);wide(p)
     const dist13=(p.x+286.5)**2+(p.z+139)**2+p.y*p.y
     if(!painting13&&dist13<85**2)painting13=installColumnPrint(scene,light)
     painting13?.(dist13)
     if(!showWest&&(p.x+337)**2+(p.z+36)**2<128**2&&p.y<65)showWest=westBoardsAt(scene,light,batch,surface)
     if(!showLawn&&(p.x+297.956)**2+(p.z+35.083)**2<162**2&&p.y<68)showLawn=lawnDisplay(scene,light,nav,batch,surface)
     const near02=(p.x-pillar02[0])**2+(p.z-pillar02[1])**2<134**2&&p.y<65
+    besideMaps(p)
     if(!sign02&&near02)sign02=map02At(scene,light,nav,batch,surface,mobile)
     if(sign02)sign02(p,near02)
     if(!groundSigns&&(p.x+235)**2+(p.z+141)**2+p.y*p.y<126**2)groundSigns=groundPlazaAt(scene,light,nav,batch,surface,mobile)

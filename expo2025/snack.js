@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js'
+import {record,screenInk} from './ext-l-ink.js'
 import {air,vert,varying} from './light.js'
 const origin=[-57, .847,183.22]
 const V=(...a)=>new T.Vector3(...a)
@@ -178,7 +179,7 @@ export function snack(scene,light){
   }
   const board=document.createElement('canvas')
   board.width=1024;board.height=512
-  const ctx=board.getContext('2d')
+  const ctx=record(board)
   ctx.fillStyle='#fff9e6';ctx.fillRect(0,0,1024,512)
   ctx.fillStyle='#133a85';ctx.fillRect(30,30,964,452)
   ctx.fillStyle='#ff513d';ctx.beginPath();ctx.arc(808,252,154,0,tau);ctx.fill()
@@ -189,5 +190,6 @@ export function snack(scene,light){
   const ticket=new T.CanvasTexture(board)
   const souvenir=coloredMesh(group,new T.PlaneGeometry(.173,.086),new T.MeshBasicMaterial({map:ticket,side:T.DoubleSide}),-.211,.002,.003)
   souvenir.rotation.set(-pi/2,0,pi+.22)
+  screenInk(souvenir)
   return group
 }

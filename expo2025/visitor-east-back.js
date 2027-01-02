@@ -81,5 +81,8 @@ export function eastBackFront(meshes,light,mobile){
   s.tube([[u-.12,1.08,z],[u-.12,1.25,z],[u-.02,1.58,z]],.075,0xe0dfda,12);s.tube([[u+.12,1.08,z],[u+.13,1.3,z],[u+.27,1.44,z],[u+.44,1.38,z],[u+.5,1.2,z]],.09,0xcfc3b2,12)}
   b.done()
   const own=meshes[meshes.length-1];for(const m of far)m.visible=false
-  own.geometry.addEventListener('dispose',()=>{for(const m of far)m.visible=true})
+  own.geometry.addEventListener('dispose',restoreFar(far))
 }
+
+// 遠景を戻す処理には、近景の組立に使った配列を保持させない。
+function restoreFar(far){return ()=>{for(const m of far)m.visible=true}}
